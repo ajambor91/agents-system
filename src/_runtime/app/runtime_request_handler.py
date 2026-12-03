@@ -2,7 +2,7 @@ import json
 import logging
 import socketserver
 
-from .exceptions import RuntimeProtocolError
+from .exceptions import RuntimeDispatchError, RuntimeProtocolError
 from .models import Request, Response
 
 LOGGER = logging.getLogger(__name__)
@@ -16,6 +16,7 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
         self.connection.settimeout(15)
 
         while True:
+            request: Request | None = None
             try:
                 request = self._read_request()
 
@@ -26,7 +27,7 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
 
             except RuntimeProtocolError as exc:
                 response = Response(
-                    request_id=None,
+                    request_id=self._request_id(request),
                     successful=False,
                     result=None,
                     error={
@@ -39,6 +40,19 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
                     },
                 )
 
+            except RuntimeDispatchError as exc:
+                # The request was read: answer it, so the client sees the real failure.
+                response = Response(
+                    request_id=self._request_id(request),
+                    successful=False,
+                    result=None,
+                    error={
+                        "code": exc.code,
+                        "message": str(exc),
+                        "details": exc.details,
+                    },
+                )
+
             except (TimeoutError, OSError):
                 return
 
@@ -48,7 +62,7 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
                 )
 
                 response = Response(
-                    request_id=None,
+                    request_id=self._request_id(request),
                     successful=False,
                     result=None,
                     error={
@@ -65,6 +79,10 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
                     "Failed to send runtime response"
                 )
                 return
+
+    @staticmethod
+    def _request_id(request: Request | None) -> str | None:
+        return request.request_id if request is not None else None
 
     def _read_request(self) -> Request | None:
         raw = self.rfile.readline(
