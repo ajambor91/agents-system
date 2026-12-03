@@ -1,13 +1,14 @@
-from interfaces import (
+from __future__ import annotations
+
+from lib.configuration import Configuration
+
+from .interfaces import (
     CandidatesApi,
     ComposeApi,
     DockerUnitsApi,
     StackManagerApi
 )
-
-from class_builder import ClassBuilder
-from lib.configuration import Configuration
-
+from .class_builder import ClassBuilder
 from .transport import Transport
 
 
@@ -22,7 +23,7 @@ class ModuleCreator:
     def __init__(self):
         self._configuration = Transport.get_configuration()
 
-        builder = ClassBuilder.build()
+        builder = ClassBuilder if ClassBuilder.is_built() else ClassBuilder.build()
 
         self._candidates = builder.candidates_api()
         self._compose = builder.compose_api()

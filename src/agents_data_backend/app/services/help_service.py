@@ -5,12 +5,14 @@ from typing import Any
 
 
 class HelpService:
-    def __init__(self, manifests: dict[str, Any]) -> None:
-        self._manifests = manifests
+    _MODULE_ALIASES = (None, '', 'agents_data_backend')
+
+    def __init__(self, manifests: dict[str, Any] | None) -> None:
+        self._manifests = manifests or {}
 
     def help(self, method_name: str | None = None) -> dict[str, Any]:
         try:
-            if method_name in (None, '', 'agents', 'agents_manager'):
+            if method_name in self._MODULE_ALIASES:
                 return self._manifests
             command = next(
                 (command for command in self._manifests.get('commands', [])

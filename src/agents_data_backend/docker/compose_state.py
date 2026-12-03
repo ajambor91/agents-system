@@ -34,11 +34,21 @@ class ComposeState:
         token: object,
         path: Path
     ) -> None:
+        self._path = path
         self._compose_data = ComposeLoader.loadYaml(path)
 
     @property
     def compose_data(self) -> ComposeData:
         return self._compose_data
+
+    @property
+    def path(self) -> Path:
+        return self._path
+
+    def refresh(self) -> None:
+        """Reload the compose file; the previous data stays when loading fails."""
+        with self._lock:
+            self._compose_data = ComposeLoader.loadYaml(self._path)
 
     @classmethod
     def createState(cls, path: Path) -> ComposeState:

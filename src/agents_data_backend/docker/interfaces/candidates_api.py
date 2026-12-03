@@ -1,12 +1,14 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 
-from agents_data_backend.docker.candidates_state import (
-    CandidatesState,
+from ..candidates_state import CandidatesState
+from ..models import (
     ImageCandidate,
     ContainerCandidate,
     VolumeCandidate,
-    NetworkCandidate
-    )
+    NetworkCandidate,
+)
 from lib.compose_loader import (
     Service as ServiceYAML,
     VolumeDefinition as VolumeDefinitionYAML,
@@ -15,6 +17,10 @@ from lib.compose_loader import (
 
 
 class CandidatesApi(ABC):
+    """Docker resources that already exist under the names used in the compose file.
+
+    Candidates are keyed by compose key.
+    """
 
     # ============================
     # STATE
@@ -22,6 +28,10 @@ class CandidatesApi(ABC):
 
     @abstractmethod
     def create_existing_state(self) -> None:
+        pass
+
+    @abstractmethod
+    def refresh(self) -> None:
         pass
 
     @abstractmethod
@@ -67,7 +77,7 @@ class CandidatesApi(ABC):
     @abstractmethod
     def create_existing_volume(
         self,
-        volume: VolumeDefinitionYAML
+        volume: tuple[str, VolumeDefinitionYAML]
     ) -> None:
         pass
 
@@ -95,7 +105,7 @@ class CandidatesApi(ABC):
     @abstractmethod
     def create_existing_network(
         self,
-        network: NetworkYAML
+        network: tuple[str, NetworkYAML]
     ) -> None:
         pass
 

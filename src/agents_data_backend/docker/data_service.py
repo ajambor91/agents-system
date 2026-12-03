@@ -13,7 +13,7 @@ from lib.json_loader import JsonLoader
 
 class DataService:
 
-
+    @staticmethod
     def _validate_path(path: str | Path) -> Path:
         target = Path(path).absolute()
         if target.is_symlink():

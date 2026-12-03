@@ -5,6 +5,102 @@
   "module_name": "agents_data_backend",
   "menu_name": null,
   "description": "Backend trwałych danych, cache i streamów systemu agentów.",
-  "commands": [],
-  "usage": ""
+  "commands": [
+    {
+      "name": "docker_status",
+      "description": "Pokazuje brakujące i obce zasoby stacka Docker oraz stan zdrowia kontenerów.",
+      "usage": "asystem agents_data_backend docker_status",
+      "implementation_status": "implemented",
+      "flags": []
+    },
+    {
+      "name": "docker_refresh",
+      "description": "Ponownie wczytuje plik compose, skanuje Dockera i zwraca status.",
+      "usage": "asystem agents_data_backend docker_refresh",
+      "implementation_status": "implemented",
+      "flags": []
+    },
+    {
+      "name": "docker_up",
+      "description": "Tworzy brakujące zasoby z compose i uruchamia zatrzymane kontenery stacka. Zasobów bez etykiety stacka nie rusza.",
+      "usage": "asystem agents_data_backend docker_up [--recreate] [--health-timeout SECONDS]",
+      "implementation_status": "implemented",
+      "flags": [
+        {
+          "name": "recreate",
+          "short": null,
+          "long": "--recreate",
+          "aliases": [],
+          "description": "Odtwarza kontenery i obrazy stacka, których definicja w compose się zmieniła.",
+          "usage": "--recreate",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "health_timeout",
+          "short": null,
+          "long": "--health-timeout",
+          "aliases": [],
+          "description": "Maksymalny czas oczekiwania na zależności service_healthy.",
+          "usage": "--health-timeout SECONDS",
+          "takes_value": true,
+          "type": "integer",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "docker_stop",
+      "description": "Zatrzymuje kontenery stacka w odwrotnej kolejności zależności.",
+      "usage": "asystem agents_data_backend docker_stop [--timeout SECONDS]",
+      "implementation_status": "implemented",
+      "flags": [
+        {
+          "name": "timeout",
+          "short": null,
+          "long": "--timeout",
+          "aliases": [],
+          "description": "Czas na łagodne zatrzymanie kontenera przed SIGKILL.",
+          "usage": "--timeout SECONDS",
+          "takes_value": true,
+          "type": "integer",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "docker_remove",
+      "description": "Zatrzymuje i usuwa kontenery oraz sieci stacka. Wolumeny i obrazy zostają.",
+      "usage": "asystem agents_data_backend docker_remove --force [--timeout SECONDS]",
+      "implementation_status": "implemented",
+      "flags": [
+        {
+          "name": "force",
+          "short": null,
+          "long": "--force",
+          "aliases": [],
+          "description": "Potwierdza usunięcie kontenerów i sieci stacka.",
+          "usage": "--force",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "timeout",
+          "short": null,
+          "long": "--timeout",
+          "aliases": [],
+          "description": "Czas na łagodne zatrzymanie kontenera przed SIGKILL.",
+          "usage": "--timeout SECONDS",
+          "takes_value": true,
+          "type": "integer",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "usage": "asystem agents_data_backend <command> [flags]"
 }

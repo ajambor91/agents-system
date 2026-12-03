@@ -11,14 +11,36 @@ from .stack_manager import StackManager
 from .candidates_service import CandidatesService
 from .compose_service import ComposeService
 from .docker_units_service import DockerUnitsService
+from .labels_service import LabelsService
+from .volumes_service import VolumesService
+from .networks_service import NetworksService
+from .containers_service import ContainersService
+from .deploy_service import DeployService
+from .monitor_service import MonitorService
+from .strategies import (
+    VolumeDeployStrategy,
+    NetworkDeployStrategy,
+    ImageDeployStrategy,
+    ContainerDeployStrategy,
+)
 
 
 class ClassBuilder:
+    """Create the Docker services once and wire them through Initializer.initialize()."""
 
     _candidates: CandidatesApi | None = None
     _compose: ComposeApi | None = None
     _docker_states: StackManagerApi | None = None
     _docker_units: DockerUnitsApi | None = None
+
+    @classmethod
+    def is_built(cls) -> bool:
+        return all((
+            cls._candidates is not None,
+            cls._compose is not None,
+            cls._docker_states is not None,
+            cls._docker_units is not None,
+        ))
 
     @classmethod
     def build(cls) -> type[ClassBuilder]:
@@ -36,25 +58,45 @@ class ClassBuilder:
         candidates = CandidatesService()
         docker_units = DockerUnitsService()
 
-        stack.initialize(
-            compose_service=compose,
-            candidates_service=candidates,
-            docker_units_service=docker_units
+        docker_units.initialize(
+            docker_client=stack.docker_client
         )
+
+        labels = LabelsService()
 
         compose.initialize(
             path=stack.docker_compose_file,
-            candidates_service=candidates
-        )
-
-        docker_units.initialize(
-            docker_client=stack.docker_client
+            candidates_service=candidates,
+            volumes_service=VolumesService(labels, docker_units),
+            networks_service=NetworksService(labels, docker_units),
+            containers_service=ContainersService(labels, docker_units),
         )
 
         candidates.initialize(
             docker_units=docker_units,
             compose_service=compose
         )
+
+        deploy = DeployService(
+            docker_units=docker_units,
+            compose=compose,
+            strategies=[
+                VolumeDeployStrategy(docker_units, compose),
+                NetworkDeployStrategy(docker_units, compose),
+                ImageDeployStrategy(docker_units, compose),
+                ContainerDeployStrategy(docker_units, compose),
+            ],
+        )
+
+        stack.initialize(
+            compose_service=compose,
+            candidates_service=candidates,
+            docker_units_service=docker_units,
+            deploy_service=deploy,
+            monitor_service=MonitorService(docker_units),
+        )
+
+        candidates.create_existing_state()
 
         cls._docker_states = stack
         cls._compose = compose

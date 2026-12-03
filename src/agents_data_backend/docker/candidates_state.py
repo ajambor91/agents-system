@@ -107,6 +107,29 @@ class CandidatesState:
     ) -> ImageCandidate | None:
         return self._images.get(key)
 
+    @property
+    def containers(self) -> dict[str, ContainerCandidate]:
+        return dict(self._containers)
+
+    @property
+    def volumes(self) -> dict[str, VolumeCandidate]:
+        return dict(self._volumes)
+
+    @property
+    def networks(self) -> dict[str, NetworkCandidate]:
+        return dict(self._networks)
+
+    @property
+    def images(self) -> dict[str, ImageCandidate]:
+        return dict(self._images)
+
+    def clear(self) -> None:
+        """Forget every candidate before a fresh scan."""
+        self._containers.clear()
+        self._volumes.clear()
+        self._networks.clear()
+        self._images.clear()
+
     @classmethod
     def createState(cls) -> CandidatesState:
         if cls._instance is None:

@@ -1,66 +1,90 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any
 
-from docker.models.containers import Container
-from docker.models.images import Image
+from lib.compose_loader import Service as ServiceYAML
 from lib.compose_loader.models import Services
+
+from .enums import LabelStatus, UnitKind
+from .helpers import UnitsHelper
+from .interfaces.docker_units_api import DockerUnitsApi
+from .interfaces.labels_api import LabelsApi
+from .models import UnitCheck
 
 if TYPE_CHECKING:
     from .interfaces.candidates_api import CandidatesApi
 
 
 class ContainersService:
+    """Check containers and the images they run."""
+
+    _labels: LabelsApi
+    _docker_units: DockerUnitsApi
+
+    def __init__(self, labels: LabelsApi, docker_units: DockerUnitsApi) -> None:
+        self._labels = labels
+        self._docker_units = docker_units
+
     def check_containers_state(
         self, services_state: Services, candidates: CandidatesApi
-    ) -> dict[str, dict]:
-        to_create: dict[str, dict] = {}
-        to_check: dict[str, dict] = {}
+    ) -> dict[str, list[UnitCheck]]:
+        to_create: list[UnitCheck] = []
+        to_check: list[UnitCheck] = []
 
-        for name, service in services_state.items():
-            existing_container = candidates.get_existing_container(name)
+        for key, service in services_state.items():
+            expected = self._labels.label_for(UnitKind.CONTAINER, key, service.to_mapping())
+            unit = UnitCheck(
+                kind=UnitKind.CONTAINER,
+                key=key,
+                name=UnitsHelper.container_name(key, service),
+                definition=service,
+                expected_label=expected,
+            )
+            existing_container = candidates.get_existing_container(key)
             if existing_container is None:
-                to_create[name] = {"def": service}
+                to_create.append(unit)
                 continue
-            to_check[name] = {
-                "def": existing_container.get_service(),
-                "obj": existing_container.get_docker_container(),
-            }
+            docker_container = existing_container.get_docker_container()
+            status = self._labels.classify(self._docker_units.labels_of(docker_container), expected)
+            to_check.append(replace(unit, status=status, docker_object=docker_container))
 
         return {"to_create": to_create, "to_check": to_check}
 
     def check_images_state(
         self, services_state: Services, candidates: CandidatesApi
-    ) -> dict[str, dict]:
-        to_create: dict[str, dict] = {}
-        to_check: dict[str, dict] = {}
+    ) -> dict[str, list[UnitCheck]]:
+        """Built images carry our label; pulled images are shared and count as managed when present."""
+        to_create: list[UnitCheck] = []
+        to_check: list[UnitCheck] = []
 
-        for name, service in services_state.items():
-            if not service.image:
-                continue
-            existing_image = candidates.get_existing_image(name)
+        for key, service in services_state.items():
+            name = UnitsHelper.image_name(key, service)
+            expected = self._labels.label_for(UnitKind.IMAGE, key, self.image_definition(name, service))
+            unit = UnitCheck(
+                kind=UnitKind.IMAGE,
+                key=key,
+                name=name,
+                definition=service,
+                expected_label=expected,
+            )
+            existing_image = candidates.get_existing_image(key)
             if existing_image is None:
-                to_create[name] = {"def": service}
+                to_create.append(unit)
                 continue
-            to_check[name] = {
-                "def": existing_image.get_service(),
-                "obj": existing_image.get_docker_image(),
-            }
+            docker_image = existing_image.get_docker_image()
+            status = (
+                self._labels.classify(self._docker_units.labels_of(docker_image), expected)
+                if service.build is not None
+                else LabelStatus.MANAGED
+            )
+            to_check.append(replace(unit, status=status, docker_object=docker_image))
 
         return {"to_create": to_create, "to_check": to_check}
 
-    def is_managed_container(
-        self, container: Container, expected_hashkey: str
-    ) -> bool:
-        container.reload()
-        config = container.attrs.get("Config") or {}
-        labels = config.get("Labels") or {}
-        hashkey = labels.get("com.agents-system.hashkey")
-        return bool(hashkey) and hashkey == expected_hashkey
-
-    def is_managed_image(self, image: Image, expected_hashkey: str) -> bool:
-        image.reload()
-        config = image.attrs.get("Config") or {}
-        labels = config.get("Labels") or {}
-        hashkey = labels.get("com.agents-system.hashkey")
-        return bool(hashkey) and hashkey == expected_hashkey
+    @staticmethod
+    def image_definition(name: str, service: ServiceYAML) -> dict[str, Any]:
+        return {
+            "image": name,
+            "build": service.build.to_mapping() if service.build is not None else None,
+        }

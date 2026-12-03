@@ -1,9 +1,13 @@
-from .docker_facade import DockerFacade
-from class_builder import ClassBuilder
-from module_creater import ModuleCreator
-class DockerManager(DockerFacade):
+from __future__ import annotations
 
-    def __new___(cls):
+from .docker_facade import DockerFacade
+from .module_creater import ModuleCreator
+
+
+class DockerManager(DockerFacade):
+    """Entry point of the Docker stack: DockerManager() returns a wired DockerFacade."""
+
+    def __new__(cls) -> DockerFacade:
         creator = ModuleCreator()
         return DockerFacade(
             candidates=creator.candidates,

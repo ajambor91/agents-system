@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from lib.compose_loader import (
+    ComposeData,
     VolumeDefinition as VolumeDefinitionYAML,
     Service as ServiceYAML,
     Network as NetworkYAML,
 )
 
 from .candidates_state import CandidatesState
+from .helpers import UnitsHelper
 
 from .models.container_candidate import ContainerCandidate
 from .models.volume_candidate import VolumeCandidate
@@ -16,15 +18,15 @@ from .models.image_candidate import ImageCandidate
 from .interfaces import (
     CandidatesStateService,
     CandidatesInternal,
+    ComposeStateService,
     DockerUnitsApi,
-    ComposeApi,
 )
 
 
 class CandidatesService(CandidatesStateService, CandidatesInternal):
 
-    _docker_units: DockerUnitsApi
-    _compose_service: ComposeApi
+    _docker_units: DockerUnitsApi | None = None
+    _compose_service: ComposeStateService | None = None
     _candidates_state: CandidatesState
 
     def __init__(self):
@@ -41,11 +43,17 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
         if not isinstance(docker_units, DockerUnitsApi):
             raise TypeError("Invalid DockerUnitsApi")
 
-        if not isinstance(compose_service, ComposeApi):
-            raise TypeError("Invalid ComposeApi")
+        if not isinstance(compose_service, ComposeStateService):
+            raise TypeError("Invalid ComposeStateService")
 
         self._docker_units = docker_units
         self._compose_service = compose_service
+
+    @property
+    def _compose_data(self) -> ComposeData:
+        if self._compose_service is None or self._docker_units is None:
+            raise RuntimeError("CandidatesService not initialized")
+        return self._compose_service.compose_state.compose_data
 
     # ============================
     # STATE
@@ -57,6 +65,11 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
         self.create_existing_networks()
         self.create_existing_images()
 
+    def refresh(self) -> None:
+        """Rescan Docker for the units of the current compose state."""
+        self._candidates_state.clear()
+        self.create_existing_state()
+
     def get_existing_state(self) -> CandidatesState:
         return self._candidates_state
 
@@ -65,9 +78,7 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
     # ============================
 
     def create_existing_containers(self) -> None:
-        services = self._compose_service.compose_state.services
-
-        for service in services.items():
+        for service in self._compose_data.services.items():
             self.create_existing_container(service)
 
     def create_existing_container(
@@ -76,7 +87,7 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
     ) -> None:
 
         candidate = self._docker_units.get_container(
-            service[1].container_name
+            UnitsHelper.container_name(*service)
         )
 
         if candidate is None:
@@ -104,24 +115,24 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
     # ============================
 
     def create_existing_volumes(self) -> None:
-        volumes = self._compose_service.compose_state.volumes
-
-        for volume in volumes:
+        for volume in self._compose_data.volumes.items():
             self.create_existing_volume(volume)
 
     def create_existing_volume(
         self,
-        volume: VolumeDefinitionYAML
+        volume: tuple[str, VolumeDefinitionYAML]
     ) -> None:
 
-        candidate = self._docker_units.get_volume(volume.name)
+        candidate = self._docker_units.get_volume(
+            UnitsHelper.volume_name(*volume)
+        )
 
         if candidate is None:
             return
 
         self._candidates_state.add_volume(
-            key=volume.name,
-            volume=volume,
+            key=volume[0],
+            volume=volume[1],
             candidate=candidate
         )
 
@@ -141,24 +152,24 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
     # ============================
 
     def create_existing_networks(self) -> None:
-        networks = self._compose_service.compose_state.networks
-
-        for network in networks:
+        for network in self._compose_data.networks.items():
             self.create_existing_network(network)
 
     def create_existing_network(
         self,
-        network: NetworkYAML
+        network: tuple[str, NetworkYAML]
     ) -> None:
 
-        candidate = self._docker_units.get_network(network.name)
+        candidate = self._docker_units.get_network(
+            UnitsHelper.network_name(*network)
+        )
 
         if candidate is None:
             return
 
         self._candidates_state.add_network(
-            key=network.name,
-            network=network,
+            key=network[0],
+            network=network[1],
             candidate=candidate
         )
 
@@ -178,9 +189,7 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
     # ============================
 
     def create_existing_images(self) -> None:
-        services = self._compose_service.compose_state.services
-
-        for service in services.items():
+        for service in self._compose_data.services.items():
             self.create_existing_image(service)
 
     def create_existing_image(
@@ -188,12 +197,9 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
         service: tuple[str, ServiceYAML]
     ) -> None:
 
-        image_name = service[1].image
-
-        if not image_name:
-            return
-
-        candidate = self._docker_units.get_image(image_name)
+        candidate = self._docker_units.get_image(
+            UnitsHelper.image_name(*service)
+        )
 
         if candidate is None:
             return

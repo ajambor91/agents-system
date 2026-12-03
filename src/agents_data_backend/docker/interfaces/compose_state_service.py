@@ -1,9 +1,10 @@
-
 from abc import ABC, abstractmethod
-from ..compose_state import ComposeData
+
+from ..compose_state import ComposeState
+
 
 class ComposeStateService(ABC):
     @property
     @abstractmethod
-    def compose_state(self) -> ComposeData:
+    def compose_state(self) -> ComposeState:
         pass

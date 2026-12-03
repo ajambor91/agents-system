@@ -1,9 +1,9 @@
 {
-  "name": "agents_manager",
+  "name": "agents_data_backend",
   "namespace": "agents_data_backend",
   "entrypoint": "__main__.py",
   "application": {
-    "module": "app.backend",
-    "class": "Backend"
+    "module": "app.application",
+    "class": "DataBackendApplication"
   }
 }

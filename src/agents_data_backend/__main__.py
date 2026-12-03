@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agent data backend entrypoint (migration scaffold)."""
+"""Agent data backend entrypoint: runtime/CLI factory and a JSON describe command."""
 
 from __future__ import annotations
 
@@ -14,10 +14,27 @@ if __package__ in (None, ""):
     __package__ = "agents_data_backend"
 
 
+from .app.application import DataBackendApplication
+from lib.configuration import Configuration
+from lib.manifests_loader import ManifestsLoader
+from manifests import ManifestValidator
 from lib.logging_config import configure_logging
 
 
 LOGGER = logging.getLogger(__name__)
+
+MODULE_NAME = 'agents_data_backend'
+
+
+def get_main_app(configuration: Configuration) -> DataBackendApplication:
+    """Build the application when agents_system_cli runs the module without the runtime."""
+    configure_logging("agents-data-backend")
+    path = f"{type(configuration).MODULES_DIR}/{MODULE_NAME}/resources/{MODULE_NAME}.module.json"
+
+    manifests = ManifestsLoader.load_manifest(path)
+    if ManifestValidator.validate(manifests):
+        return DataBackendApplication(configuration, manifests)
+    raise SystemExit()
 
 
 class Application:
