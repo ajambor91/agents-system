@@ -25,7 +25,7 @@ szablon `resources/docker.template.service`) uruchamia
 - [`runtime/__main__.py`](runtime/__main__.py) — composition root:
   `get_config()` → `get_main_app(config)` (to samo `DataBackendApplication`) →
   `Runtime(config, app).run()`;
-- [`runtime/runtime/`](runtime/runtime/runtime.py) — składa
+- [`runtime/runtime.py`](runtime/runtime.py) — składa
   `lib.runtime.Runtime` z konfiguracji: runtime `agents_data_backend`,
   socket `SYSTEM_DOCKER_RUNTIME_SOCKET`, grupa `USER_GROUP`, tryb `0660`.
   Metody z `_` nie są dostępne przez socket.

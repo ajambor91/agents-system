@@ -11,7 +11,7 @@ from lib.logging_config import configure_logging
 from shared.get_config import get_config
 
 from ..__main__ import get_main_app
-from .runtime.runtime import Runtime
+from .runtime import Runtime
 
 
 def run() -> int:

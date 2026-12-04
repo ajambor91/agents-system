@@ -4,7 +4,7 @@ from __future__ import annotations
 from lib.configuration import Configuration
 from lib.runtime import Runtime as LibRuntime, RuntimeSettings
 
-from ...app.application import DataBackendApplication
+from ..app.application import DataBackendApplication
 
 RUNTIME_NAME = "agents_data_backend"
 
