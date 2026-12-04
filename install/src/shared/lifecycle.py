@@ -11,7 +11,7 @@ from ..consts import (
     CONFIGURATION_PATH_FIELDS, CONFIGURATION_BOOLEAN_FIELDS, ENVIRONMENT_FILE,
     ENVIRONMENT_KIND, INSTALLATION_KIND, INSTALLATION_SUCCESS_STATUSES,
     LIFECYCLE_IDENTITY_VARIABLES, MARKER_NAME, SAFE_APP_NAME, SAFE_NAME,
-    DEV_RUNTIME_SOCKET_VARIABLES,
+    DEV_RUNTIME_SOCKET_VARIABLES, RUNTIME_UNIT_JOURNAL_KEYS,
 )
 from ..errors import InstallationError
 from ..models import Account, InstallConfiguration
@@ -202,7 +202,7 @@ def managed_commands(journal: Any, configuration: InstallConfiguration) -> list[
 
 def lifecycle_journal_configuration(configuration: InstallConfiguration, previous: Any, operation: str) -> dict[str, Any]:
     raw = configuration.public_dict()
-    for name in ('unit_path', 'manager_unit_path', 'installed_modules_dir', 'installed_modules_file', 'installed_modules_sha256', 'installed_modules_created_parents', 'installer_module_dir'):
+    for name in (*RUNTIME_UNIT_JOURNAL_KEYS, 'installed_modules_dir', 'installed_modules_file', 'installed_modules_sha256', 'installed_modules_created_parents', 'installer_module_dir'):
         if name in previous.state['configuration']:
             raw[name] = previous.state['configuration'][name]
     raw['managed_commands'] = [str(path) for path in managed_commands(previous, configuration)]

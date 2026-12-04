@@ -21,7 +21,12 @@ MANIFEST = json.loads((MODULE_DIR / "resources" / "agents_data_backend.module.js
 
 
 class Configuration:
+    """No root Docker runtime socket: DockerService falls back to the local manager."""
     MODULES_DIR = str(SRC)
+    SYSTEM_DOCKER_RUNTIME_SOCKET = "/nonexistent/agents-system-test/docker.sock"
+    MAX_MESSAGE_BYTES_BASE = "1024"
+    MAX_MESSAGE_BYTES_MULTIPLIER = "1024"
+    USER_GROUP = "root"
 
 
 class ApplicationTests(StackTestCase):

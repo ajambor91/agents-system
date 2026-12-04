@@ -115,6 +115,13 @@ class RuntimeDispatcher:
 
         
 
+        if not isinstance(method_name, str) or method_name.startswith("_"):
+            raise RuntimeDispatchError(
+                "METHOD_NOT_FOUND",
+                f"Method not available through runtime API: "
+                f"{instance_name}.{method_name}",
+            )
+
         if instance_name.endswith("_block"):
             raise RuntimeDispatchError(
                 "SERVICE_BLOCKED",

@@ -11,7 +11,7 @@ from .parent import InstallerParent
 from .enums import InstallerMode
 from .installer import Installer
 from .journal import InstallJournal
-from .consts import ENVIRONMENT_FILE
+from .consts import ENVIRONMENT_FILE, RUNTIME_UNIT_JOURNAL_KEYS
 from .shared.lifecycle import (
     validate_dev_runtime_stopped,
     configuration_from_journal, environment_values, lifecycle_journal_configuration,
@@ -47,7 +47,7 @@ class Reconfigure(InstallerParent):
                 validate_managed_unit(unit, configuration)
         raw = lifecycle_journal_configuration(configuration, previous, 'reconfigure')
         raw['unit_path'] = str(unit_path)
-        raw['manager_unit_path'] = str(self.installer._unit_paths(configuration)[1])
+        raw.update({key: str(unit) for key, unit in zip(RUNTIME_UNIT_JOURNAL_KEYS[1:], self.installer._unit_paths(configuration)[1:])})
         account = pwd.getpwnam(configuration.user_system)
         group = grp.getgrnam(configuration.user_group)
 

@@ -63,6 +63,7 @@ class Configuration(ConfigurationAbstract):
     SYSTEM_AGENT_RUNTIME_PID: ClassVar[str]
     SYSTEM_AGENT_MANAGER_RUNTIME_SOCKET: ClassVar[str]
     SYSTEM_AGENT_MANAGER_RUNTIME_PID: ClassVar[str]
+    SYSTEM_DOCKER_RUNTIME_SOCKET: ClassVar[str]
     COMMUNICATION_AGENT_RUNTIME_SOCKET: ClassVar[str]
     COMMUNICATION_AGENT_RUNTIME_PID: ClassVar[str]
     MAX_MESSAGE_BYTES_BASE: ClassVar[str]
@@ -127,6 +128,7 @@ class Configuration(ConfigurationAbstract):
             'SYSTEM_AGENT_RUNTIME_PID': str,
             'SYSTEM_AGENT_MANAGER_RUNTIME_SOCKET': str,
             'SYSTEM_AGENT_MANAGER_RUNTIME_PID': str,
+            'SYSTEM_DOCKER_RUNTIME_SOCKET': str,
             'COMMUNICATION_AGENT_RUNTIME_SOCKET': str,
             'COMMUNICATION_AGENT_RUNTIME_PID': str,
             'MAX_MESSAGE_BYTES_BASE': str,

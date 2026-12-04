@@ -8,7 +8,7 @@ from typing import Any
 
 from .parent import InstallerParent
 from .enums import InstallerMode
-from .consts import ENVIRONMENT_FILE, INSTALLER_MODULE_NAME
+from .consts import ENVIRONMENT_FILE, INSTALLER_MODULE_NAME, RUNTIME_UNIT_JOURNAL_KEYS
 from .errors import InstallationError
 from .installer import Installer
 from .journal import InstallJournal
@@ -67,7 +67,7 @@ class Uninstaller(InstallerParent):
         validate_owned_directory(installer_module, configuration)
         raw = lifecycle_journal_configuration(configuration, previous, 'uninstall')
         raw['unit_path'] = str(unit)
-        raw['manager_unit_path'] = str(self.installer._unit_paths(configuration)[1])
+        raw.update({key: str(unit) for key, unit in zip(RUNTIME_UNIT_JOURNAL_KEYS[1:], self.installer._unit_paths(configuration)[1:])})
 
         def apply(journal: InstallJournal) -> dict[str, Any]:
             if configuration.mode == 'system':

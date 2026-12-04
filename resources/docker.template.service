@@ -1,0 +1,56 @@
+# Managed by agents-system installer. Do not edit the installed unit directly.
+# Root runtime of the agents_data_backend Docker layer. Docker needs root; the
+# socket is shared with {{USER_GROUP}} (0660) so the shared runtime can call it.
+[Unit]
+Description=Agents System Docker runtime
+Documentation=file://{{APP_DIR}}/src/agents_data_backend/README.md
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+ConditionPathExists={{APP_DIR}}/src/agents_data_backend/runtime/__main__.py
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory={{APP_DIR}}
+UMask=0027
+Environment="INSTALL_MODE={{INSTALL_MODE}}"
+Environment="APP_NAME={{APP_NAME}}"
+Environment="APP_DIR={{APP_DIR}}"
+Environment="USER_SYSTEM={{USER_SYSTEM}}"
+Environment="USER_GROUP={{USER_GROUP}}"
+Environment="APP_CONFIG_DIR={{APP_CONFIG_DIR}}"
+Environment="APP_DATA_DIR={{APP_DATA_DIR}}"
+Environment="APP_RUNTIME_DIR={{APP_RUNTIME_DIR}}"
+Environment="SYSTEM_DOCKER_RUNTIME_SOCKET={{SYSTEM_DOCKER_RUNTIME_SOCKET}}"
+Environment="PYTHONPATH={{APP_DIR}}/src"
+Environment="APP_ENV_PATH={{APP_ENV_PATH}}"
+Environment="AGENTS_MANAGER_LOG_LEVEL=INFO"
+Environment="PYTHONUNBUFFERED=1"
+Environment="PYTHONDONTWRITEBYTECODE=1"
+ExecStart={{PYTHON_BIN}} -u -m agents_data_backend.runtime
+Restart=on-failure
+RestartSec=2s
+TimeoutStartSec=30s
+TimeoutStopSec=60s
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier={{APP_NAME}}
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadOnlyPaths={{APP_DIR}} {{APP_CONFIG_DIR}}
+# Compose bind sources are created next to docker-compose.yml.
+ReadWritePaths={{APP_RUNTIME_DIR}} {{APP_DIR}}/src/agents_data_backend/docker/docker_files
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

@@ -6,6 +6,7 @@ Only explicitly registered methods can be invoked through the socket.
 
 from __future__ import annotations
 
+import grp
 import logging
 import os
 import signal
@@ -42,11 +43,16 @@ class MainRuntime:
         self,
         instance_manager: InstanceManager,
         configuration: Configuration,
+        socket_path: str | None = None,
+        socket_group: str | None = None,
     ) -> None:
+        """socket_path defaults to SYSTEM_AGENT_RUNTIME_SOCKET; socket_group lets a
+        runtime running as root share its socket with the system user's group."""
 
         settings = type(configuration)
-        socket_path: str = settings.SYSTEM_AGENT_RUNTIME_SOCKET
+        socket_path = socket_path or settings.SYSTEM_AGENT_RUNTIME_SOCKET
         socket_mode: int = 0o660
+        self._socket_group = socket_group
         self._instance_manager = instance_manager
         self.configuration = configuration
 
@@ -181,6 +187,13 @@ class MainRuntime:
                 self,
                 self.MAX_MESSAGE_BYTES,
             )
+
+            if self._socket_group is not None:
+                os.chown(
+                    self._socket_path,
+                    -1,
+                    grp.getgrnam(self._socket_group).gr_gid,
+                )
 
             os.chmod(
                 self._socket_path,

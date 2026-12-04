@@ -10,11 +10,30 @@ Plan migracji usług danych: [COMMUNICATION_STACK_MERGE.md](../../COMMUNICATION_
 ## Uruchamianie
 
 - Runtime ładuje `DataBackendApplication` z [`meta.json`](meta.json)
-  (`app.application`). Moduł trafi do runtime po dodaniu `"runtime": ["main"]`
-  w katalogu modułów.
+  (`app.application`); moduł ma `"runtime": ["main"]` w katalogu modułów.
 - Gdy runtime jest niedostępny, `agents_system_cli` ładuje
   `get_main_app(configuration)` z [`__main__.py`](__main__.py).
 - `python3 -m agents_data_backend` wypisuje opis modułu w JSON.
+
+### Root runtime Dockera
+
+Docker wymaga roota, a wspólny runtime działa jako użytkownik systemowy.
+Dlatego operacje na Dockerze wykonuje osobny proces
+[`runtime/__main__.py`](runtime/__main__.py)
+(`python -m agents_data_backend.runtime`, unit `agents-system-docker.service`,
+`User=root`, szablon `resources/docker.template.service`):
+
+- nasłuchuje na `SYSTEM_DOCKER_RUNTIME_SOCKET`; socket ma grupę `USER_GROUP`
+  i tryb `0660`;
+- wystawia wyłącznie `DockerRuntimeApi` jako moduł `docker`: `refresh`,
+  `status`, `run`, `stop`, `remove`. Dispatcher odrzuca metody zaczynające się
+  od `_`.
+
+`DockerService` w warstwie `app` najpierw woła root runtime przez
+`DockerRuntimeClient`. Lokalny `DockerManager` w tym samym procesie jest
+używany tylko wtedy, gdy socketu nie ma albo odmawia połączenia, zanim cokolwiek
+zostało wysłane (np. w trybie dev, przez użytkownika z grupy `docker`). Błąd po
+wysłaniu żądania jest zwracany bez ponawiania.
 
 Klient Dockera powstaje przy pierwszej komendzie. Jeśli daemon Dockera nie
 działa, komenda zwraca błąd, ale runtime startuje normalnie.
@@ -68,7 +87,7 @@ Z klientem Dockera rozmawia wyłącznie `DockerUnitsService`.
 ## Testy
 
 ```bash
-cd src && python3 -m unittest agents_data_backend.tests.test_docker_stack agents_data_backend.tests.test_application
+cd src && python3 -m unittest agents_data_backend.tests.test_docker_stack agents_data_backend.tests.test_application agents_data_backend.tests.test_docker_runtime
 ```
 
 Testy używają generycznego compose (`alpha`/`beta`) i atrapy Dockera w pamięci

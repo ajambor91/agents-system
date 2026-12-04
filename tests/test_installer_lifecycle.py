@@ -102,6 +102,17 @@ class LifecycleTests(unittest.TestCase):
         self.assertIn(['systemctl', 'enable', '--now', unit.name], self.calls)
         self.assertIn(['systemctl', 'is-active', unit.name], self.calls)
 
+    def test_installs_root_docker_unit_after_manager_unit(self):
+        unit = self.units / 'agents-system-docker.service'
+        content = unit.read_text()
+        self.assertIn('User=root\nGroup=root\n', content)
+        self.assertIn('Environment="APP_NAME=agents-system-docker"', content)
+        self.assertIn('-u -m agents_data_backend.runtime', content)
+        self.assertNotIn('{{', content)
+        enabled = [call[3] for call in self.calls if call[:3] == ['systemctl', 'enable', '--now']]
+        self.assertLess(enabled.index('agents-system-manager.service'), enabled.index(unit.name))
+        self.assertIn(['systemctl', 'is-active', unit.name], self.calls)
+
     def test_failed_manager_activation_rolls_back_both_units(self):
         manager = self.units / 'agents-system-manager.service'
         before = manager.read_bytes()

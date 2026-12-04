@@ -39,6 +39,7 @@ from .consts import  (
     MARKER_NAME,
     INSTALLER_MODULE_NAME, INSTALLER_SOURCE_RELATIVE_PATH, INSTALLER_MODULE_RELATIVE_PATH,
     HELP_MANIFEST_FILES,
+    RUNTIME_UNITS, RUNTIME_UNIT_TEMPLATES,
     APPLICATION_DIRECTORY_MODE, APPLICATION_FILE_MODE, APPLICATION_EXECUTABLE_MODE,
 )
 
@@ -81,10 +82,8 @@ class Installer(InstallerParent):
         journal_configuration["operation"] = operation
         if previous_journal is not None:
             journal_configuration["previous_journal"] = previous_journal
-        journal_configuration["unit_path"] = str(
-            self.unit_root / f"{configuration.app_name}.service"
-        )
-        journal_configuration["manager_unit_path"] = str(self.unit_root / f"{configuration.app_name}-manager.service")
+        for (_, _, journal_key), unit in zip(RUNTIME_UNITS, self._unit_paths(configuration)):
+            journal_configuration[journal_key] = str(unit)
         def apply(journal: InstallJournal) -> dict[str, Any]:
             self._log(f"journal: {journal.root}")
             self._preflight(configuration)
@@ -313,7 +312,7 @@ class Installer(InstallerParent):
             self._installer_source(self.package_dir),
         ]
         if mode == "system":
-            required.extend(self.package_dir / "resources" / name for name in ("system.template.service", "manager.template.service"))
+            required.extend(self.package_dir / "resources" / name for name in RUNTIME_UNIT_TEMPLATES)
             required.append(self.package_dir / "src/agents_manager_runtime/__main__.py")
         missing = [str(path) for path in required if not path.exists()]
         if missing:
@@ -447,8 +446,9 @@ class Installer(InstallerParent):
             print("+ " + " ".join(arguments), file=sys.stderr)
         return run_command(self.runner, arguments, allowed=allowed, environment=environment)
 
-    def _unit_paths(self, configuration: InstallConfiguration) -> tuple[Path, Path]:
-        return tuple(self.unit_root / f"{configuration.app_name}{suffix}.service" for suffix in ("", "-manager"))
+    def _unit_paths(self, configuration: InstallConfiguration) -> tuple[Path, ...]:
+        """Unit paths in RUNTIME_UNITS order: [0] shared runtime, [1] manager, [2] Docker."""
+        return tuple(self.unit_root / f"{configuration.app_name}{suffix}.service" for suffix, _, _ in RUNTIME_UNITS)
 
     def _quiesce_service(self, configuration: InstallConfiguration, journal: InstallJournal) -> None:
         if configuration.mode == "system":
@@ -603,7 +603,7 @@ class Installer(InstallerParent):
             )
             resources = configuration.install_dir / "resources"
             resources.mkdir(exist_ok=True)
-            for name in ("app_env.template.json", "agents-system.module.template.json", "agents-system.json", "system.template.service", "manager.template.service"):
+            for name in ("app_env.template.json", "agents-system.module.template.json", "agents-system.json", *RUNTIME_UNIT_TEMPLATES):
                 source = configuration.package_dir / "resources" / name
                 if source.is_file():
                     shutil.copy2(source, resources / name)
@@ -861,7 +861,7 @@ class Installer(InstallerParent):
         return {"enabled": enabled.returncode == 0, "active": active.returncode == 0}
 
     def _install_unit(self, configuration: InstallConfiguration, journal: InstallJournal) -> None:
-        for template_name, unit in zip(("system.template.service", "manager.template.service"), self._unit_paths(configuration)):
+        for template_name, unit in zip(RUNTIME_UNIT_TEMPLATES, self._unit_paths(configuration)):
             self._install_runtime_unit(configuration, journal, template_name, unit.name)
 
     def _install_runtime_unit(self, configuration: InstallConfiguration, journal: InstallJournal, template_name: str, unit_name: str) -> None:

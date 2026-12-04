@@ -492,6 +492,13 @@
       "description": "Managed Agents Manager variable SYSTEM_AGENT_MANAGER_RUNTIME_PID.",
       "example": "/run/agents-system/agents_manager_runtime.pid",
       "required": true
+    },
+    {
+      "name": "SYSTEM_DOCKER_RUNTIME_SOCKET",
+      "value": "${APP_RUNTIME_DIR}/agents-system_docker_runtime.sock",
+      "description": "Socket of the root runtime that manages the agents data backend Docker stack.",
+      "example": "/run/agents-system/agents-system_docker_runtime.sock",
+      "required": true
     }
   ],
   "template_migration": {

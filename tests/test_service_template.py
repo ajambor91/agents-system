@@ -39,6 +39,30 @@ class ServiceTemplateTests(unittest.TestCase):
             result = subprocess.run(['systemd-analyze', 'verify', str(unit)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_docker_template_renders_to_valid_root_service(self) -> None:
+        content = (ROOT / 'resources/docker.template.service').read_text()
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            values = {
+                'APP_DIR': str(ROOT), 'APP_NAME': 'agents-system-docker',
+                'INSTALL_MODE': 'system', 'USER_SYSTEM': 'root', 'USER_GROUP': 'root',
+                'PYTHON_BIN': sys.executable,
+                'APP_CONFIG_DIR': str(base), 'APP_DATA_DIR': str(base),
+                'APP_RUNTIME_DIR': str(base), 'APP_ENV_PATH': str(base / 'app_env.json'),
+                'SYSTEM_DOCKER_RUNTIME_SOCKET': str(base / 'docker.sock'),
+            }
+            for name, value in values.items():
+                content = content.replace('{{' + name + '}}', value)
+            self.assertNotIn('{{', content)
+            self.assertIn('User=root\nGroup=root\n', content)
+            self.assertIn('ExecStart=' + sys.executable + ' -u -m agents_data_backend.runtime', content)
+            self.assertIn('AGENTS_MANAGER_LOG_LEVEL=INFO', content)
+            self.assertIn('StandardError=journal', content)
+            unit = base / 'agents-system-docker.service'
+            unit.write_text(content)
+            result = subprocess.run(['systemd-analyze', 'verify', str(unit)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_template_runs_only_the_shared_runtime(self) -> None:
         content = TEMPLATE.read_text(encoding="utf-8")
 
