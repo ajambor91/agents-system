@@ -221,7 +221,7 @@ message envelopes are appended to:
 
 The listener asks the Agents Manager gateway over its authenticated Unix socket
 to start an OpenClaw turn for each incoming envelope. Read its sender, type, and
-content, perform the request, and send the answer using `agent_exec`,
+content, perform the request, and send the answer using `messege_send`,
 for example:
 
 ```bash

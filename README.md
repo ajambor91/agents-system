@@ -66,9 +66,8 @@ This diagram describes the intended relationship between subsystems. **It is not
 | Agent manager runtime | `src/agents_manager_runtime/` | Agent installation/removal/execution experiments, Linux account operations, OpenClaw integration, and communication-related code. |
 | Agent data client | `src/agents_data/` | Local messaging and data application under migration. |
 | Data backend | `src/agents_data_backend/` | Evolving Docker/Compose management and a transitional Redis/MongoDB service stack. |
-| Shell runtime | `src/agents_shell/` | Root runtime that runs a shell command as the calling user (`SO_PEERCRED`), with a pluggable command policy. Not yet wired to agents. |
+| Shell runtime | `src/agents_shell/` | Root runtime that runs a shell command as the calling user (`SO_PEERCRED`), with a pluggable command policy. Its client `agents-shell` is the agents' login shell. |
 | Shared libraries | `src/lib/` | Unix-socket client, Compose parser, configuration, JSON and manifest loaders, and module catalog. |
-| OpenClaw tool plugin | `provider_plugins/openclaw/agent-executor/` | `agent_exec` integration with the Agents System command wrapper. |
 | Installer | `install/` | Development/system installation, configuration, and rollback experiments. |
 
 The codebase is actively being consolidated from earlier components. Some documentation, tests, and migration artifacts reflect previous implementations.
@@ -85,7 +84,7 @@ The intention is to make new functionality available through modules without har
 
 The current code contains an **OpenClaw adapter and facade** for agent lifecycle operations and invocation. The adapter layer is intended to make OpenClaw replaceable rather than a permanent dependency of the system design.
 
-A companion OpenClaw plugin exposes an `agent_exec` tool. It obtains an agent ID from OpenClaw's tool context and forwards commands to the `agents_exec` wrapper. This is an integration point, **not a guarantee of complete command auditing or isolation**.
+Agent commands are meant to go through `agents-shell`: the login shell of agent accounts, a client of the root shell runtime that runs each command as the calling account, with audit logging and a pluggable `CommandPolicy`. The former OpenClaw plugin (`agent_exec`) has been removed. Until `agents-shell` is wired into agent turns, OpenClaw's native `exec` and `process` tools stay denied in agent configs, because they would run on the gateway as its user.
 
 Future providers may include a custom agent runtime, locally hosted models, and integrations with external coding agents where suitable interfaces are available.
 

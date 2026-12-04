@@ -83,12 +83,11 @@ class ArchitectureContractTests(unittest.TestCase):
             (REPOSITORY_ROOT / "src" / "agents_manager_runtime" / "service.py").is_file()
         )
 
-    def test_agent_resources_and_provider_plugin_were_migrated(self) -> None:
+    def test_agent_resources_migrated_and_executor_plugin_removed(self) -> None:
         self.assertTrue((REPOSITORY_ROOT / "agents" / "shared" / "scripts").is_dir())
         self.assertFalse((REPOSITORY_ROOT / "agents" / "agents.py").exists())
-        self.assertTrue(
-            (REPOSITORY_ROOT / "provider_plugins" / "openclaw" / "agent-executor" / "openclaw.plugin.json").is_file()
-        )
+        # Agent commands go through agents-shell; the agent_exec OpenClaw plugin is gone.
+        self.assertFalse((REPOSITORY_ROOT / "provider_plugins").exists())
 
 
 if __name__ == "__main__":
