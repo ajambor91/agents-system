@@ -143,7 +143,13 @@ Pozostałe stałe katalogi aplikacji to:
 - `src/agents_manager/` — wyłącznie desktopowa aplikacja Pythona,
 - `src/agents_data/` — lokalny klient danych i wiadomości agenta,
 - `src/agents_manager_runtime/` — osobny runtime komunikacji i dostarczania wiadomości,
-- `src/agents_data_backend/` — backend trwałych danych, cache i streamów.
+- `src/agents_data_backend/` — backend trwałych danych, cache i streamów,
+- `src/agents_shell/` — wspólna powłoka w osobnym root runtime
+  (`src/agents_shell/runtime/`): wykonuje polecenie jako użytkownik, który je
+  wysłał (`SO_PEERCRED`), z rozszerzalną polityką `CommandPolicy`. Klient
+  `src/agents_shell/client/agents_shell.py` jest samodzielny (stdlib), bo
+  instalator kopiuje go poza katalog aplikacji jako login shell agentów
+  (`AGENTS_SHELL_PATH`, wpis w `/etc/shells`).
 
 `agents_system_cli` jest zaimplementowanym adapterem interfejsu i nigdy nie wykonuje
 logiki domenowej bezpośrednio. Ładuje `asystem.app.json` oraz pliki
@@ -173,7 +179,9 @@ Kontrakt załadowanej aplikacji to jedno z poniższych:
 
 Runtime ładuje moduł leniwie i trzyma handler w pamięci do zmiany entrypointu.
 Do payloadu wstawia własne `_runtime` z poświadczeniami `SO_PEERCRED`; wartość
-klienta nie może być zaufana. Handler zwraca wartość serializowalną do JSON.
+klienta nie może być zaufana. W `lib.runtime` robi to `ApplicationDispatcher`
+z `runtime_context=True` (używa go `agents_shell`); `_runtime` od klienta jest
+zawsze usuwane. Handler zwraca wartość serializowalną do JSON.
 Runtime zachowuje także przechwycone `stdout` i `stderr` dla starszych
 adapterów.
 

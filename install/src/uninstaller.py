@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import hashlib
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from .shared.lifecycle import (
     validate_environment_identity, validate_owned_installation, validate_managed_unit, validate_owned_directory,
 )
 from .shared.operations import delete_path
+from .shared.login_shell import uninstall_login_shell
 
 
 class Uninstaller(InstallerParent):
@@ -76,7 +78,18 @@ class Uninstaller(InstallerParent):
                     self.installer._run(['systemctl', 'disable', '--now', service.name])
             for command in commands:
                 delete_path(command, journal)
+            login_shell: dict[str, Any] = {}
             if configuration.mode == 'system':
+                login_shell = uninstall_login_shell(
+                    {item['name']: item['value'] for item in document['variables']}, journal,
+                    self.installer.shells_file, root=self.installer.system_root,
+                    owner=self.installer._login_shell_owner(),
+                )
+                if login_shell['login_shell_accounts']:
+                    print(
+                        f"[uninstall] warning: accounts still use {login_shell['login_shell']} as login shell: "
+                        f"{', '.join(login_shell['login_shell_accounts'])}", file=sys.stderr,
+                    )
                 for service in self.installer._unit_paths(configuration):
                     delete_path(service, journal)
                 self.installer._run(['systemctl', 'daemon-reload'])
@@ -96,6 +109,7 @@ class Uninstaller(InstallerParent):
                 'install_dir': str(configuration.install_dir),
                 'data_preserved': not arguments.purge_data, 'accounts_preserved': True,
                 'commands': [],
+                **login_shell,
             }
 
         return transaction(configuration, raw, apply, runner=self.installer.runner, effective_uid=self.installer.effective_uid)

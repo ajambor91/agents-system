@@ -7,7 +7,7 @@ import logging
 import socketserver
 
 from .exceptions import RuntimeDispatchError, RuntimeProtocolError
-from .models import Request, Response
+from .models import PeerCredentials, Request, Response
 
 LOGGER = logging.getLogger(__name__)
 
@@ -19,6 +19,7 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         self.MAX_MESSAGE_BYTES = self.server.MAX_MESSAGE_BYTES
         self.connection.settimeout(self.IDLE_TIMEOUT_SECONDS)
+        peer = PeerCredentials.from_socket(self.connection)
 
         while True:
             request: Request | None = None
@@ -28,6 +29,7 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
                 if request is None:
                     return
 
+                request.bind_peer(peer)
                 response = self._process(request)
 
             except RuntimeProtocolError as exc:
@@ -96,6 +98,17 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
 
     def _send_response(self, response: Response) -> None:
         LOGGER.debug("Sending runtime response: request_id=%s successful=%s", response.request_id, response.successful)
-        serialized = json.dumps(response.to_dict(), ensure_ascii=False, allow_nan=False)
+        try:
+            serialized = json.dumps(response.to_dict(), ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            # Answer anyway: without a response the client only sees a closed socket.
+            LOGGER.error("Runtime response is not JSON serializable: request_id=%s error=%s", response.request_id, exc)
+            failure = Response(
+                request_id=response.request_id,
+                successful=False,
+                result=None,
+                error={"code": "INVALID_RESPONSE", "message": f"Handler returned a value that is not JSON serializable: {exc}"},
+            )
+            serialized = json.dumps(failure.to_dict(), ensure_ascii=False, allow_nan=False)
         self.wfile.write((serialized + "\n").encode("utf-8"))
         self.wfile.flush()

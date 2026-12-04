@@ -15,6 +15,7 @@ class AgentDTO:
     source_dir_path: Path | None = None
     temp_path: Path | None = None
     target_path: Path | None = None
+    moved_aside: list[str] | None = None
     exceptions: dict[str, Exception] | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -29,6 +30,7 @@ class AgentDTO:
             "source": str(self.source_dir_path) if self.source_dir_path else None,
             "target": str(self.target_path) if self.target_path else None,
             "temp": str(self.temp_path) if self.temp_path else None,
+            "moved_aside": self.moved_aside,
             "exceptions": {
                 key: getattr(exc, "details", str(exc))
                 for key, exc in self.exceptions.items()

@@ -1,0 +1,9 @@
+{
+  "name": "agents_shell",
+  "namespace": "agents_shell",
+  "entrypoint": "__main__.py",
+  "application": {
+    "module": "app.application",
+    "class": "ShellApplication"
+  }
+}

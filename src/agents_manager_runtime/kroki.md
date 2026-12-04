@@ -45,7 +45,7 @@ kroki jest procesem usługi Agents System.
 | 15 | Dla dedykowanego konta nadajemy odczyt plików powłoki i tworzymy linki `.bashrc` oraz `.agentrc` w home. | SUDO: `setfacl`, `ln`, `chown -h`, opcjonalnie `rm` |
 | 16 | Dla dedykowanego konta instalujemy politykę `/etc/sudoers.d/agent-manager-<agent>`, pozwalającą gateway uruchamiać powłokę jako agent bez hasła. Gdy użytkownicy są identyczni, nic nie zapisujemy. | SUDO: `visudo -cf`, `install` jako root |
 | 17 | Rejestrujemy agenta w OpenClaw. Jeśli istnieje, bez `force` przerywamy; z `force` aktualizujemy rejestrację. Następnie stosujemy identity z workspace. | USER: użytkownik gateway |
-| 18 | Tylko dla backendu `agent-executor`: synchronizujemy snapshot pluginu do `APP_DATA_DIR/openclaw_plugins/agent-executor`, instalujemy i włączamy plugin w OpenClaw. | Snapshot: PLIKI, kod dopuszcza root lub gateway; CLI OpenClaw: USER gateway |
+| 18 | **Usunięte** (plugin `agent-executor` zastąpiony przez agents-shell). Dawniej: tylko dla backendu `agent-executor`: synchronizujemy snapshot pluginu do `APP_DATA_DIR/openclaw_plugins/agent-executor`, instalujemy i włączamy plugin w OpenClaw. | Snapshot: PLIKI, kod dopuszcza root lub gateway; CLI OpenClaw: USER gateway |
 | 19 | Jeśli definicja zawiera politykę narzędzi, ustawiamy ją w OpenClaw. | USER gateway |
 | 20 | Jeśli skonfigurowano bootstrap, uruchamiamy go z przygotowanymi zmiennymi środowiska. | USER: właściciel narzędzi, czyli użytkownik agenta |
 | 21 | Synchronizujemy `APP_DATA_DIR/agents.json`: wcześniejsze wpisy, pliki runtime, historia zadań i dane OpenClaw. | PLIKI dla stanu; USER gateway dla odczytu OpenClaw |

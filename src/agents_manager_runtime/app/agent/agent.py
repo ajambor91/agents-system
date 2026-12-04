@@ -14,7 +14,8 @@ class Agent:
     _DEFAULT_HOME_PARENT = "/home"
     _MANIFEST_KIND: str = "agent-config"
     _SCHEMA_VERSION: int = 1
-    _DEFAULT_SHELL: str = "/bin/bash"
+    # No shell in config.json: the installer applies the configured agents-shell (AGENTS_SHELL_PATH).
+    _DEFAULT_SHELL: str | None = None
     _REQUIRED_FIELDS: list[str] = [
         "schema_version", 
         "kind", 
@@ -33,7 +34,7 @@ class Agent:
     _model: str
     _agent_home: str
     _agent_group: str
-    _shell: str
+    _shell: str | None
     _agent_rc: str
     _default: bool
     _gateway_host: str
@@ -110,7 +111,8 @@ class Agent:
     def get_agent_model(self) -> str:
         return self._model
 
-    def get_agent_shell(self) -> str :
+    def get_agent_shell(self) -> str | None:
+        """Shell from config.json, or None for the configured default."""
         return self._shell
     
     def update_agents_paths(self, agent_temp_path: Path, agent_source_path: Path , agent_target_path: Path| None = None):

@@ -49,9 +49,21 @@ class Runtime:
         *,
         on_started: Callable[[], None] | None = None,
         thread_name: str = "runtime-application",
+        max_workers: int = 1,
+        runtime_context: bool = False,
     ) -> Runtime:
-        """Runtime serving the public methods of one application object."""
-        return cls(settings, ApplicationDispatcher(application, thread_name=thread_name), on_started=on_started)
+        """Runtime serving the public methods of one application object.
+
+        max_workers > 1 lets requests run concurrently; runtime_context passes
+        the caller's SO_PEERCRED as the _runtime kwarg (see ApplicationDispatcher).
+        """
+        dispatcher = ApplicationDispatcher(
+            application,
+            thread_name=thread_name,
+            max_workers=max_workers,
+            runtime_context=runtime_context,
+        )
+        return cls(settings, dispatcher, on_started=on_started)
 
     @property
     def settings(self) -> RuntimeSettings:

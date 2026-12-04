@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .peer_credentials import PeerCredentials
 
 
 class Request:
@@ -20,6 +23,7 @@ class Request:
         self._payload = body["payload"]
         self._request_id = body["request_id"]
         self._metadata = body.get("metadata", {})
+        self._peer: PeerCredentials | None = None
 
     @property
     def operation(self) -> str:
@@ -36,6 +40,15 @@ class Request:
     @property
     def metadata(self) -> dict[str, Any]:
         return self._metadata
+
+    @property
+    def peer(self) -> PeerCredentials | None:
+        """Kernel-reported credentials of the connected process; never taken from the body."""
+        return self._peer
+
+    def bind_peer(self, peer: PeerCredentials | None) -> None:
+        """Called by the request handler with the connection's SO_PEERCRED."""
+        self._peer = peer
 
     @staticmethod
     def _validate(body: dict[str, Any]) -> None:

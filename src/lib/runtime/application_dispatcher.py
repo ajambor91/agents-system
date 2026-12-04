@@ -14,21 +14,43 @@ from .models import Request
 LOGGER = logging.getLogger(__name__)
 
 
-class ApplicationDispatcher(AbstractRuntimeDispatcher):
-    """Run payload["method"] on the application in one worker thread.
+RUNTIME_CONTEXT_KWARG = "_runtime"
 
-    Requests execute one at a time, in order. module_name is ignored. Names
-    starting with "_" are never callable through the socket.
+
+class ApplicationDispatcher(AbstractRuntimeDispatcher):
+    """Run payload["method"] on the application in a worker pool.
+
+    With max_workers=1 (the default) requests execute one at a time, in order.
+    module_name is ignored. Names starting with "_" are never callable through
+    the socket.
+
+    A client-supplied "_runtime" kwarg is always dropped. With
+    runtime_context=True the dispatcher passes its own
+    _runtime={"peer": {"pid", "uid", "gid"} | None}, taken from SO_PEERCRED.
     """
 
-    def __init__(self, application: object, *, thread_name: str = "runtime-application") -> None:
+    def __init__(
+        self,
+        application: object,
+        *,
+        thread_name: str = "runtime-application",
+        max_workers: int = 1,
+        runtime_context: bool = False,
+    ) -> None:
+        if max_workers < 1:
+            raise ValueError("max_workers must be at least 1")
         self._application = application
+        self._runtime_context = runtime_context
         self._lock = threading.RLock()
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=thread_name)
+        self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix=thread_name)
 
     def dispatch(self, request: Request) -> Any:
         method_name = request.payload.get("method")
-        kwargs = request.payload.get("kwargs") or {}
+        kwargs = dict(request.payload.get("kwargs") or {})
+        kwargs.pop(RUNTIME_CONTEXT_KWARG, None)
+        if self._runtime_context:
+            peer = request.peer
+            kwargs[RUNTIME_CONTEXT_KWARG] = {"peer": peer.to_dict() if peer is not None else None}
         LOGGER.debug("Dispatching runtime request: request_id=%s method=%s", request.request_id, method_name)
 
         if not isinstance(method_name, str) or method_name.startswith("_"):

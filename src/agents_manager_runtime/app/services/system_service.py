@@ -1,5 +1,7 @@
 
+import os
 import subprocess
+from datetime import datetime, timezone
 import grp
 import pwd
 
@@ -60,6 +62,20 @@ class SystemService:
         ])
         return True
 
+    def move_aside(self, path: Path | str) -> Path:
+        """Rename a leftover directory to <path>.stale-<UTC time>; nothing is deleted."""
+        path = Path(path)
+        if not path.is_absolute() or ".." in path.parts or len(path.parts) < 3:
+            raise ValueError(f"Refusing to move {path}: needs an absolute path below a top-level directory")
+        if path.is_symlink() or not path.is_dir():
+            raise ValueError(f"Refusing to move {path}: not a real directory")
+        target = path.with_name(f"{path.name}.stale-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
+        if target.exists() or target.is_symlink():
+            raise FileExistsError(f"Cannot move {path} aside: {target} exists")
+        os.rename(path, target)
+        LOGGER.warning("Moved leftover directory aside: %s -> %s", path, target)
+        return target
+
     def remove_agent_user(self, agent_name: str) -> bool:
         """Remove an agent account, its home directory and mail spool."""
         if not isinstance(agent_name, str) or not agent_name or agent_name.startswith("-"):
@@ -103,9 +119,6 @@ class SystemService:
                 target_path = Path(target_path)
             absolute_source_path = source_path.absolute()
             absolute_target_path = target_path.absolute()
-            print("DEBUG_DEBUG_DEBUG_DEBUG_DEBUG_DEBUG_DEBUG_DEBUG_")
-            print(absolute_source_path)
-            print(absolute_target_path)
             if not absolute_source_path.exists():
                 raise Exception("Source data does not exist")
     
