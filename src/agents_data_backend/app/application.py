@@ -43,6 +43,3 @@ class DataBackendApplication:
     ) -> dict[str, Any]:
         LOGGER.info('Starting application.execute method_name=%s module_name=%s', method_name, module_name)
         return self._app_service.exec(method_name, flags)
-
-    def connect_docker_runtime(self, args: dict[str, Any] = {}) -> dict[str, Any]:
-        return self._app_service.connect_docker_runtime()

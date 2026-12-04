@@ -1,49 +1,61 @@
-"""Docker stack operations, executed by the Docker root runtime."""
+"""Application-side access to the Docker stack."""
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Callable
 
-from ..socket import Socket
+from lib.configuration import Configuration
+
+from ...docker import DockerManager, Transport
+from ...docker.interfaces import DockerManager as DockerManagerApi
+from .docker_runtime_client import DockerRuntimeClient, DockerRuntimeUnavailable
+
 
 LOGGER = logging.getLogger(__name__)
 
 
-class DockerRuntimeError(Exception):
-    """The Docker root runtime answered with an error."""
-
-    def __init__(self, error: dict[str, Any] | None) -> None:
-        error = dict(error or {})
-        super().__init__(error.get("message") or "Docker runtime request failed")
-        self.details = error
-
-
 class DockerService:
-    """Send each operation to the Docker root runtime; it builds the Docker facade."""
+    """Run Docker operations in the root Docker runtime.
 
-    _socket: Socket
+    Docker needs root, so the root runtime is the default path. A local,
+    in-process DockerManager is used only when that runtime cannot be reached
+    before a request is sent (for example in development, by a user in the
+    docker group). It is created on first use: an unavailable Docker daemon
+    must fail a command, not the runtime.
+    """
 
-    def __init__(self, socket: Socket):
-        self._socket = socket
+    _runtime_client: DockerRuntimeClient
+    _local_manager: DockerManagerApi | None
 
-    def _send(self, method_name: str, **kwargs: Any) -> dict[str, Any]:
-        LOGGER.info("Sending %s request to the Docker runtime", method_name)
-        res = self._socket.send(method_name=method_name, kwargs=kwargs)
-        if not res.successful:
-            raise DockerRuntimeError(res.error)
-        return res.result
+    def __init__(self, configuration: Configuration) -> None:
+        Transport.set_configuration(configuration)
+        self._runtime_client = DockerRuntimeClient(configuration)
+        self._local_manager = None
+
+    def _local(self) -> DockerManagerApi:
+        if self._local_manager is None:
+            LOGGER.debug("Creating local DockerManager")
+            self._local_manager = DockerManager()
+        return self._local_manager
+
+    def _call(self, operation: Callable[[DockerManagerApi], dict[str, Any]]) -> dict[str, Any]:
+        try:
+            return operation(self._runtime_client)
+        except DockerRuntimeUnavailable as exc:
+            LOGGER.warning("Docker runtime unavailable, using local DockerManager: %s", exc)
+        return operation(self._local())
 
     def refresh(self) -> dict[str, Any]:
-        return self._send("refresh")
+        return self._call(lambda manager: manager.refresh())
 
     def status(self) -> dict[str, Any]:
-        return self._send("status")
+        return self._call(lambda manager: manager.status())
 
     def run(self, recreate: bool = False, health_timeout: int | None = None) -> dict[str, Any]:
-        return self._send("run", recreate=recreate, health_timeout=health_timeout)
+        return self._call(lambda manager: manager.run(recreate=recreate, health_timeout=health_timeout))
 
     def stop(self, timeout: int | None = None) -> dict[str, Any]:
-        return self._send("stop", timeout=timeout)
+        return self._call(lambda manager: manager.stop(timeout=timeout))
 
     def remove(self, timeout: int | None = None) -> dict[str, Any]:
-        return self._send("remove", timeout=timeout)
+        return self._call(lambda manager: manager.remove(timeout=timeout))

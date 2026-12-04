@@ -13,7 +13,6 @@ from ..commands import (
     DockerStopCommand,
     DockerRemoveCommand,
 )
-from ..socket import Socket
 from .docker_service import DockerService
 
 
@@ -23,13 +22,11 @@ LOGGER = logging.getLogger(__name__)
 class AppService:
     """Dispatch a public command name to its use-case class."""
 
-    _socket: Socket
     _docker_service: DockerService
     _commands: dict[str, Command]
 
     def __init__(self, configuration: Configuration):
-        self._socket = Socket(configuration)
-        self._docker_service = DockerService(socket=self._socket)
+        self._docker_service = DockerService(configuration)
         commands: list[Command] = [
             DockerStatusCommand(self._docker_service),
             DockerRefreshCommand(self._docker_service),
@@ -64,12 +61,3 @@ class AppService:
                 "error": type(exc).__name__,
                 "details": getattr(exc, "details", str(exc)),
             }
-
-    def connect_docker_runtime(self) -> dict[str, Any]:
-        """The Docker root runtime calls this through the shared runtime after it starts."""
-        try:
-            LOGGER.info("Received request for connect to the Docker runtime")
-            self._socket.connect()
-            return {"Status": "connected"}
-        except Exception as exc:
-            return {"Status": "disconnected", "details": getattr(exc, "details", str(exc))}
