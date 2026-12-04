@@ -56,8 +56,6 @@ class AppDataService:
     
     def remove_agent_data(self, agent_name: str) -> bool:
         path = Path(type(self._configuration).INSTALLED_AGENTS_LIST_PATH)
-        print("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-        print(path)
         existing_content: dict[str, str] = {}
         if not path.is_file():
             raise AgentDataNotExists("Agent does not exist")
@@ -77,12 +75,16 @@ class AppDataService:
         return agent_source
 
     def create_target_path(self, agent_name: str) -> Path:
-        agent_target = Path(f"{type(self._configuration).APP_DATA_DIR}/{agent_name}")
+        agent_target = self.get_target_path(agent_name)
         if agent_target.is_dir():
             raise Exception("Agent exists")
         agent_target.mkdir(parents=True, exist_ok=True)
         return agent_target
 
+
+    def get_target_path(self, agent_name: str) -> Path:
+        """APP_DATA_DIR/<agent>, where the installed copy of the agent lives."""
+        return Path(f"{type(self._configuration).APP_DATA_DIR}/{agent_name}")
 
     def get_source_path(self, path: str) -> Path:
         agent_source = Path(path)

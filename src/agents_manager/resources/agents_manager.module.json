@@ -11,6 +11,7 @@
       "description": "Instaluje agenta z katalogu wskazanego przez --path i przygotowuje jego runtime.",
       "usage": "asystem agents_manager install -p PATH [-n NAME] [-u USER] [-m MODEL] [-g GATEWAY_USER] [--force] [--dry-run] [-v]",
       "implementation_status": "implemented",
+      "timeout_seconds": 600,
       "flags": [
         {
           "name": "path",
@@ -151,10 +152,53 @@
       ]
     },
     {
+      "name": "apply-shell",
+      "method": "apply_shell",
+      "description": "Ustawia powłokę logowania zainstalowanego agenta: agents-shell (AGENTS_SHELL_PATH) albo powłokę z jego config.json. Wymaga powłoki wpisanej do /etc/shells.",
+      "usage": "asystem agents_manager apply-shell -n NAME",
+      "implementation_status": "implemented",
+      "timeout_seconds": 120,
+      "flags": [
+        {
+          "name": "name",
+          "short": "-n",
+          "long": "--name",
+          "aliases": [],
+          "description": "Nazwa zainstalowanego agenta.",
+          "usage": "-n NAME",
+          "takes_value": true,
+          "type": "agent-name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "apply-personality",
+      "method": "apply_personality",
+      "description": "Ponownie stosuje osobowość (IDENTITY.md) zainstalowanego agenta w OpenClaw.",
+      "usage": "asystem agents_manager apply-personality -n NAME",
+      "implementation_status": "implemented",
+      "timeout_seconds": 180,
+      "flags": [
+        {
+          "name": "name",
+          "short": "-n",
+          "long": "--name",
+          "aliases": [],
+          "description": "Nazwa zainstalowanego agenta.",
+          "usage": "-n NAME",
+          "takes_value": true,
+          "type": "agent-name",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "run",
-      "description": "Uruchamia polecenie przez AgentExecutor w środowisku wskazanego agenta.",
+      "description": "Uruchamia turę OpenClaw wskazanego agenta z podaną wiadomością.",
       "usage": "asystem agents_manager exec -n NAME -m MESSAGE [-r REQUESTER]",
       "implementation_status": "implemented",
+      "timeout_seconds": 960,
       "flags": [
         {
           "name": "name",
@@ -172,7 +216,7 @@
           "short": "-m",
           "long": "--message",
           "aliases": [],
-          "description": "Polecenie przekazywane AgentExecutorowi.",
+          "description": "Wiadomość dla agenta.",
           "usage": "-m MESSAGE",
           "takes_value": true,
           "type": "string",

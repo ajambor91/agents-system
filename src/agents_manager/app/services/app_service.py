@@ -81,6 +81,26 @@ class AppService:
                 "Status": "delete-error",
                 "details":  getattr(exc, "details", str(exc))                           
             }
+    def apply_shell(self, args: dict[str, Any] = {}) -> dict[str, Any]:
+        return self._configure_agent("apply_shell", args)
+
+    def apply_personality(self, args: dict[str, Any] = {}) -> dict[str, Any]:
+        return self._configure_agent("apply_personality", args)
+
+    def _configure_agent(self, method_name: str, args: dict[str, Any]) -> dict[str, Any]:
+        """Run one on-demand step (shell, personality) on an installed agent."""
+        try:
+            name = args.get('name')
+            if not name:
+                raise Exception("Agent must have a name!")
+            LOGGER.debug("Received request %s for agent: %s", method_name, name)
+            return self._agents_service.configure_agent(method_name, name)
+        except Exception as exc:
+            return {
+                "Status": f"{method_name.replace('_', '-')}-error",
+                "details": getattr(exc, "details", str(exc))
+            }
+
     def connect_agents_runtime(self) -> dict[str, Any]:
         try:
             LOGGER.debug("Received request for connect to the agents-manager")

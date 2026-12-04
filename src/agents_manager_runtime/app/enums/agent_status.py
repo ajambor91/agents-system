@@ -18,6 +18,7 @@ class AgentStatus(Enum):
     INSTALLING_REMOVED_TEMP = 'installing_removed_temp'
     INSTALLING_ENTRY_ADDED = 'installing_entry_added'
     INSTALLING_LINKED_AGENT_PERSONALITY_FILES = 'installing_link_agent_personality_files'
+    INSTALLING_APPLIED_SHELL = 'installing_applied_shell'
     INSTALLING_APPLIED_PERSONALITY = 'installing_applied_personality'
     INSTALLING_LINKED_AGENT_SCRIPTS_FILES = 'installing_link_agent_scripts_files'
     INSTALLING_INSTALLED = 'installing_installed'
@@ -32,6 +33,7 @@ class AgentStatus(Enum):
     CLEANING_CLEANED_ENTRY = 'cleaning_cleaned_entry'
     CLEANING_CLEANED_AGENT = 'cleaning_cleaned_agent'
     CLEANING_CLEANED_USER = 'cleaning_cleaned_user'
+    CLEANING_CLEANED_SHELL = 'cleaning_cleaned_shell'
     CLEANING_CLEANED_TEMP = 'cleaning_cleaned_temp'
     CLEANING_CLEANED_SOURCE = 'cleaning_cleaned_source'
     CLEANING_CLEANED_TARGET = 'cleaning_cleaned_target'
@@ -56,4 +58,12 @@ class AgentStatus(Enum):
 
     RUNNING_SUCCESS = 'running_success'
     RUNNING_FAILED = 'running_failed'
-    
+
+    # Configuring statuses: steps run on an installed agent on demand (shell, personality)
+    CONFIGURING_INITIALIZED = 'configuring_initialized'
+    CONFIGURING_GET_AGENT_PATH = 'configuring_get_agent_path'
+    CONFIGURING_GET_AGENT_DATA = 'configuring_get_agent_data'
+    CONFIGURING_AGENT_CREATED = 'configuring_agent_created'
+    CONFIGURING_APPLIED_SHELL = 'configuring_applied_shell'
+    CONFIGURING_APPLIED_PERSONALITY = 'configuring_applied_personality'
+    CONFIGURING_FAILED = 'configuring_failed'

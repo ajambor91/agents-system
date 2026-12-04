@@ -41,6 +41,7 @@ serwisu wykonawczego.
 | `status` | Rekord wybranego agenta wraz ze stanem i zadaniami. |
 | `tools` | `agent` oraz polityka `tools`. |
 | `install`, `update` | Status operacji, agent, użytkownik, ścieżki i `messages` z diagnostyką. |
+| `apply-shell`, `apply-personality` | `status` (powodzenie żądania) i `result` z `agents_manager_runtime`: osobne ustawienie powłoki logowania (`agents-shell`) albo osobowości zainstalowanego agenta. |
 | `exec` | Agent, `returncode`, `stdout` i `stderr` procesu, także dla niezerowego kodu. |
 | `wakeup` | Agent oraz `stdout` i `stderr`; koperta JSON pochodzi z `flags["envelope"]`. |
 | `delete` | Status `not-implemented`; usuwanie pozostaje dotychczasowym placeholderem. |
