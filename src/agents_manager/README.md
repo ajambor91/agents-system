@@ -48,6 +48,14 @@ serwisu wykonawczego.
 
 Flaga `json` pozostaje akceptowana przez manifest dla zgodności wywołań;
 wynik managera zawsze jest słownikiem. Tryb prezentacji wybiera CLI.
+
+Moduł działa we wspólnym runtime, a żądania do `agents_manager_runtime` wysyła
+każde przez osobne połączenie (`app/socket/socket.py`): runtime zamyka
+połączenia bezczynne dłużej niż 15 s, a każda z usług może zostać
+zrestartowana. Żądanie nigdy nie jest ponawiane po błędzie transportu.
+Handshake `connect_agents_runtime` przy starcie runtime managera nie jest już
+potrzebny do działania i tylko sprawdza socket. Brak socketu daje błąd
+„Agents Manager runtime nie działa”.
 Operacje gatewaya oznaczone w manifeście jako niezaimplementowane zachowują
 swój dotychczasowy status.
 
