@@ -61,7 +61,7 @@ class InternalRendererTests(unittest.TestCase):
                     for item in rendered["children"]
                     if item["is_runtime"]
                 },
-                {"runtime", "agents_manager_runtime"},
+                {"runtime", "agents_manager_runtime", "agents_data_backend"},
             )
             for item in rendered["children"]:
                 self.assertEqual(

@@ -4,26 +4,28 @@ from __future__ import annotations
 from lib.configuration import Configuration
 from lib.runtime import Runtime as LibRuntime, RuntimeSettings
 
-from ..app import Application
+from ...app.application import DataBackendApplication
+
+RUNTIME_NAME = "agents_data_backend"
 
 
 class Runtime:
-    """Serve Application on SYSTEM_DOCKER_RUNTIME_SOCKET (group USER_GROUP, 0660)."""
+    """Serve the whole agents_data_backend application as root.
+
+    Socket: SYSTEM_DOCKER_RUNTIME_SOCKET, group USER_GROUP, mode 0660. asystem
+    sends execute/help here for modules with "runtime": ["agents_data_backend"].
+    """
 
     _configuration: Configuration
-    _application: Application
+    _application: DataBackendApplication
     _runtime: LibRuntime
 
-    def __init__(self, configuration: Configuration, app: Application):
+    def __init__(self, configuration: Configuration, app: DataBackendApplication):
         self._configuration = configuration
         self._application = app
         self._runtime = LibRuntime.for_application(
             app,
-            RuntimeSettings.from_configuration(
-                configuration,
-                "SYSTEM_DOCKER_RUNTIME_SOCKET",
-                share_with_user_group=True,
-            ),
+            RuntimeSettings.for_runtime(configuration, RUNTIME_NAME, share_with_user_group=True),
             thread_name="docker-runtime",
         )
 

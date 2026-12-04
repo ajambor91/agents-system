@@ -5,7 +5,9 @@ import logging
 from typing import Any
 from lib.modules_catalog import ModulesCatalog, Module, Command, Flag
 from lib.configuration import Configuration
-from lib.unix_socket import SocketClient
+from lib.runtime import MAIN_RUNTIME, RUNTIME_SOCKET_VARIABLES
+from lib.unix_socket import SocketClient, SocketClientBuilder, SocketConfiguration
+from lib.unix_socket.exceptions.connection import UnixSocketConnectionException
 from ..exceptions import ApiError
 from .module_loader import ModuleLoader
 
@@ -14,6 +16,7 @@ LOGGER = logging.getLogger(__name__)
 
 class ModuleDispatcher:
     def __init__(self, configuration: Configuration, socket: SocketClient, catalog: ModulesCatalog) -> None:
+        self.configuration = configuration
         self.loader = ModuleLoader(configuration)
         self.socket = socket
         self.catalog = catalog
@@ -42,7 +45,14 @@ class ModuleDispatcher:
         target = "agents_system"
         LOGGER.debug("Invoking module command: module=%s method=%s", section.module_name, method)
         try:
-            if self.runtime_available():
+            runtime_name = self._module_runtime(section)
+            if runtime_name is not None:
+                response = self._send_to_module_runtime(runtime_name, method, arguments, timeout)
+                if response is not None:
+                    if not response.successful:
+                        raise ApiError(f"Błąd {section.module_name}.{method}: {response.error}", exit_code=1)
+                    return response.result
+            elif self.runtime_available():
                 LOGGER.debug("Routing command through runtime: module=%s method=%s", section.module_name, method)
                 timeout_kwargs = {"timeout": timeout} if timeout is not None else {}
                 response = self.socket.send("agents_system", method, kwargs=arguments, **timeout_kwargs)
@@ -61,3 +71,44 @@ class ModuleDispatcher:
             raise
         except Exception as exc:
             raise ApiError(f"Błąd {target}.{method}: {exc}", exit_code=getattr(exc, "exit_code", 1)) from exc
+
+    @staticmethod
+    def _module_runtime(section: Module) -> str | None:
+        """Runtime of a module that does not run in main, e.g. agents_data_backend."""
+        runtimes = getattr(section, "runtime", None)
+        if not isinstance(runtimes, list) or not runtimes or MAIN_RUNTIME in runtimes:
+            return None
+        return runtimes[0]
+
+    def _send_to_module_runtime(self, runtime_name: str, method: str, arguments: dict[str, Any], timeout: float | None) -> Any:
+        """Send execute/help to the module's own runtime.
+
+        Returns None, before anything is sent, when that runtime's socket is
+        missing or refuses connections; the caller then runs the module locally.
+        """
+        variable = RUNTIME_SOCKET_VARIABLES.get(runtime_name)
+        if variable is None:
+            raise ApiError(f"Nieznany runtime modułu: {runtime_name}", exit_code=1)
+        settings = type(self.configuration)
+        client = SocketClientBuilder().create(SocketConfiguration(
+            socket_path=getattr(settings, variable),
+            maximum_response_bytes=int(settings.MAX_MESSAGE_BYTES_BASE) * int(settings.MAX_MESSAGE_BYTES_MULTIPLIER),
+            connect_timeout=10,
+            request_timeout=30,
+        )).get()
+        if not client.socket_exists():
+            LOGGER.info("Module runtime socket missing, running locally: runtime=%s", runtime_name)
+            return None
+        try:
+            client.connect()
+        except UnixSocketConnectionException as exc:
+            if isinstance(exc.__cause__, (FileNotFoundError, ConnectionRefusedError)):
+                LOGGER.info("Module runtime not listening, running locally: runtime=%s", runtime_name)
+                return None
+            raise
+        try:
+            LOGGER.debug("Routing command through module runtime: runtime=%s method=%s", runtime_name, method)
+            timeout_kwargs = {"timeout": timeout} if timeout is not None else {}
+            return client.send(method=method, kwargs=arguments, **timeout_kwargs)
+        finally:
+            client.close()

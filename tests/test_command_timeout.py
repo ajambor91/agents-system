@@ -56,10 +56,9 @@ class CommandTimeoutTests(unittest.TestCase):
         SocketClient(client, MagicMock(), MagicMock()).send("m", "x", {})
         self.assertIsNone(client.request.call_args.kwargs["timeout"])
 
-    def test_backend_docker_up_waits_as_long_as_the_docker_runtime_client(self) -> None:
-        from agents_data_backend.app.services.docker_runtime_client import DockerRuntimeClient
+    def test_backend_docker_up_waits_for_image_builds(self) -> None:
         up = next(c for c in self.manifest["commands"] if c["name"] == "docker_up")
-        self.assertGreaterEqual(up["timeout_seconds"], DockerRuntimeClient.REQUEST_TIMEOUT)
+        self.assertEqual(up["timeout_seconds"], 1800)
 
 
 if __name__ == "__main__":

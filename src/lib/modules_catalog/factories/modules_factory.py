@@ -63,6 +63,7 @@ class ModulesCatalogFactory:
             menu_name=data["menu_name"],
             description=data["description"],
             usage=data.get("usage", ""),
+            runtime=list(data.get("runtime", [])),
             commands={
                 command["name"]: cls._create_command(command)
                 for command in data.get("commands", [])

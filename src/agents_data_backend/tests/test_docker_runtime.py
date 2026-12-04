@@ -1,30 +1,34 @@
-"""Root Docker runtime: socket API, transport selection and no retry after sending."""
+"""Docker root runtime serves the whole agents_data_backend application; asystem reaches it directly."""
 from __future__ import annotations
 
 import grp
+import json
 import os
 from pathlib import Path
 import stat
 import sys
-import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC))
 
 from lib.runtime import ApplicationDispatcher, Request, RuntimeDispatchError
-from agents_data_backend.app.services.docker_runtime_client import DockerRuntimeError
-from agents_data_backend.app.services.docker_service import DockerService
-from agents_data_backend.runtime.app import Application
-from agents_data_backend.runtime.runtime import Runtime
+from lib.unix_socket import SocketClientBuilder, SocketConfiguration
+from agents_data_backend.app.application import DataBackendApplication
+from agents_data_backend.runtime.runtime import RUNTIME_NAME, Runtime
 from agents_data_backend.tests.test_docker_stack import StackTestCase
+from agents_system_cli.app.services.module_dispatcher import ModuleDispatcher
+
+MANIFEST = json.loads((SRC / "agents_data_backend/resources/agents_data_backend.module.json").read_text())
 
 
 def configuration_for(socket_path: Path) -> object:
     class Configuration:
+        MODULES_DIR = str(SRC)
         SYSTEM_DOCKER_RUNTIME_SOCKET = str(socket_path)
         USER_GROUP = grp.getgrgid(os.getgid()).gr_name
         MAX_MESSAGE_BYTES_BASE = "1024"
@@ -38,8 +42,8 @@ class DockerRuntimeTests(StackTestCase):
         self.socket_path = Path(self.tmp.name) / "run" / "docker.sock"
         self.configuration = configuration_for(self.socket_path)
 
-    def start_runtime(self):
-        runtime = Runtime(self.configuration, Application(self.configuration))
+    def start_runtime(self) -> None:
+        runtime = Runtime(self.configuration, DataBackendApplication(self.configuration, MANIFEST))
         thread = threading.Thread(target=runtime.run, daemon=True)
         thread.start()
         deadline = time.monotonic() + 5
@@ -51,7 +55,14 @@ class DockerRuntimeTests(StackTestCase):
             runtime.stop()
             thread.join(5)
         self.addCleanup(stop)
-        return runtime
+
+    def send(self, method: str, **kwargs):
+        client = SocketClientBuilder().create(SocketConfiguration(self.socket_path, 5, 30, 1 << 20)).get()
+        client.connect()
+        try:
+            return client.send(method=method, kwargs=kwargs)
+        finally:
+            client.close()
 
     def test_socket_is_shared_with_the_configured_group(self) -> None:
         self.start_runtime()
@@ -59,33 +70,44 @@ class DockerRuntimeTests(StackTestCase):
         self.assertEqual(stat.S_IMODE(info.st_mode), 0o660)
         self.assertEqual(info.st_gid, os.getgid())
 
-    def test_service_runs_operations_through_the_runtime(self) -> None:
+    def test_execute_and_help_run_in_the_runtime(self) -> None:
         self.start_runtime()
-        service = DockerService(self.configuration)
-        with patch.object(DockerService, "_local", side_effect=AssertionError("local fallback used")):
-            result = service.run(health_timeout=5)
-            self.assertEqual(result["health"]["overall"], "healthy")
-            self.assertEqual(service.status()["health"]["overall"], "healthy")
+        up = self.send("execute", module_name="agents_data_backend", method_name="docker_up",
+                       flags={"run": True, "health_timeout": 5})
+        self.assertTrue(up.successful)
+        self.assertEqual(up.result["health"]["overall"], "healthy")
+        self.assertIn("alpha", self.client.containers.items)
+        help_response = self.send("help", module_name="agents_data_backend", method_name="docker_up", flags={})
+        self.assertEqual(help_response.result["command"]["name"], "docker_up")
 
-    def test_runtime_error_is_raised_without_local_retry(self) -> None:
+    def test_asystem_sends_module_commands_to_its_runtime(self) -> None:
         self.start_runtime()
-        service = DockerService(self.configuration)
-        with patch.object(Application, "stop", side_effect=RuntimeError("daemon down")), \
-                patch.object(DockerService, "_local", side_effect=AssertionError("local fallback used")):
-            with self.assertRaises(DockerRuntimeError) as raised:
-                service.stop()
-        self.assertEqual(raised.exception.details["code"], "ACTION_FAILED")
-        self.assertEqual(raised.exception.details["details"]["message"], "daemon down")
+        dispatcher = ModuleDispatcher.__new__(ModuleDispatcher)
+        dispatcher.configuration = self.configuration
+        dispatcher.socket = MagicMock()
+        dispatcher.loader = MagicMock()
+        section = SimpleNamespace(module_name="agents_data_backend", runtime=[RUNTIME_NAME])
+        command = SimpleNamespace(name="docker_status", method=None, timeout_seconds=120)
+        result = dispatcher.dispatch(section, command, [])
+        self.assertIn("health", result)
+        dispatcher.socket.send.assert_not_called()
+        dispatcher.loader.load.assert_not_called()
 
-    def test_missing_socket_falls_back_to_local_manager(self) -> None:
-        service = DockerService(self.configuration)
-        self.assertFalse(self.socket_path.exists())
-        self.assertEqual(service.run(health_timeout=5)["health"]["overall"], "healthy")
+    def test_asystem_runs_the_module_locally_without_its_runtime(self) -> None:
+        dispatcher = ModuleDispatcher.__new__(ModuleDispatcher)
+        dispatcher.configuration = self.configuration
+        dispatcher.socket = MagicMock()
+        dispatcher.loader = MagicMock()
+        dispatcher.loader.load.return_value.execute.return_value = {"local": True}
+        section = SimpleNamespace(module_name="agents_data_backend", runtime=[RUNTIME_NAME])
+        command = SimpleNamespace(name="docker_status", method=None, timeout_seconds=120)
+        self.assertEqual(dispatcher.dispatch(section, command, []), {"local": True})
+        dispatcher.socket.send.assert_not_called()
 
     def test_runtime_exposes_no_private_members(self) -> None:
-        dispatcher = ApplicationDispatcher(Application(self.configuration))
+        dispatcher = ApplicationDispatcher(DataBackendApplication(self.configuration, MANIFEST))
         self.addCleanup(dispatcher.shutdown)
-        for method in ("_docker_service", "_configuration", "__init__"):
+        for method in ("_app_service", "_help_service", "__init__"):
             request = Request({"operation": "call", "request_id": "r",
                                "payload": {"method": method, "kwargs": {}}})
             with self.assertRaises(RuntimeDispatchError) as raised:

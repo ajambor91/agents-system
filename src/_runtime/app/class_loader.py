@@ -4,6 +4,7 @@ import logging
 
 from pathlib import Path
 
+from lib.runtime import MAIN_RUNTIME
 from manifests import ManifestsApp
 
 from .models import MetaDataClass
@@ -37,7 +38,8 @@ class ClassLoader:
         extracted: dict[str, ModuleEntry] = {}
         for module in children:
             runtime_methods = module.get("runtime")
-            if not isinstance(runtime_methods, list) or not runtime_methods:
+            if not isinstance(runtime_methods, list) or MAIN_RUNTIME not in runtime_methods:
+                # Modules of other runtimes (e.g. agents_data_backend) run in their own process.
                 continue
 
             module_name = module["module_name"]

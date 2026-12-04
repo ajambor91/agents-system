@@ -17,26 +17,24 @@ Plan migracji usług danych: [COMMUNICATION_STACK_MERGE.md](../../COMMUNICATION_
 
 ### Root runtime Dockera
 
-Docker wymaga roota, a wspólny runtime działa jako użytkownik systemowy.
-Dlatego operacje na Dockerze wykonuje osobny proces
-(`python -m agents_data_backend.runtime`, unit `agents-system-docker.service`,
-`User=root`, szablon `resources/docker.template.service`). Układ jest taki jak
-w `agents_manager_runtime`:
+Docker wymaga roota, dlatego cała aplikacja działa w osobnym procesie, jak
+`agents_manager_runtime`: unit `agents-system-docker.service` (`User=root`,
+szablon `resources/docker.template.service`) uruchamia
+`python -m agents_data_backend.runtime`.
 
 - [`runtime/__main__.py`](runtime/__main__.py) — composition root:
-  `get_config()` → `Application(config)` → `Runtime(config, app).run()`;
-- [`runtime/app/`](runtime/app/) — `Application` z `DockerService`; jej
-  publiczne metody (`refresh`, `status`, `run`, `stop`, `remove`) są API
-  procesu, a praca na Dockerze idzie przez `DockerManager` z `docker/`;
-- [`runtime/runtime/`](runtime/runtime/) — składa `lib.runtime.Runtime` z
-  konfiguracji: socket `SYSTEM_DOCKER_RUNTIME_SOCKET`, grupa `USER_GROUP`,
-  tryb `0660`. Metody zaczynające się od `_` nie są dostępne przez socket.
+  `get_config()` → `get_main_app(config)` (to samo `DataBackendApplication`) →
+  `Runtime(config, app).run()`;
+- [`runtime/runtime/`](runtime/runtime/runtime.py) — składa
+  `lib.runtime.Runtime` z konfiguracji: runtime `agents_data_backend`,
+  socket `SYSTEM_DOCKER_RUNTIME_SOCKET`, grupa `USER_GROUP`, tryb `0660`.
+  Metody z `_` nie są dostępne przez socket.
 
-`DockerService` w warstwie `app` najpierw woła root runtime przez
-`DockerRuntimeClient`. Lokalny `DockerManager` w tym samym procesie jest
-używany tylko wtedy, gdy socketu nie ma albo odmawia połączenia, zanim cokolwiek
-zostało wysłane (np. w trybie dev, przez użytkownika z grupy `docker`). Błąd po
-wysłaniu żądania jest zwracany bez ponawiania.
+W manifeście modułów moduł ma `"is_runtime": true` i
+`"runtime": ["agents_data_backend"]`: jest własnym runtime, więc wspólny
+runtime (`main`) go nie ładuje. `asystem` wysyła `execute`/`help`
+prosto na socket root runtime. Gdy socketu nie ma, CLI uruchamia moduł lokalnie
+przez `get_main_app`.
 
 Klient Dockera powstaje przy pierwszej komendzie. Jeśli daemon Dockera nie
 działa, komenda zwraca błąd, ale runtime startuje normalnie.

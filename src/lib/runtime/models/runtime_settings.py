@@ -42,3 +42,20 @@ class RuntimeSettings:
             socket_group=settings.USER_GROUP if share_with_user_group else None,
             max_message_bytes=max_message_bytes if max_message_bytes > 0 else DEFAULT_MAX_MESSAGE_BYTES,
         )
+
+    @classmethod
+    def for_runtime(
+        cls,
+        configuration: Any,
+        runtime_name: str,
+        *,
+        share_with_user_group: bool = False,
+    ) -> RuntimeSettings:
+        """Settings of a runtime named in the modules manifest, e.g. "agents_data_backend"."""
+        from ..consts import RUNTIME_SOCKET_VARIABLES
+
+        return cls.from_configuration(
+            configuration,
+            RUNTIME_SOCKET_VARIABLES[runtime_name],
+            share_with_user_group=share_with_user_group,
+        )

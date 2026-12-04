@@ -34,9 +34,9 @@
       "section_name": null,
       "absolute_module_path": "${MODULES_DIR}/agents_data_backend",
       "is_menu_option": false,
-      "is_runtime": false,
+      "is_runtime": true,
       "runtime": [
-        "main"
+        "agents_data_backend"
       ],
       "manifest_path": "${MODULES_DIR}/agents_data_backend/resources/agents_data_backend.module.json"
     },

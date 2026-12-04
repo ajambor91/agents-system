@@ -1,1 +1,1 @@
-"""Docker root runtime of agents_data_backend: app/ is served by runtime/."""
+"""Docker root runtime: serves the agents_data_backend application as root."""
