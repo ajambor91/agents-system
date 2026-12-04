@@ -30,14 +30,15 @@ class AppService:
                 raise Exception("Requested action returns uknown type")
             return result
         except Exception as e:
+            # str(e): the result goes back as JSON through the runtime.
             LOGGER.error({
                 "status": "Failed",
                 "action": method_name,
-                "details": e 
+                "details": str(e)
             })
             return {
                 "Status": "failed",
-                "details": e
+                "details": str(e)
             }
 
     def run(self, args: dict[str,Any] = {}):
@@ -104,9 +105,8 @@ class AppService:
     def connect_agents_runtime(self) -> dict[str, Any]:
         try:
             LOGGER.debug("Received request for connect to the agents-manager")
-            self._socket.connect()
-            is_connected = self._socket.connected
-            if not is_connected:
+            # Requests open their own connection; the handshake only checks the socket.
+            if not self._socket.connect():
                 raise Exception("Cannot connect to the Agents Runtime Socket")
             return {"Status": "connected"}
         except Exception as exc:

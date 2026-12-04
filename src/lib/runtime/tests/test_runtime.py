@@ -37,6 +37,9 @@ class Application:
         EVENTS[event_name].wait(5)
         return event_name
 
+    def unserializable(self):
+        return {"details": ValueError("raw exception")}
+
     def _private(self):
         return "secret"
 
@@ -137,6 +140,14 @@ class RuntimeTests(unittest.TestCase):
         failed = self.call({"operation": "fail", "request_id": "b", "payload": {"method": "fail", "kwargs": {}}})
         self.assertEqual((failed["request_id"], failed["successful"]), ("b", False))
         self.assertEqual(failed["error"]["code"], "ACTION_FAILED")
+
+    def test_unserializable_result_is_answered_with_an_error(self) -> None:
+        response = self.call({"operation": "u", "request_id": "u1", "payload": {"method": "unserializable", "kwargs": {}}})
+        self.assertEqual((response["request_id"], response["successful"]), ("u1", False))
+        self.assertEqual(response["error"]["code"], "INVALID_RESPONSE")
+        self.assertIn("not JSON serializable", response["error"]["message"])
+        after = self.call({"operation": "echo", "request_id": "u2", "payload": {"method": "echo", "kwargs": {"y": 2}}})
+        self.assertEqual(after["result"], {"y": 2})
 
     def test_invalid_request_is_a_protocol_error(self) -> None:
         response = self.call({"operation": "x", "request_id": "c", "payload": {"kwargs": {}}})

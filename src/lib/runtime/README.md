@@ -28,6 +28,11 @@ Silnik procesów runtime. Każdy proces ma własny katalog `runtime/` i składa
   share_with_user_group=True)` — ścieżka z konfiguracji, grupa `USER_GROUP`,
   rozmiar wiadomości `MAX_MESSAGE_BYTES_BASE * MAX_MESSAGE_BYTES_MULTIPLIER`.
 - Każda odpowiedź, także błąd akcji, ma `request_id` żądania.
+- Połączenie bezczynne dłużej niż `IDLE_TIMEOUT_SECONDS` (15 s) jest
+  zamykane. Klient, który żyje dłużej niż jedno żądanie, łączy się osobno dla
+  każdego żądania (zob. `agents_manager/app/socket/socket.py`).
+- Wynik, którego nie da się zapisać jako JSON, daje odpowiedź z błędem
+  `INVALID_RESPONSE` zamiast zamknięcia połączenia bez odpowiedzi.
 
 Aplikacje importują wyłącznie z `lib`, nigdy z `_runtime` ani z innej aplikacji.
 

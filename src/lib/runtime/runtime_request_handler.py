@@ -98,6 +98,17 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
 
     def _send_response(self, response: Response) -> None:
         LOGGER.debug("Sending runtime response: request_id=%s successful=%s", response.request_id, response.successful)
-        serialized = json.dumps(response.to_dict(), ensure_ascii=False, allow_nan=False)
+        try:
+            serialized = json.dumps(response.to_dict(), ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            # Answer anyway: without a response the client only sees a closed socket.
+            LOGGER.error("Runtime response is not JSON serializable: request_id=%s error=%s", response.request_id, exc)
+            failure = Response(
+                request_id=response.request_id,
+                successful=False,
+                result=None,
+                error={"code": "INVALID_RESPONSE", "message": f"Handler returned a value that is not JSON serializable: {exc}"},
+            )
+            serialized = json.dumps(failure.to_dict(), ensure_ascii=False, allow_nan=False)
         self.wfile.write((serialized + "\n").encode("utf-8"))
         self.wfile.flush()
