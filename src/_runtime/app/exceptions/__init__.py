@@ -1,6 +1,5 @@
-"""Public exports for the runtime app/exceptions package."""
+"""Runtime errors; defined in lib.runtime, re-exported for the runtime package."""
 
-from .runtime_protocol_error import RuntimeProtocolError
-from .runtime_dispatch_error import RuntimeDispatchError
+from lib.runtime import RuntimeDispatchError, RuntimeProtocolError
 
 __all__ = ['RuntimeProtocolError', 'RuntimeDispatchError']

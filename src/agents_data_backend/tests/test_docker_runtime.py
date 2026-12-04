@@ -15,14 +15,11 @@ from unittest.mock import patch
 SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC))
 
-from _runtime.app import InstanceManager
-from _runtime.app.exceptions import RuntimeDispatchError
-from _runtime.app.models import Request
-from _runtime.app.runtime_dispatcher import RuntimeDispatcher
+from lib.runtime import ApplicationDispatcher, Request, RuntimeDispatchError
 from agents_data_backend.app.services.docker_runtime_client import DockerRuntimeError
 from agents_data_backend.app.services.docker_service import DockerService
-from agents_data_backend.runtime import DOCKER_RUNTIME_MODULE, DockerRuntimeApi
-from agents_data_backend.runtime.__main__ import build_runtime
+from agents_data_backend.runtime.app import Application
+from agents_data_backend.runtime.runtime import Runtime
 from agents_data_backend.tests.test_docker_stack import StackTestCase
 
 
@@ -42,7 +39,7 @@ class DockerRuntimeTests(StackTestCase):
         self.configuration = configuration_for(self.socket_path)
 
     def start_runtime(self):
-        runtime = build_runtime(self.configuration)
+        runtime = Runtime(self.configuration, Application(self.configuration))
         thread = threading.Thread(target=runtime.run, daemon=True)
         thread.start()
         deadline = time.monotonic() + 5
@@ -73,7 +70,7 @@ class DockerRuntimeTests(StackTestCase):
     def test_runtime_error_is_raised_without_local_retry(self) -> None:
         self.start_runtime()
         service = DockerService(self.configuration)
-        with patch.object(DockerRuntimeApi, "stop", side_effect=RuntimeError("daemon down")), \
+        with patch.object(Application, "stop", side_effect=RuntimeError("daemon down")), \
                 patch.object(DockerService, "_local", side_effect=AssertionError("local fallback used")):
             with self.assertRaises(DockerRuntimeError) as raised:
                 service.stop()
@@ -86,13 +83,11 @@ class DockerRuntimeTests(StackTestCase):
         self.assertEqual(service.run(health_timeout=5)["health"]["overall"], "healthy")
 
     def test_runtime_exposes_no_private_members(self) -> None:
-        instance_manager = InstanceManager()
-        instance_manager.register(DOCKER_RUNTIME_MODULE, DockerRuntimeApi, DockerRuntimeApi())
-        dispatcher = RuntimeDispatcher(instance_manager)
+        dispatcher = ApplicationDispatcher(Application(self.configuration))
         self.addCleanup(dispatcher.shutdown)
-        for method in ("_manager", "__init__", "_DockerRuntimeApi__docker_manager"):
+        for method in ("_docker_service", "_configuration", "__init__"):
             request = Request({"operation": "call", "request_id": "r",
-                               "payload": {"module_name": DOCKER_RUNTIME_MODULE, "method": method, "kwargs": {}}})
+                               "payload": {"method": method, "kwargs": {}}})
             with self.assertRaises(RuntimeDispatchError) as raised:
                 dispatcher.dispatch(request)
             self.assertEqual(raised.exception.code, "METHOD_NOT_FOUND")

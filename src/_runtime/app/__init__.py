@@ -6,8 +6,7 @@ from .runtime_api_wrapper import RuntimeApiWrapper
 from .class_loader import ClassLoader
 from .class_builder import ClassBuilder, ClassBuildError
 from .runtime_dispatcher import RuntimeDispatcher
-from .runtime_request_handler import RuntimeRequestHandler
-from .runtime_server import RuntimeServer
+from lib.runtime import RuntimeRequestHandler, RuntimeServer
 from .main_runtime import MainRuntime
 from .runtime_app import RuntimeApp
 

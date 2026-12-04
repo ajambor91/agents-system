@@ -19,15 +19,18 @@ Plan migracji usług danych: [COMMUNICATION_STACK_MERGE.md](../../COMMUNICATION_
 
 Docker wymaga roota, a wspólny runtime działa jako użytkownik systemowy.
 Dlatego operacje na Dockerze wykonuje osobny proces
-[`runtime/__main__.py`](runtime/__main__.py)
 (`python -m agents_data_backend.runtime`, unit `agents-system-docker.service`,
-`User=root`, szablon `resources/docker.template.service`):
+`User=root`, szablon `resources/docker.template.service`). Układ jest taki jak
+w `agents_manager_runtime`:
 
-- nasłuchuje na `SYSTEM_DOCKER_RUNTIME_SOCKET`; socket ma grupę `USER_GROUP`
-  i tryb `0660`;
-- wystawia wyłącznie `DockerRuntimeApi` jako moduł `docker`: `refresh`,
-  `status`, `run`, `stop`, `remove`. Dispatcher odrzuca metody zaczynające się
-  od `_`.
+- [`runtime/__main__.py`](runtime/__main__.py) — composition root:
+  `get_config()` → `Application(config)` → `Runtime(config, app).run()`;
+- [`runtime/app/`](runtime/app/) — `Application` z `DockerService`; jej
+  publiczne metody (`refresh`, `status`, `run`, `stop`, `remove`) są API
+  procesu, a praca na Dockerze idzie przez `DockerManager` z `docker/`;
+- [`runtime/runtime/`](runtime/runtime/) — składa `lib.runtime.Runtime` z
+  konfiguracji: socket `SYSTEM_DOCKER_RUNTIME_SOCKET`, grupa `USER_GROUP`,
+  tryb `0660`. Metody zaczynające się od `_` nie są dostępne przez socket.
 
 `DockerService` w warstwie `app` najpierw woła root runtime przez
 `DockerRuntimeClient`. Lokalny `DockerManager` w tym samym procesie jest

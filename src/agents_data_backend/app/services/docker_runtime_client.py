@@ -9,7 +9,6 @@ from lib.unix_socket import SocketClient, SocketClientBuilder, SocketConfigurati
 from lib.unix_socket.exceptions.connection import UnixSocketConnectionException
 
 from ...docker.interfaces import DockerManager as DockerManagerApi
-from ...runtime import DOCKER_RUNTIME_MODULE
 
 
 LOGGER = logging.getLogger(__name__)
@@ -67,7 +66,7 @@ class DockerRuntimeClient(DockerManagerApi):
             raise
         try:
             LOGGER.debug("Calling Docker runtime: method=%s", method)
-            response = client.send(module_name=DOCKER_RUNTIME_MODULE, method=method, kwargs=kwargs)
+            response = client.send(method=method, kwargs=kwargs)
         finally:
             client.close()
         if not response.successful:

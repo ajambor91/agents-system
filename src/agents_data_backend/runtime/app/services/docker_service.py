@@ -1,33 +1,32 @@
-"""Narrow Docker API served by the root Docker runtime."""
+"""Docker stack operations of the root runtime application."""
 from __future__ import annotations
 
 import logging
 from typing import Any
 
-from ..docker import DockerManager
-from ..docker.interfaces import DockerManager as DockerManagerApi
+from ....docker import DockerManager
+from ....docker.interfaces import DockerManager as DockerManagerApi
 
 
 LOGGER = logging.getLogger(__name__)
 
 
-class DockerRuntimeApi:
-    """Expose only the DockerManager operations through the root socket.
+class DockerService:
+    """Run DockerManager operations; the manager is created on first use.
 
-    The runtime dispatcher resolves any public attribute, so this class has no
-    public members other than the five stack operations. The DockerManager is
-    created on first use: a stopped Docker daemon fails a request, not the
-    runtime start.
+    A stopped Docker daemon fails a request, not the runtime start.
     """
 
+    _docker_manager: DockerManagerApi | None
+
     def __init__(self) -> None:
-        self.__docker_manager: DockerManagerApi | None = None
+        self._docker_manager = None
 
     def _manager(self) -> DockerManagerApi:
-        if self.__docker_manager is None:
+        if self._docker_manager is None:
             LOGGER.info("Creating DockerManager in the Docker runtime")
-            self.__docker_manager = DockerManager()
-        return self.__docker_manager
+            self._docker_manager = DockerManager()
+        return self._docker_manager
 
     def refresh(self) -> dict[str, Any]:
         return self._manager().refresh()

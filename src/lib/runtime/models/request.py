@@ -1,4 +1,4 @@
-"""Default request data for the JSON message protocol."""
+"""Request of the runtime JSON-over-Unix-socket protocol."""
 
 from __future__ import annotations
 
@@ -6,6 +6,13 @@ from typing import Any
 
 
 class Request:
+    """One newline-terminated JSON request.
+
+    payload carries method and kwargs; module_name is optional here, because a
+    single-application runtime does not use it. A dispatcher that routes by
+    module validates it itself.
+    """
+
     def __init__(self, body: dict[str, Any]) -> None:
         self._validate(body)
 
@@ -30,7 +37,8 @@ class Request:
     def metadata(self) -> dict[str, Any]:
         return self._metadata
 
-    def _validate(self, body: dict[str, Any]) -> None:
+    @staticmethod
+    def _validate(body: dict[str, Any]) -> None:
         if not isinstance(body, dict):
             raise TypeError("Request body must be a dict")
 
@@ -46,6 +54,7 @@ class Request:
             raise ValueError("Request field 'payload' cannot be empty")
 
         if not payload.get("method"):
-            raise ValueError(
-                "Request payload field 'method' cannot be empty"
-            )
+            raise ValueError("Request payload field 'method' cannot be empty")
+
+        if not isinstance(payload.get("kwargs", {}), dict):
+            raise ValueError("Request payload field 'kwargs' must be an object")

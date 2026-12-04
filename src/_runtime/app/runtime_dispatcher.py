@@ -6,19 +6,20 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from lib.runtime import AbstractRuntimeDispatcher, Request, RuntimeDispatchError
+
 from . import InstanceManager
-from .exceptions import RuntimeDispatchError
-from .models import Request
 
 LOGGER = logging.getLogger(__name__)
 
 
-class RuntimeDispatcher:
+class RuntimeDispatcher(AbstractRuntimeDispatcher):
     """
     Dispatch requests directly to managed instances.
 
     Every managed instance has its own single-thread executor.
-    Available methods are resolved dynamically with getattr().
+    Available methods are resolved dynamically with getattr();
+    payload["module_name"] selects the instance.
     """
 
     def __init__(
@@ -105,15 +106,21 @@ class RuntimeDispatcher:
         request_obj: Request,
     ) -> Any:
         LOGGER.debug("Dispatching runtime request: request_id=%s", request_obj.request_id)
-        instance_name = request_obj.payload['module_name']
+        instance_name = request_obj.payload.get('module_name')
 
         method_name = request_obj.payload['method']
 
 
 
-        kwargs = request_obj.payload['kwargs']
+        kwargs = request_obj.payload.get('kwargs') or {}
 
         
+
+        if not isinstance(instance_name, str) or not instance_name:
+            raise RuntimeDispatchError(
+                "INVALID_SERVICE",
+                "Request payload field 'module_name' cannot be empty",
+            )
 
         if not isinstance(method_name, str) or method_name.startswith("_"):
             raise RuntimeDispatchError(

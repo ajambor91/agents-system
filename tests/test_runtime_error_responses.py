@@ -12,8 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from _runtime.app.exceptions import RuntimeDispatchError
-from _runtime.app.runtime_server import RuntimeServer
+from lib.runtime import RuntimeDispatchError, RuntimeServer
 
 
 class FailingRuntime:
