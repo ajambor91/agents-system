@@ -56,8 +56,12 @@ class SocketClient:
         module_name: str =  None,
         method: str = None,
         kwargs: Mapping[str, Any] | None = None,
+        timeout: float | None = None,
     ) -> Response:
-        """Send module_name, method and kwargs in the existing request payload."""
+        """Send module_name, method and kwargs in the existing request payload.
+
+        timeout overrides the configured request_timeout for this call only.
+        """
         operation = f"{module_name}.{method}" if module_name else method
         request = Request(
             operation=operation,
@@ -68,7 +72,7 @@ class SocketClient:
             },
         )
         LOGGER.debug("Sending module request: module=%s method=%s request_id=%s", module_name, method, request.request_id)
-        return self._client.request(request)
+        return self._client.request(request, timeout=timeout)
     def is_healthy(self) -> bool:
         """Check if the socket client is healthy."""
         LOGGER.debug("Checking runtime health")

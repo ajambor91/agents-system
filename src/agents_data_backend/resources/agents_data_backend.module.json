@@ -11,6 +11,7 @@
       "description": "Pokazuje brakujące i obce zasoby stacka Docker oraz stan zdrowia kontenerów.",
       "usage": "asystem agents_data_backend docker_status --show",
       "implementation_status": "implemented",
+      "timeout_seconds": 120,
       "flags": [
         {
           "name": "show",
@@ -31,6 +32,7 @@
       "description": "Ponownie wczytuje plik compose, skanuje Dockera i zwraca status.",
       "usage": "asystem agents_data_backend docker_refresh --run",
       "implementation_status": "implemented",
+      "timeout_seconds": 120,
       "flags": [
         {
           "name": "run",
@@ -51,6 +53,7 @@
       "description": "Tworzy brakujące zasoby z compose i uruchamia zatrzymane kontenery stacka. Zasobów bez etykiety stacka nie rusza.",
       "usage": "asystem agents_data_backend docker_up --run [--recreate] [--health-timeout SECONDS]",
       "implementation_status": "implemented",
+      "timeout_seconds": 1800,
       "flags": [
         {
           "name": "run",
@@ -94,6 +97,7 @@
       "description": "Zatrzymuje kontenery stacka w odwrotnej kolejności zależności.",
       "usage": "asystem agents_data_backend docker_stop --run [--timeout SECONDS]",
       "implementation_status": "implemented",
+      "timeout_seconds": 600,
       "flags": [
         {
           "name": "run",
@@ -125,6 +129,7 @@
       "description": "Zatrzymuje i usuwa kontenery oraz sieci stacka. Wolumeny i obrazy zostają.",
       "usage": "asystem agents_data_backend docker_remove --force [--timeout SECONDS]",
       "implementation_status": "implemented",
+      "timeout_seconds": 600,
       "flags": [
         {
           "name": "force",

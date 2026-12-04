@@ -103,6 +103,7 @@ class ModulesCatalogFactory:
                 for flag in data.get("flags", [])
             ],
             input=command_input,
+            timeout_seconds=data.get("timeout_seconds"),
             exclusive_groups=exclusive_groups,
         )
 

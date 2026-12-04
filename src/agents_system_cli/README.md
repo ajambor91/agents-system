@@ -61,6 +61,10 @@ domyślne z manifestu.
 Brak flag komendy kieruje do `help`, także gdy manifest definiuje flagi
 wymagane lub domyślne. Flagi trybu wyjścia, np. `--json`, nie uruchamiają `execute`.
 
+Konsola czeka na odpowiedź runtime domyślnie 30 s. Komenda w `*.module.json`
+może to zmienić opcjonalnym `timeout_seconds` (dodatnia liczba całkowita), np.
+`docker_up` ma 1800 s. Dotyczy tylko `execute`; `help` zostaje przy 30 s.
+
 Runtime otrzymuje te argumenty w polu `kwargs` koperty socketu,
 a metoda docelowa przyjmuje je przez `**kwargs`. Przy braku runtime lokalny
 loader ładuje wybrany moduł z manifestu i wywołuje jego

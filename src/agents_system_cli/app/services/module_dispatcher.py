@@ -27,7 +27,7 @@ class ModuleDispatcher:
             "module_name": section.module_name,
             "method_name": command.method or command.name,
             "flags": {flag.name: flag.value for flag in arguments},
-        })
+        }, timeout=getattr(command, "timeout_seconds", None))
 
     def dispatch_help(self, section: Module, method_name: str, arguments: list[Flag]) -> Any:
         LOGGER.debug('Starting module_dispatcher.dispatch_help method_name=%s', method_name)
@@ -37,13 +37,15 @@ class ModuleDispatcher:
             "flags": {flag.name: flag.value for flag in arguments},
         })
 
-    def _invoke(self, section: Module, method: str, arguments: dict[str, Any]) -> Any:
+    def _invoke(self, section: Module, method: str, arguments: dict[str, Any], timeout: float | None = None) -> Any:
+        """timeout: the command's timeout_seconds; None keeps the socket's request_timeout."""
         target = "agents_system"
         LOGGER.debug("Invoking module command: module=%s method=%s", section.module_name, method)
         try:
             if self.runtime_available():
                 LOGGER.debug("Routing command through runtime: module=%s method=%s", section.module_name, method)
-                response = self.socket.send("agents_system", method, kwargs=arguments)
+                timeout_kwargs = {"timeout": timeout} if timeout is not None else {}
+                response = self.socket.send("agents_system", method, kwargs=arguments, **timeout_kwargs)
                 if not response.successful:
                     raise ApiError(f"Błąd agents-system.{method}: {response.error}", exit_code=1)
                 return response.result

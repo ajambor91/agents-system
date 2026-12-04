@@ -20,6 +20,7 @@ class Command:
     flags: list[Flag]
 
     input: CommandInput | None = None
+    timeout_seconds: int | None = None
     exclusive_groups: list[ExclusiveGroup] = field(default_factory=list)
 
     module: Module = field(
