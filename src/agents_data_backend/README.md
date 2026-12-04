@@ -17,29 +17,27 @@ Plan migracji usług danych: [COMMUNICATION_STACK_MERGE.md](../../COMMUNICATION_
 
 ### Root runtime Dockera
 
-Docker wymaga roota, a wspólny runtime działa jako użytkownik systemowy.
-Dlatego operacje na Dockerze wykonuje osobny proces
-(`python -m agents_data_backend.runtime`, unit `agents-system-docker.service`,
-`User=root`, szablon `resources/docker.template.service`). Układ jest taki jak
-w `agents_manager_runtime`:
+Docker wymaga roota, a wspólny runtime działa jako użytkownik systemowy. Układ
+jest taki sam jak `agents_manager` + `agents_manager_runtime`:
 
-- [`runtime/__main__.py`](runtime/__main__.py) — composition root:
-  `get_config()` → `Application(config)` → `Runtime(config, app).run()`;
-- [`runtime/app/`](runtime/app/) — `Application` z `DockerService`; jej
-  publiczne metody (`refresh`, `status`, `run`, `stop`, `remove`) są API
-  procesu, a praca na Dockerze idzie przez `DockerManager` z `docker/`;
-- [`runtime/runtime/`](runtime/runtime/) — składa `lib.runtime.Runtime` z
-  konfiguracji: socket `SYSTEM_DOCKER_RUNTIME_SOCKET`, grupa `USER_GROUP`,
-  tryb `0660`. Metody zaczynające się od `_` nie są dostępne przez socket.
+- `app/` (wspólny runtime, `"runtime": ["main"]`): `execute`/`help` i komendy.
+  `DockerService` wysyła operacje przez [`app/socket`](app/socket/socket.py) na
+  `SYSTEM_DOCKER_RUNTIME_SOCKET`; nie buduje Dockera sam.
+- [`runtime/`](runtime/) (`python -m agents_data_backend.runtime`, unit
+  `agents-system-docker.service`, `User=root`):
+  - `__main__.py` — composition root: `get_config()` → `Application(config)` →
+    `Runtime(config, app).run()`;
+  - `app/` — `Application` z `DockerService`, który buduje fasadę
+    `DockerManager()` z [`docker/`](docker/); publiczne metody `refresh`,
+    `status`, `run`, `stop`, `remove` są API procesu;
+  - `runtime/` — składa `lib.runtime.Runtime` z konfiguracji (grupa
+    `USER_GROUP`, tryb `0660`). Po związaniu socketu łączy się z wspólnym
+    runtime i woła `agents_data_backend.connect_docker_runtime`, jak
+    `agents_manager_runtime`.
 
-`DockerService` w warstwie `app` najpierw woła root runtime przez
-`DockerRuntimeClient`. Lokalny `DockerManager` w tym samym procesie jest
-używany tylko wtedy, gdy socketu nie ma albo odmawia połączenia, zanim cokolwiek
-zostało wysłane (np. w trybie dev, przez użytkownika z grupy `docker`). Błąd po
-wysłaniu żądania jest zwracany bez ponawiania.
-
-Klient Dockera powstaje przy pierwszej komendzie. Jeśli daemon Dockera nie
-działa, komenda zwraca błąd, ale runtime startuje normalnie.
+Gdy root runtime nie działa, komenda zwraca błąd „Docker runtime is not
+running”. Klient Dockera powstaje przy pierwszej operacji, więc wyłączony
+daemon psuje komendę, a nie start runtime.
 
 ## Komendy
 

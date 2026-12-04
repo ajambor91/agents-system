@@ -14,14 +14,16 @@ SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC))
 
 from agents_data_backend.app.application import DataBackendApplication
+from agents_data_backend.docker import Transport
 from agents_data_backend.tests.test_docker_stack import StackTestCase, reset_singletons
+from agents_data_backend.tests.test_docker_runtime import configuration_for, start_docker_runtime
 
 MODULE_DIR = SRC / "agents_data_backend"
 MANIFEST = json.loads((MODULE_DIR / "resources" / "agents_data_backend.module.json").read_text())
 
 
 class Configuration:
-    """No root Docker runtime socket: DockerService falls back to the local manager."""
+    """No Docker root runtime is listening on this socket."""
     MODULES_DIR = str(SRC)
     SYSTEM_DOCKER_RUNTIME_SOCKET = "/nonexistent/agents-system-test/docker.sock"
     MAX_MESSAGE_BYTES_BASE = "1024"
@@ -30,9 +32,13 @@ class Configuration:
 
 
 class ApplicationTests(StackTestCase):
+    """DataBackendApplication (shared runtime side) against a running Docker root runtime."""
+
     def setUp(self) -> None:
         super().setUp()
-        self.app = DataBackendApplication(Configuration(), MANIFEST)
+        configuration = configuration_for(Path(self.tmp.name) / "docker.sock")
+        start_docker_runtime(self, configuration)
+        self.app = DataBackendApplication(configuration, MANIFEST)
 
     def test_every_manifest_command_is_dispatched(self) -> None:
         names = sorted(command["name"] for command in MANIFEST["commands"])
@@ -68,16 +74,23 @@ class ApplicationTests(StackTestCase):
         self.assertEqual(self.app.help("nope"), {"message": "Method not found"})
 
 
-class DockerUnavailableTests(unittest.TestCase):
-    def setUp(self) -> None:
-        reset_singletons()
-        self.addCleanup(reset_singletons)
-
-    def test_application_builds_and_commands_fail_without_daemon(self) -> None:
+class DockerUnavailableTests(StackTestCase):
+    def test_commands_fail_when_the_daemon_is_down(self) -> None:
+        configuration = configuration_for(Path(self.tmp.name) / "docker.sock")
+        start_docker_runtime(self, configuration)
+        app = DataBackendApplication(configuration, MANIFEST)
         with patch("docker.from_env", side_effect=Exception("daemon down")):
-            app = DataBackendApplication(Configuration(), MANIFEST)
+            # Drop the stack StackTestCase built, so the runtime creates a new Docker client.
+            reset_singletons()
+            Transport.set_configuration(configuration)
             result = app.execute("docker_status")
-        self.assertEqual((result["status"], result["details"]), ("failed", "daemon down"))
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["details"]["details"]["message"], "daemon down")
+
+    def test_commands_fail_when_the_docker_runtime_is_down(self) -> None:
+        result = DataBackendApplication(Configuration(), MANIFEST).execute("docker_status")
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("Docker runtime is not running", result["details"])
 
 
 class LoadingTests(unittest.TestCase):
