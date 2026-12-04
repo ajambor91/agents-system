@@ -209,7 +209,8 @@
     "system_runtime_dir": "--runtime-dir, APP_RUNTIME_DIR or /run/${APP_NAME}",
     "dev_runtime_dir": "--runtime-dir, APP_RUNTIME_DIR or ${USER_SYSTEM_HOME}/.${APP_NAME}/run",
     "manager_system_unit": "/etc/systemd/system/${APP_NAME}-manager.service",
-    "docker_system_unit": "/etc/systemd/system/${APP_NAME}-docker.service"
+    "docker_system_unit": "/etc/systemd/system/${APP_NAME}-docker.service",
+    "shell_system_unit": "/etc/systemd/system/${APP_NAME}-shell.service"
   },
   "templates": [
     {
@@ -248,6 +249,16 @@
       "user": "root",
       "group": "root",
       "entrypoint": "${APP_DIR}/src/agents_data_backend/runtime/__main__.py"
+    },
+    {
+      "source": "${APPLICATION_ROOT}/resources/shell.template.service",
+      "rendered_name": "${APP_NAME}-shell.service",
+      "required_in_modes": [
+        "system"
+      ],
+      "user": "root",
+      "group": "root",
+      "entrypoint": "${APP_DIR}/src/agents_shell/runtime/__main__.py"
     }
   ],
   "steps": [
@@ -319,7 +330,7 @@
     {
       "order": 14,
       "id": "install-service",
-      "description": "Only system mode renders, verifies and installs ${APP_NAME}.service, ${APP_NAME}-manager.service and ${APP_NAME}-docker.service (root:root); all activate after the environment pointer is written."
+      "description": "Only system mode renders, verifies and installs ${APP_NAME}.service, ${APP_NAME}-manager.service, ${APP_NAME}-docker.service and ${APP_NAME}-shell.service (root:root); all activate after the environment pointer is written."
     },
     {
       "order": 15,

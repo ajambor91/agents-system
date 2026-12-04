@@ -1,0 +1,58 @@
+# Managed by agents-system installer. Do not edit the installed unit directly.
+# Root runtime of agents_shell: runs each command as the user who sent it
+# (SO_PEERCRED), so it needs root to switch users. The socket is shared with
+# {{USER_GROUP}} (0660), like the other root runtimes.
+#
+# Commands inherit this unit's sandbox, so the filesystem stays writable where
+# the calling user may write: only /usr, /boot and /etc are read-only, and home
+# directories are not hidden.
+[Unit]
+Description=Agents System shell runtime
+Documentation=file://{{APP_DIR}}/src/agents_shell/README.md
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists={{APP_DIR}}/src/agents_shell/runtime/__main__.py
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory={{APP_DIR}}
+UMask=0027
+Environment="INSTALL_MODE={{INSTALL_MODE}}"
+Environment="APP_NAME={{APP_NAME}}"
+Environment="APP_DIR={{APP_DIR}}"
+Environment="USER_SYSTEM={{USER_SYSTEM}}"
+Environment="USER_GROUP={{USER_GROUP}}"
+Environment="APP_CONFIG_DIR={{APP_CONFIG_DIR}}"
+Environment="APP_DATA_DIR={{APP_DATA_DIR}}"
+Environment="APP_RUNTIME_DIR={{APP_RUNTIME_DIR}}"
+Environment="SYSTEM_SHELL_RUNTIME_SOCKET={{SYSTEM_SHELL_RUNTIME_SOCKET}}"
+Environment="PYTHONPATH={{APP_DIR}}/src"
+Environment="APP_ENV_PATH={{APP_ENV_PATH}}"
+Environment="AGENTS_MANAGER_LOG_LEVEL=INFO"
+Environment="PYTHONUNBUFFERED=1"
+Environment="PYTHONDONTWRITEBYTECODE=1"
+ExecStart={{PYTHON_BIN}} -u -m agents_shell.runtime
+Restart=on-failure
+RestartSec=2s
+TimeoutStartSec=30s
+TimeoutStopSec=60s
+KillSignal=SIGTERM
+KillMode=control-group
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier={{APP_NAME}}
+# Commands cannot gain privileges (sudo, setuid binaries) beyond the caller's.
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

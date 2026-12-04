@@ -87,8 +87,12 @@ agents-system/
     ├── agents_manager_runtime/
     │   ├── __main__.py
     │   └── service.py
-    └── agents_data_backend/
-        └── __main__.py
+    ├── agents_data_backend/
+    │   └── __main__.py
+    └── agents_shell/
+        ├── __main__.py
+        ├── app/
+        └── runtime/
 ```
 
 Kanoniczne entrypointy to dokładnie:
@@ -102,6 +106,7 @@ Kanoniczne entrypointy to dokładnie:
 | Agent Data | `src/agents_data/__main__.py` |
 | Agents Data Runtime | `src/agents_manager_runtime/__main__.py` |
 | Agent Data Backend | `src/agents_data_backend/__main__.py` |
+| Agents Shell | `src/agents_shell/__main__.py` (root runtime: `src/agents_shell/runtime/__main__.py`) |
 
 Nazwy katalogów aplikacji są nazwami importowalnych pakietów Pythona
 z podkreśleniami. Wrappery i manifesty wskazują jawne entrypointy podane
@@ -207,6 +212,20 @@ Backend trwałych danych i transportu. Odpowiada za:
 Redis Cache i Redis Streams pozostają dwiema osobnymi instancjami o różnych
 politykach utraty danych. Cache może zostać odbudowany, stream nie może usuwać
 nieobsłużonych zdarzeń przez politykę LRU.
+
+### `src/agents_shell/`
+
+Wspólna powłoka w osobnym root runtime (`agents-system-shell.service`,
+socket `SYSTEM_SHELL_RUNTIME_SOCKET`, grupa `USER_GROUP`, 0660). Odpowiada za:
+
+- wykonanie polecenia przez `/bin/bash` jako użytkownik wywołujący, z
+  tożsamością z `SO_PEERCRED` (`lib.runtime`, `runtime_context=True`);
+- katalog roboczy, minimalne środowisko, limit czasu i wyjścia;
+- decyzję polityki (`CommandPolicy`, domyślnie `AllowAllPolicy`) przed
+  uruchomieniem i log każdego żądania.
+
+Nie zarządza kontami agentów ani ich konfiguracją; agenci nie są jeszcze do
+niej podpięci.
 
 ## 4. Dozwolone zależności
 

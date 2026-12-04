@@ -38,15 +38,17 @@ GENERATED_ARTIFACT_RELATIVE_PATHS = (
 DEV_RUNTIME_SOCKET_VARIABLES = (
     "SYSTEM_AGENT_RUNTIME_SOCKET", "COMMUNICATION_AGENT_RUNTIME_SOCKET",
     "SYSTEM_AGENT_MANAGER_RUNTIME_SOCKET", "SYSTEM_DOCKER_RUNTIME_SOCKET",
+    "SYSTEM_SHELL_RUNTIME_SOCKET",
 )
 
 # (unit name suffix, template in resources/, journal key) of every systemd unit
 # in system mode, in start order: shared runtime, root agent manager runtime,
-# root Docker runtime of agents_data_backend.
+# root Docker runtime of agents_data_backend, root shell runtime of agents_shell.
 RUNTIME_UNITS = (
     ("", "system.template.service", "unit_path"),
     ("-manager", "manager.template.service", "manager_unit_path"),
     ("-docker", "docker.template.service", "docker_unit_path"),
+    ("-shell", "shell.template.service", "shell_unit_path"),
 )
 RUNTIME_UNIT_TEMPLATES = tuple(template for _, template, _ in RUNTIME_UNITS)
 RUNTIME_UNIT_JOURNAL_KEYS = tuple(key for _, _, key in RUNTIME_UNITS)

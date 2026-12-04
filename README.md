@@ -66,6 +66,7 @@ This diagram describes the intended relationship between subsystems. **It is not
 | Agent manager runtime | `src/agents_manager_runtime/` | Agent installation/removal/execution experiments, Linux account operations, OpenClaw integration, and communication-related code. |
 | Agent data client | `src/agents_data/` | Local messaging and data application under migration. |
 | Data backend | `src/agents_data_backend/` | Evolving Docker/Compose management and a transitional Redis/MongoDB service stack. |
+| Shell runtime | `src/agents_shell/` | Root runtime that runs a shell command as the calling user (`SO_PEERCRED`), with a pluggable command policy. Not yet wired to agents. |
 | Shared libraries | `src/lib/` | Unix-socket client, Compose parser, configuration, JSON and manifest loaders, and module catalog. |
 | OpenClaw tool plugin | `provider_plugins/openclaw/agent-executor/` | `agent_exec` integration with the Agents System command wrapper. |
 | Installer | `install/` | Development/system installation, configuration, and rollback experiments. |

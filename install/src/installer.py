@@ -447,7 +447,7 @@ class Installer(InstallerParent):
         return run_command(self.runner, arguments, allowed=allowed, environment=environment)
 
     def _unit_paths(self, configuration: InstallConfiguration) -> tuple[Path, ...]:
-        """Unit paths in RUNTIME_UNITS order: [0] shared runtime, [1] manager, [2] Docker."""
+        """Unit paths in RUNTIME_UNITS order: [0] shared runtime, [1] manager, [2] Docker, [3] shell."""
         return tuple(self.unit_root / f"{configuration.app_name}{suffix}.service" for suffix, _, _ in RUNTIME_UNITS)
 
     def _quiesce_service(self, configuration: InstallConfiguration, journal: InstallJournal) -> None:

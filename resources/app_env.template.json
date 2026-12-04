@@ -345,6 +345,12 @@
       "example": "/run/agents-system/agents-system_docker_runtime.sock"
     },
     {
+      "name": "SYSTEM_SHELL_RUNTIME_SOCKET",
+      "value": "${APP_RUNTIME_DIR}/agents-system_shell_runtime.sock",
+      "description": "Socket of the root shell runtime that runs commands as the calling user.",
+      "example": "/run/agents-system/agents-system_shell_runtime.sock"
+    },
+    {
       "name": "COMMUNICATION_AGENT_RUNTIME_SOCKET",
       "value": "${AGENTS_MANAGER_RUNTIME_PATH}",
       "description": "Compatibility alias for AGENTS_MANAGER_RUNTIME_PATH.",

@@ -15,6 +15,7 @@ FIXED_ENTRYPOINTS = {
     "agents_manager": "src/agents_manager/__main__.py",
     "agents_data": "src/agents_data/__main__.py",
     "agents_data_backend": "src/agents_data_backend/__main__.py",
+    "agents_shell": "src/agents_shell/__main__.py",
 }
 
 
