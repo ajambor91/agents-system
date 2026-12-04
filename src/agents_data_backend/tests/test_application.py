@@ -38,6 +38,12 @@ class ApplicationTests(StackTestCase):
         names = sorted(command["name"] for command in MANIFEST["commands"])
         self.assertEqual(names, self.app._app_service.command_names)
 
+    def test_every_command_has_a_required_flag(self) -> None:
+        # asystem renders help for a command given without flags.
+        for command in MANIFEST["commands"]:
+            with self.subTest(command=command["name"]):
+                self.assertTrue(any(flag["required"] for flag in command["flags"]))
+
     def test_execute_runs_and_reports_status(self) -> None:
         result = self.app.execute("docker_up", {"recreate": False, "health_timeout": 5})
         self.assertEqual(result["health"]["overall"], "healthy")

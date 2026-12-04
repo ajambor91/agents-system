@@ -9,23 +9,61 @@
     {
       "name": "docker_status",
       "description": "Pokazuje brakujące i obce zasoby stacka Docker oraz stan zdrowia kontenerów.",
-      "usage": "asystem agents_data_backend docker_status",
+      "usage": "asystem agents_data_backend docker_status --show",
       "implementation_status": "implemented",
-      "flags": []
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca status stacka. Wymagana: komenda bez flag pokazuje pomoc.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
     },
     {
       "name": "docker_refresh",
       "description": "Ponownie wczytuje plik compose, skanuje Dockera i zwraca status.",
-      "usage": "asystem agents_data_backend docker_refresh",
+      "usage": "asystem agents_data_backend docker_refresh --run",
       "implementation_status": "implemented",
-      "flags": []
+      "flags": [
+        {
+          "name": "run",
+          "short": null,
+          "long": "--run",
+          "aliases": [],
+          "description": "Wykonuje odświeżenie. Wymagana: komenda bez flag pokazuje pomoc.",
+          "usage": "--run",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
     },
     {
       "name": "docker_up",
       "description": "Tworzy brakujące zasoby z compose i uruchamia zatrzymane kontenery stacka. Zasobów bez etykiety stacka nie rusza.",
-      "usage": "asystem agents_data_backend docker_up [--recreate] [--health-timeout SECONDS]",
+      "usage": "asystem agents_data_backend docker_up --run [--recreate] [--health-timeout SECONDS]",
       "implementation_status": "implemented",
       "flags": [
+        {
+          "name": "run",
+          "short": null,
+          "long": "--run",
+          "aliases": [],
+          "description": "Stawia stack. Wymagana: komenda bez flag pokazuje pomoc.",
+          "usage": "--run",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        },
         {
           "name": "recreate",
           "short": null,
@@ -54,9 +92,21 @@
     {
       "name": "docker_stop",
       "description": "Zatrzymuje kontenery stacka w odwrotnej kolejności zależności.",
-      "usage": "asystem agents_data_backend docker_stop [--timeout SECONDS]",
+      "usage": "asystem agents_data_backend docker_stop --run [--timeout SECONDS]",
       "implementation_status": "implemented",
       "flags": [
+        {
+          "name": "run",
+          "short": null,
+          "long": "--run",
+          "aliases": [],
+          "description": "Zatrzymuje stack. Wymagana: komenda bez flag pokazuje pomoc.",
+          "usage": "--run",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        },
         {
           "name": "timeout",
           "short": null,
@@ -85,7 +135,7 @@
           "usage": "--force",
           "takes_value": false,
           "type": "boolean",
-          "required": false,
+          "required": true,
           "default": false
         },
         {

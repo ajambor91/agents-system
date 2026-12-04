@@ -42,11 +42,14 @@ działa, komenda zwraca błąd, ale runtime startuje normalnie.
 
 | Komenda | Działanie |
 | --- | --- |
-| `docker_status` | Brakujące, obce i zmienione zasoby oraz stan zdrowia: `healthy` / `degraded` / `down`. |
-| `docker_refresh` | Ponownie wczytuje compose, skanuje Dockera i zwraca status. |
-| `docker_up [--recreate] [--health-timeout S]` | Tworzy brakujące zasoby, uruchamia zatrzymane kontenery; `--recreate` odtwarza zmienione. Można wołać wielokrotnie. |
-| `docker_stop [--timeout S]` | Zatrzymuje kontenery stacka w odwrotnej kolejności zależności. |
+| `docker_status --show` | Brakujące, obce i zmienione zasoby oraz stan zdrowia: `healthy` / `degraded` / `down`. |
+| `docker_refresh --run` | Ponownie wczytuje compose, skanuje Dockera i zwraca status. |
+| `docker_up --run [--recreate] [--health-timeout S]` | Tworzy brakujące zasoby, uruchamia zatrzymane kontenery; `--recreate` odtwarza zmienione. Można wołać wielokrotnie. |
+| `docker_stop --run [--timeout S]` | Zatrzymuje kontenery stacka w odwrotnej kolejności zależności. |
 | `docker_remove --force [--timeout S]` | Usuwa kontenery i sieci stacka. Wolumeny i obrazy zostają. |
+
+`asystem` kieruje komendę bez flag do pomocy, dlatego każda komenda ma
+wymaganą flagę wyzwalającą (`--show`, `--run`, `--force`), jak `agents_manager list --show`.
 
 Każda komenda ma osobną klasę w [`app/commands/`](app/commands/), a
 `AppService` wybiera ją po nazwie. Wynik jest zawsze obiektem JSON; błąd ma
