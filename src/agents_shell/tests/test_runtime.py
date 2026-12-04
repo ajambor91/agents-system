@@ -65,10 +65,8 @@ class ShellRuntimeTests(unittest.TestCase):
     def test_runtime_name_maps_to_the_socket_variable(self) -> None:
         self.assertEqual(RUNTIME_SOCKET_VARIABLES[RUNTIME_NAME], "SYSTEM_SHELL_RUNTIME_SOCKET")
 
-    def test_socket_is_shared_with_the_configured_group(self) -> None:
-        info = self.socket_path.stat()
-        self.assertEqual(stat.S_IMODE(info.st_mode), 0o660)
-        self.assertEqual(info.st_gid, os.getgid())
+    def test_socket_is_open_to_every_local_account(self) -> None:
+        self.assertEqual(stat.S_IMODE(self.socket_path.stat().st_mode), 0o666)
 
     def test_command_runs_as_the_connected_process_user(self) -> None:
         response = self.send("execute", module_name="agents_shell", method_name="shell_exec",

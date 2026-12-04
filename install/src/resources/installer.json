@@ -210,7 +210,9 @@
     "dev_runtime_dir": "--runtime-dir, APP_RUNTIME_DIR or ${USER_SYSTEM_HOME}/.${APP_NAME}/run",
     "manager_system_unit": "/etc/systemd/system/${APP_NAME}-manager.service",
     "docker_system_unit": "/etc/systemd/system/${APP_NAME}-docker.service",
-    "shell_system_unit": "/etc/systemd/system/${APP_NAME}-shell.service"
+    "shell_system_unit": "/etc/systemd/system/${APP_NAME}-shell.service",
+    "agents_shell_client": "AGENTS_SHELL_PATH (/usr/local/bin/agents-shell), root:root 0755, system mode only",
+    "login_shells_file": "/etc/shells"
   },
   "templates": [
     {
@@ -325,7 +327,7 @@
     {
       "order": 13,
       "id": "publish-commands",
-      "description": "Publish asystem, asystem-uninstall, asystem-reinstall and asystem-reconfigure symlinks in the configured commands directory (system: /usr/local/bin)."
+      "description": "Publish asystem, asystem-uninstall, asystem-reinstall and asystem-reconfigure symlinks in the configured commands directory (system: /usr/local/bin). In system mode then install the agents-shell client (src/agents_shell/client/agents_shell.py rendered with SYSTEM_SHELL_RUNTIME_SOCKET) at AGENTS_SHELL_PATH as root:root 0755 and list it in /etc/shells; both changes are journaled, reconfigure re-renders the client and uninstall removes it and its /etc/shells entry."
     },
     {
       "order": 14,

@@ -31,6 +31,7 @@ from .shared import (
     install_parser,
 )
 from .shared.operations import atomic_copy, atomic_link, atomic_json, atomic_text, replace_path, prepare_path_change, run_command, copy_payload_tree
+from .shared.login_shell import install_login_shell
 from .shared.lifecycle import validate_environment, validate_environment_identity, transaction, renderer_process_environment
 from .consts import  (
     UNIT_ROOT,
@@ -58,12 +59,16 @@ class Installer(InstallerParent):
         effective_uid: int | None = None,
         runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
         unit_root: Path = UNIT_ROOT,
+        system_root: Path = Path("/"),
     ) -> None:
         self.package_dir = (package_dir or Path(__file__).resolve().parents[2]).resolve()
         self.environment = dict(os.environ if environment is None else environment)
         self.effective_uid = os.geteuid() if effective_uid is None else effective_uid
         self.runner = runner
         self.unit_root = unit_root
+        # Root of host paths outside the installation (agents-shell, /etc/shells):
+        # "/" on a host, a temporary tree in tests.
+        self.system_root = system_root
         self.verbose = False
 
     def execute(self, arguments: argparse.Namespace) -> dict[str, Any]:
@@ -110,6 +115,9 @@ class Installer(InstallerParent):
             self._set_ownership(configuration.config_dir, uid, gid, configuration.mode)
             self._publish_commands(configuration, journal, uid, gid)
             self._log("commands: published")
+            if configuration.mode == "system":
+                shell = self._install_login_shell(configuration, journal)
+                self._log(f"login shell: {shell}")
             if configuration.mode == "system":
                 self._install_unit(configuration, journal)
                 self._log("systemd: active")
@@ -854,6 +862,23 @@ class Installer(InstallerParent):
                 self._atomic_link(source, target)
 
             self._replace(target, journal, write_link)
+
+    @property
+    def shells_file(self) -> Path:
+        return self.system_root / "etc/shells"
+
+    def _login_shell_owner(self) -> tuple[int, int] | None:
+        # Production always runs as root; tests fake effective_uid only.
+        return (0, 0) if os.geteuid() == 0 else None
+
+    def _install_login_shell(self, configuration: InstallConfiguration, journal: InstallJournal) -> Path:
+        """Install agents-shell (root:root 0755) and list it in /etc/shells."""
+        document = json.loads((configuration.config_dir / "app_env.json").read_text(encoding="utf-8"))
+        values = {item["name"]: item["value"] for item in document["variables"]}
+        return install_login_shell(
+            configuration.install_dir, values, journal, self.shells_file,
+            root=self.system_root, owner=self._login_shell_owner(),
+        )
 
     def _service_state(self, unit: str) -> dict[str, bool]:
         enabled = self._run(["systemctl", "is-enabled", unit], allowed={0, 1, 3, 4})

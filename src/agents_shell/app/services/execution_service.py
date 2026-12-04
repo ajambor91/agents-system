@@ -22,6 +22,10 @@ class ExecutionService:
       process's own user.
     - The working directory is entered by `env --chdir` after the switch, so a
       caller cannot start in a directory it could not enter itself.
+    - The command runs with no_new_privs (`setpriv --no-new-privs`), so sudo and
+      setuid binaries cannot raise it above the caller. It is set per command,
+      not on the unit: with NoNewPrivileges= systemd starts the runtime without
+      CAP_SETUID and it could not switch users at all.
     - bash runs with --noprofile --norc and a minimal environment, in its own
       session; on timeout the whole process group gets SIGTERM, then SIGKILL.
     - stdout and stderr are read up to a byte limit each; the rest is discarded.
@@ -29,6 +33,7 @@ class ExecutionService:
 
     BASH = "/bin/bash"
     ENV = "/usr/bin/env"
+    SETPRIV = "/usr/bin/setpriv"
     PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     UMASK = 0o077
     OUTPUT_LIMIT_BYTES = 256 * 1024
@@ -36,7 +41,8 @@ class ExecutionService:
 
     def run(self, request: ShellRequest) -> ExecutionResult:
         caller = request.caller
-        argv = [self.ENV, f"--chdir={request.cwd}", self.BASH, "--noprofile", "--norc", "-c", request.command]
+        argv = [self.SETPRIV, "--no-new-privs", self.ENV, f"--chdir={request.cwd}",
+                self.BASH, "--noprofile", "--norc", "-c", request.command]
         started = time.monotonic()
         process = subprocess.Popen(
             argv,

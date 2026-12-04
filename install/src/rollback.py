@@ -19,6 +19,7 @@ from .enums import InstallerMode
 
 from .shared import remove
 from .shared.operations import run_command
+from .shared.login_shell import JOURNAL_KEY as LOGIN_SHELL_JOURNAL_KEY
 
 
 class InstallationRollback(InstallerParent):
@@ -170,6 +171,9 @@ class InstallationRollback(InstallerParent):
                 candidate = Path(parent)
                 if candidate in Path(installed_dir).parents and candidate != Path(candidate.anchor):
                     allowed_exact.add(candidate)
+        allowed_exact.update(
+            Path(raw) for raw in configuration.get(LOGIN_SHELL_JOURNAL_KEY, []) if isinstance(raw, str)
+        )
         commands_dir = configuration.get("commands_dir")
         generated_environment_paths = {
             (Path(configuration[name]) / "src" / ".env").resolve(strict=False)

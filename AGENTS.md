@@ -146,7 +146,10 @@ Pozostałe stałe katalogi aplikacji to:
 - `src/agents_data_backend/` — backend trwałych danych, cache i streamów,
 - `src/agents_shell/` — wspólna powłoka w osobnym root runtime
   (`src/agents_shell/runtime/`): wykonuje polecenie jako użytkownik, który je
-  wysłał (`SO_PEERCRED`), z rozszerzalną polityką `CommandPolicy`.
+  wysłał (`SO_PEERCRED`), z rozszerzalną polityką `CommandPolicy`. Klient
+  `src/agents_shell/client/agents_shell.py` jest samodzielny (stdlib), bo
+  instalator kopiuje go poza katalog aplikacji jako login shell agentów
+  (`AGENTS_SHELL_PATH`, wpis w `/etc/shells`).
 
 `agents_system_cli` jest zaimplementowanym adapterem interfejsu i nigdy nie wykonuje
 logiki domenowej bezpośrednio. Ładuje `asystem.app.json` oraz pliki

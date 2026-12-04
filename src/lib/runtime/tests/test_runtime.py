@@ -186,6 +186,16 @@ class RuntimeSettingsTests(unittest.TestCase):
         self.assertEqual(settings, RuntimeSettings(Path("/run/x.sock"), "user-system", 0o660, 2048))
         self.assertIsNone(RuntimeSettings.from_configuration(Configuration(), "SOME_SOCKET").socket_group)
 
+    def test_for_runtime_passes_the_socket_mode(self) -> None:
+        class Configuration:
+            SYSTEM_SHELL_RUNTIME_SOCKET = "/run/shell.sock"
+            USER_GROUP = "user-system"
+            MAX_MESSAGE_BYTES_BASE = "1024"
+            MAX_MESSAGE_BYTES_MULTIPLIER = "1"
+
+        settings = RuntimeSettings.for_runtime(Configuration(), "agents_shell", socket_mode=0o666)
+        self.assertEqual(settings, RuntimeSettings(Path("/run/shell.sock"), None, 0o666, 1024))
+
 
 if __name__ == "__main__":
     unittest.main()

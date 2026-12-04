@@ -75,6 +75,10 @@ class ShellApplicationTests(unittest.TestCase):
         result = self.run_command(command='echo "[$AGENTS_SHELL_TEST_SECRET] $HOME $USER $AGENTS_SHELL"; umask')
         self.assertEqual(result["stdout"].splitlines(), [f"[] {ME.pw_dir} {ME.pw_name} 1", "0077"])
 
+    def test_command_cannot_gain_privileges(self) -> None:
+        result = self.run_command(command="grep NoNewPrivs /proc/self/status")
+        self.assertEqual(result["stdout"].split(), ["NoNewPrivs:", "1"])
+
     def test_timeout_kills_the_process_group(self) -> None:
         result = self.run_command(command="sleep 30 & sleep 30", timeout=1)
         self.assertEqual(result["status"], "timeout")

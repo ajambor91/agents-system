@@ -7,9 +7,8 @@ Wersja startowa jest celowo prosta: brak parsowania polecenia i domyślna
 polityka „wszystko dozwolone”. Jest za to punkt rozbudowy o sprawdzanie, czy
 polecenie wolno wykonać.
 
-Agenci **nie są jeszcze podpięci**: nie mają tej powłoki jako login shell ani
-dostępu do socketu. Plan dalszych kroków jest w `plan/shell/` (lokalny,
-ignorowany przez Git).
+Agenci korzystają z niej przez klienta `agents-shell`, który jest ich login
+shellem (sekcja [Klient](#klient-agents-shell)).
 
 ## Uruchamianie
 
@@ -21,13 +20,16 @@ Układ jak w [agents_data_backend](../agents_data_backend/README.md):
 - [`runtime/__main__.py`](runtime/__main__.py): composition root root runtime:
   `get_config()` → `get_main_app(config)` → `Runtime(config, app).run()`;
 - [`runtime/runtime.py`](runtime/runtime.py): składa `lib.runtime.Runtime`:
-  runtime `agents_shell`, socket `SYSTEM_SHELL_RUNTIME_SOCKET`, grupa
-  `USER_GROUP`, tryb `0660`, `max_workers=8` (polecenia nie czekają na siebie),
-  `runtime_context=True` (tożsamość wywołującego jako `_runtime`).
+  runtime `agents_shell`, socket `SYSTEM_SHELL_RUNTIME_SOCKET` z trybem `0666`,
+  `max_workers=8` (polecenia nie czekają na siebie), `runtime_context=True`
+  (tożsamość wywołującego jako `_runtime`).
 
 Unit systemd `agents-system-shell.service` (szablon
 [`resources/shell.template.service`](../../resources/shell.template.service),
-`User=root`) instaluje instalator w trybie system, po unicie Dockera.
+`User=root`) instaluje instalator w trybie system, po unicie Dockera. Przed
+startem unit tworzy katalog socketu `SYSTEM_SHELL_RUNTIME_DIR`
+(`${APP_RUNTIME_DIR}-shell`, np. `/run/agents-system-shell`, `0755`). Jest on
+poza `APP_RUNTIME_DIR` (`2770`), więc konta agentów mogą się połączyć.
 
 W katalogu modułów moduł ma `"is_runtime": true` i
 `"runtime": ["agents_shell"]`, więc `asystem` wysyła do niego `execute` i
@@ -68,6 +70,47 @@ Możliwe statusy:
   `decision.rule` i `decision.reason`;
 - `{"status": "failed", "action", "error", "details"}`: błędne flagi albo
   nieznany wywołujący.
+
+## Klient `agents-shell`
+
+[`client/agents_shell.py`](client/agents_shell.py) to login shell kont
+agentów. Ma tylko stdlib, bo instalator kopiuje go poza katalog aplikacji, do
+którego agenci nie mają dostępu.
+
+Instalacja (tryb system):
+- instalator renderuje w kliencie `{{SYSTEM_SHELL_RUNTIME_SOCKET}}`;
+- zapisuje go jako `AGENTS_SHELL_PATH` (`/usr/local/bin/agents-shell`,
+  `root:root 0755`) i dopisuje do `/etc/shells`;
+- obie zmiany idą przez dziennik (rollback). `asystem-reconfigure` renderuje
+  klienta ponownie, a `asystem-uninstall` usuwa go razem z wpisem i ostrzega o
+  kontach, które nadal mają tę powłokę.
+
+Kontu agenta ustawia go `agents_manager_runtime` (`ShellService`, `usermod`):
+przy instalacji agenta osobnym krokiem przed `apply_identity` albo na żądanie
+komendą `asystem agents_manager apply-shell -n NAME`. Jawne `"shell"` w
+`config.json` agenta ma pierwszeństwo.
+
+```bash
+agents-shell -c 'id; pwd'           # jedno polecenie
+agents-shell -lc 'echo "$1"' _ arg  # -l/-i ignorowane, argumenty jako $1...
+agents-shell                         # pętla: każda linia ze stdin to osobne polecenie
+```
+
+- Każde polecenie to osobne `shell_exec`: wykonuje się w świeżym bashu w
+  runtime, z `cwd` klienta. Stan między poleceniami nie jest zachowywany. W
+  pętli wyjątkiem są `cd` i `exit`, obsługiwane przez klienta.
+- stdin nie jest przekazywany, a env jest minimalne (patrz niżej).
+- `-e`, `-u`, `-x`, `-v` są przekazywane jako `set -…`. Inne opcje (`-o`,
+  `--rcfile`) dają błąd użycia.
+- Limit czasu ustawia `AGENTS_SHELL_TIMEOUT` (1..3600 s, domyślnie 300).
+- `AGENTS_SHELL_SOCKET` nadpisuje ścieżkę socketu (testy, tryb dev). Nie daje
+  to żadnych uprawnień, bo tożsamość pochodzi z `SO_PEERCRED`.
+- Kod wyjścia:
+  - kod polecenia;
+  - `124`: przekroczony czas;
+  - `126`: odmowa polityki;
+  - `2`: błąd użycia;
+  - `1`: runtime niedostępny lub błąd.
 
 ## Jak wykonywane jest polecenie
 
@@ -123,8 +166,9 @@ class CommandPolicy(ABC):
   może zrobić sam.
 - `_runtime` wysłane przez klienta jest odrzucane przez `lib.runtime`.
   Liczy się wyłącznie wartość z `SO_PEERCRED`.
-- Dostęp do socketu ma tylko `USER_GROUP` (0660), jak w pozostałych root
-  runtime'ach.
+- Socket ma tryb 0666, więc może się połączyć każde lokalne konto (także
+  agenci). Jest to bezpieczne, bo polecenie zawsze wykonuje się z prawami
+  wywołującego. Ograniczenie do wybranych kont można dodać w `CommandPolicy`.
 - Powłoka to warstwa kontroli i audytu, a nie twarda granica: proces
   uruchomiony przez bash może robić wszystko, na co pozwala konto i sandbox
   unitu.
@@ -132,7 +176,7 @@ class CommandPolicy(ABC):
 ## Testy
 
 ```bash
-cd src && python3 -m unittest agents_shell.tests.test_application agents_shell.tests.test_runtime
+cd src && python3 -m unittest agents_shell.tests.test_application agents_shell.tests.test_runtime agents_shell.tests.test_client
 ```
 
 Testy uruchamiają prawdziwego basha jako bieżący użytkownik, bez roota. Nie

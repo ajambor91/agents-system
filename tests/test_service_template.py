@@ -73,14 +73,20 @@ class ServiceTemplateTests(unittest.TestCase):
                 'PYTHON_BIN': sys.executable,
                 'APP_CONFIG_DIR': str(base), 'APP_DATA_DIR': str(base),
                 'APP_RUNTIME_DIR': str(base), 'APP_ENV_PATH': str(base / 'app_env.json'),
-                'SYSTEM_SHELL_RUNTIME_SOCKET': str(base / 'shell.sock'),
+                'SYSTEM_SHELL_RUNTIME_DIR': str(base / 'shell'),
+                'SYSTEM_SHELL_RUNTIME_SOCKET': str(base / 'shell' / 'shell.sock'),
+                'AGENTS_SHELL_PATH': '/usr/local/bin/agents-shell',
             }
             for name, value in values.items():
                 content = content.replace('{{' + name + '}}', value)
             self.assertNotIn('{{', content)
             self.assertIn('User=root\nGroup=root\n', content)
             self.assertIn('ExecStart=' + sys.executable + ' -u -m agents_shell.runtime', content)
-            self.assertIn('NoNewPrivileges=true', content)
+            # no_new_privs is set per command; on the unit it would cost the runtime CAP_SETUID.
+            self.assertIn('NoNewPrivileges=false', content)
+            self.assertIn('RestrictSUIDSGID=true', content)
+            # Agents reach the socket through its own 0755 directory.
+            self.assertIn(f'ExecStartPre=/usr/bin/install -d -m 0755 -o root -g root {base / "shell"}', content)
             # Commands run as the caller and must be able to write where the caller may.
             self.assertNotIn('ProtectHome=', content)
             self.assertNotIn('ProtectSystem=strict', content)

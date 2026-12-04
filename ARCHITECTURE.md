@@ -92,6 +92,7 @@ agents-system/
     └── agents_shell/
         ├── __main__.py
         ├── app/
+        ├── client/
         └── runtime/
 ```
 
@@ -215,8 +216,10 @@ nieobsłużonych zdarzeń przez politykę LRU.
 
 ### `src/agents_shell/`
 
-Wspólna powłoka w osobnym root runtime (`agents-system-shell.service`,
-socket `SYSTEM_SHELL_RUNTIME_SOCKET`, grupa `USER_GROUP`, 0660). Odpowiada za:
+Wspólna powłoka w osobnym root runtime (`agents-system-shell.service`).
+Socket `SYSTEM_SHELL_RUNTIME_SOCKET` ma tryb 0666 i leży we własnym katalogu
+`SYSTEM_SHELL_RUNTIME_DIR` (0755), poza `APP_RUNTIME_DIR`, żeby konta agentów
+mogły się połączyć. Odpowiada za:
 
 - wykonanie polecenia przez `/bin/bash` jako użytkownik wywołujący, z
   tożsamością z `SO_PEERCRED` (`lib.runtime`, `runtime_context=True`);
@@ -224,8 +227,12 @@ socket `SYSTEM_SHELL_RUNTIME_SOCKET`, grupa `USER_GROUP`, 0660). Odpowiada za:
 - decyzję polityki (`CommandPolicy`, domyślnie `AllowAllPolicy`) przed
   uruchomieniem i log każdego żądania.
 
-Nie zarządza kontami agentów ani ich konfiguracją; agenci nie są jeszcze do
-niej podpięci.
+Klient `src/agents_shell/client/agents_shell.py` (tylko stdlib) instalator
+renderuje i instaluje jako `AGENTS_SHELL_PATH` (`/usr/local/bin/agents-shell`,
+root:root 0755) oraz wpisuje do `/etc/shells`. To login shell agentów:
+`agents_manager_runtime` ustawia go kontu agenta osobnym krokiem instalacji
+(`ShellService`, status `installing_applied_shell`) albo na żądanie
+(`apply_shell`). Sam moduł nie zarządza kontami agentów.
 
 ## 4. Dozwolone zależności
 
