@@ -41,6 +41,17 @@
       "manifest_path": "${MODULES_DIR}/agents_data_backend/resources/agents_data_backend.module.json"
     },
     {
+      "module_name": "agents_shell",
+      "section_name": null,
+      "absolute_module_path": "${MODULES_DIR}/agents_shell",
+      "is_menu_option": false,
+      "is_runtime": true,
+      "runtime": [
+        "agents_shell"
+      ],
+      "manifest_path": "${MODULES_DIR}/agents_shell/resources/agents_shell.module.json"
+    },
+    {
       "module_name": "agents_system",
       "section_name": "system",
       "absolute_module_path": "${MODULES_DIR}/agents_system",

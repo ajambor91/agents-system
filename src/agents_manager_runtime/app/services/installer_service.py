@@ -1,20 +1,31 @@
 from .system_service import SystemService
 from .temp_files_service import TempFilesService
 from .app_data_service import AppDataService
+from .shell_service import ShellService
 from ..agent import AgentOpenclaw, Agent
 from ..ports import AgentRuntimeInstallAll
 from ..enums import AgentStatus
 from ..models import AgentDTO
+from ..exceptions import AgentLeftoversError
 from lib.configuration import Configuration
+from pathlib import Path
+import logging
+import pwd
+
+LOGGER = logging.getLogger(__name__)
+
+
 class InstallerService:
     _temp_service: TempFilesService
     _system_service: SystemService
     _agents_runtime:  AgentRuntimeInstallAll
     _app_data_service: AppDataService
+    _shell_service: ShellService
     _configuration: Configuration
 
-    def __init__(self, configuration: Configuration, temp_service: TempFilesService, system_service: SystemService, agent_runtime: AgentRuntimeInstallAll, app_data: AppDataService):
+    def __init__(self, configuration: Configuration, temp_service: TempFilesService, system_service: SystemService, agent_runtime: AgentRuntimeInstallAll, app_data: AppDataService, shell_service: ShellService):
         self._temp_service = temp_service
+        self._shell_service = shell_service
         self._system_service = system_service
         self._agents_runtime = agent_runtime
         self._app_data_service = app_data
@@ -23,6 +34,7 @@ class InstallerService:
     def install(self, path: str, force: bool) -> AgentDTO:
         status = AgentStatus.INSTALLING_UNINITIALIZED
         agent: Agent | None = None
+        moved_aside: list[str] = []
         try:
             agent_config = self._app_data_service.get_agent_data(path)
             status = AgentStatus.INSTALLING_LOAD_AGENT_DATA
@@ -30,6 +42,8 @@ class InstallerService:
             agent.update_status(AgentStatus.INSTALLING_CHECKING_AGENT_EXISTS)
             if self._app_data_service.is_agent_exists(agent.get_agent_name()):
                 raise Exception("Agent exists")
+            # Still in CHECKING_AGENT_EXISTS: a failure here needs no cleanup.
+            moved_aside = self._clear_leftovers(agent, force)
             agent_source_dir_path = self._app_data_service.create_source_path(agent.get_agent_source_dir())
             agent.update_status(AgentStatus.INSTALLING_CREATED_SOURCE_PATH)
             temp_path = self._temp_service.create_temp_dir(agent.get_agent_name())
@@ -39,11 +53,12 @@ class InstallerService:
             agent.update_agents_paths(agent_source_path=agent_source_dir_path, agent_temp_path=temp_path, agent_target_path=target_path)
             self._app_data_service.copy_agents_files(agent.get_agent_source_dir_path(), agent.get_agent_temp_path())
             agent.update_status(AgentStatus.INSTALLING_COPIED_TEMP)
+            # The account gets no login shell here: the shell is a separate step below.
             self._system_service.create_agent_user(
                 agent.get_agent_name(),
                 agent.get_agent_group(),
                 agent.get_agent_home(),
-                agent.get_agent_shell()
+                self._shell_service.no_login_shell()
                 )
             agent.update_status(AgentStatus.INSTALLING_USER_CREATED)
             self._system_service.set_dir_privs(agent.get_home_path(),agent.get_agent_name(), 'adam')
@@ -59,6 +74,8 @@ class InstallerService:
             agent.update_status(AgentStatus.INSTALLING_ENTRY_ADDED)
             self._system_service.link_agent_files(f"{agent.get_lib_path()}/{type(self._configuration).AGENT_PERSONALITY_DIR_NAME}",agent.get_home_path(), "md")
             agent.update_status(AgentStatus.INSTALLING_LINKED_AGENT_PERSONALITY_FILES)
+            self._shell_service.apply_shell(agent.get_agent_name(), self._shell_service.shell_for(agent))
+            agent.update_status(AgentStatus.INSTALLING_APPLIED_SHELL)
             self._agents_runtime.apply_identity(agent.get_agent_name(), agent.get_agent_home())
             agent.update_status(AgentStatus.INSTALLING_APPLIED_PERSONALITY)
             self._system_service.link_agent_files(f"{agent.get_lib_path()}/{type(self._configuration).AGENT_SCRIPTS_SOURCE_DIR_NAME}",f"{agent.get_home_path()}/{type(self._configuration).AGENT_SCRIPTS_SOURCE_DIR_NAME}", "js")
@@ -69,10 +86,11 @@ class InstallerService:
                 name=agent.get_agent_name(),
                 home=agent.get_home_path(),
                 group=agent.get_agent_group(),
-                shell=agent.get_agent_shell(),
+                shell=self._shell_service.shell_for(agent),
                 source_dir_path=agent.get_agent_source_dir_path(),
                 temp_path=agent.get_agent_temp_path(),
                 target_path=agent.get_agent_target_path(),
+                moved_aside=moved_aside or None,
                 exceptions=None
             )
         except Exception as e:
@@ -84,10 +102,11 @@ class InstallerService:
                     name=agent.get_agent_name(),
                     home=agent.get_home_path(),
                     group=agent.get_agent_group(),
-                    shell=agent.get_agent_shell(),
+                    shell=self._shell_service.shell_for(agent),
                     source_dir_path=agent.get_agent_source_dir_path(),
                     temp_path=agent.get_agent_temp_path(),
                     target_path=agent.get_agent_target_path(),
+                    moved_aside=moved_aside or None,
                     exceptions={
                         'installation': e
                     }
@@ -100,9 +119,57 @@ class InstallerService:
                 }
                 )
 
+    def _clear_leftovers(self, agent: Agent, force: bool) -> list[str]:
+        """Find what an earlier installation left behind; with force, clear it.
 
-  
+        An existing Linux account is never taken over. Without force any
+        leftover stops the installation before anything changes; with force the
+        old home is moved aside (never deleted), the old runtime agent removed
+        (or its unfinished deletion finished) and the stale data directory
+        deleted. Returns the moved-aside paths.
+        """
+        name = agent.get_agent_name()
+        try:
+            pwd.getpwnam(name)
+        except KeyError:
+            pass
+        else:
+            raise FileExistsError(f"Konto {name!r} już istnieje; instalacja nie przejmuje istniejących kont")
+        home = Path(agent.get_agent_home())
+        target = self._app_data_service.get_target_path(name)
+        home_left = home.exists() or home.is_symlink()
+        runtime_left = self._agents_runtime.agent_exists(name)
+        data_left = target.exists() or target.is_symlink()
+        leftovers = []
+        if home_left:
+            leftovers.append(f"katalog domowy {home} ({self._owner(home)})")
+        if runtime_left:
+            leftovers.append(f"agent OpenClaw {name}")
+        if data_left:
+            leftovers.append(f"katalog danych {target}")
+        if leftovers and not force:
+            raise AgentLeftoversError(name, leftovers)
+        if not force:
+            # A deletion OpenClaw left unfinished shows only when `agents add` refuses.
+            return []
+        if leftovers:
+            LOGGER.warning("Clearing leftovers of %s (--force): %s", name, ", ".join(leftovers))
+        moved = []
+        if home_left:
+            # First, so the runtime finds no workspace to move when the agent is removed.
+            moved.append(str(self._system_service.move_aside(home)))
+        if runtime_left:
+            self._agents_runtime.remove_agent(name)
+        elif self._agents_runtime.finish_pending_deletion(name):
+            LOGGER.warning("Finished the unfinished OpenClaw deletion of agent %s (--force)", name)
+        if data_left:
+            self._app_data_service.remove_data(target)
+        return moved
 
-
-
-
+    @staticmethod
+    def _owner(path: Path) -> str:
+        uid = path.lstat().st_uid
+        try:
+            return f"właściciel {pwd.getpwuid(uid).pw_name}"
+        except KeyError:
+            return f"właściciel uid {uid}, brak konta"

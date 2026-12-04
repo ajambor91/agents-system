@@ -63,6 +63,38 @@ class ServiceTemplateTests(unittest.TestCase):
             result = subprocess.run(['systemd-analyze', 'verify', str(unit)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_shell_template_renders_to_valid_root_service(self) -> None:
+        content = (ROOT / 'resources/shell.template.service').read_text()
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            values = {
+                'APP_DIR': str(ROOT), 'APP_NAME': 'agents-system-shell',
+                'INSTALL_MODE': 'system', 'USER_SYSTEM': 'root', 'USER_GROUP': 'root',
+                'PYTHON_BIN': sys.executable,
+                'APP_CONFIG_DIR': str(base), 'APP_DATA_DIR': str(base),
+                'APP_RUNTIME_DIR': str(base), 'APP_ENV_PATH': str(base / 'app_env.json'),
+                'SYSTEM_SHELL_RUNTIME_DIR': str(base / 'shell'),
+                'SYSTEM_SHELL_RUNTIME_SOCKET': str(base / 'shell' / 'shell.sock'),
+                'AGENTS_SHELL_PATH': '/usr/local/bin/agents-shell',
+            }
+            for name, value in values.items():
+                content = content.replace('{{' + name + '}}', value)
+            self.assertNotIn('{{', content)
+            self.assertIn('User=root\nGroup=root\n', content)
+            self.assertIn('ExecStart=' + sys.executable + ' -u -m agents_shell.runtime', content)
+            # no_new_privs is set per command; on the unit it would cost the runtime CAP_SETUID.
+            self.assertIn('NoNewPrivileges=false', content)
+            self.assertIn('RestrictSUIDSGID=true', content)
+            # Agents reach the socket through its own 0755 directory.
+            self.assertIn(f'ExecStartPre=/usr/bin/install -d -m 0755 -o root -g root {base / "shell"}', content)
+            # Commands run as the caller and must be able to write where the caller may.
+            self.assertNotIn('ProtectHome=', content)
+            self.assertNotIn('ProtectSystem=strict', content)
+            unit = base / 'agents-system-shell.service'
+            unit.write_text(content)
+            result = subprocess.run(['systemd-analyze', 'verify', str(unit)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_template_runs_only_the_shared_runtime(self) -> None:
         content = TEMPLATE.read_text(encoding="utf-8")
 

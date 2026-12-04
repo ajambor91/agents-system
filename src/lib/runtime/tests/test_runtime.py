@@ -16,7 +16,7 @@ import unittest
 SRC = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(SRC))
 
-from lib.runtime import ApplicationDispatcher, Request, Runtime, RuntimeDispatchError, RuntimeSettings
+from lib.runtime import ApplicationDispatcher, PeerCredentials, Request, Runtime, RuntimeDispatchError, RuntimeSettings
 
 
 class Application:
@@ -30,8 +30,18 @@ class Application:
     def fail(self):
         raise ValueError("boom")
 
+    def whoami(self, _runtime=None, **kwargs):
+        return {"runtime": _runtime, "kwargs": kwargs}
+
+    def wait(self, event_name: str):
+        EVENTS[event_name].wait(5)
+        return event_name
+
     def _private(self):
         return "secret"
+
+
+EVENTS: dict[str, threading.Event] = {}
 
 
 def request(method: str, **kwargs) -> Request:
@@ -58,6 +68,36 @@ class ApplicationDispatcherTests(unittest.TestCase):
             self.dispatcher.dispatch(request("fail"))
         self.assertEqual(raised.exception.code, "ACTION_FAILED")
         self.assertEqual(raised.exception.details, {"exception": "ValueError", "message": "boom"})
+
+    def test_client_runtime_kwarg_is_dropped(self) -> None:
+        result = self.dispatcher.dispatch(request("whoami", _runtime={"peer": {"uid": 0}}, a=1))
+        self.assertEqual(result, {"runtime": None, "kwargs": {"a": 1}})
+
+
+class RuntimeContextTests(unittest.TestCase):
+    def test_runtime_context_carries_the_bound_peer_not_the_client_value(self) -> None:
+        dispatcher = ApplicationDispatcher(Application(), runtime_context=True)
+        self.addCleanup(dispatcher.shutdown)
+        forged = request("whoami", _runtime={"peer": {"pid": 1, "uid": 0, "gid": 0}})
+        forged.bind_peer(PeerCredentials(pid=10, uid=1000, gid=1000))
+        result = dispatcher.dispatch(forged)
+        self.assertEqual(result["runtime"], {"peer": {"pid": 10, "uid": 1000, "gid": 1000}})
+        unbound = dispatcher.dispatch(request("whoami"))
+        self.assertEqual(unbound["runtime"], {"peer": None})
+
+    def test_max_workers_runs_requests_concurrently(self) -> None:
+        dispatcher = ApplicationDispatcher(Application(), max_workers=2)
+        self.addCleanup(dispatcher.shutdown)
+        EVENTS["slow"] = threading.Event()
+        slow = threading.Thread(target=dispatcher.dispatch, args=(request("wait", event_name="slow"),))
+        slow.start()
+        self.assertEqual(dispatcher.dispatch(request("echo", a=1)), {"a": 1})
+        EVENTS["slow"].set()
+        slow.join(5)
+
+    def test_max_workers_must_be_positive(self) -> None:
+        with self.assertRaises(ValueError):
+            ApplicationDispatcher(Application(), max_workers=0)
 
 
 class RuntimeTests(unittest.TestCase):
@@ -103,6 +143,31 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(response["successful"])
         self.assertEqual(response["error"]["code"], "INVALID_REQUEST")
 
+    def test_peer_credentials_come_from_the_kernel(self) -> None:
+        dispatcher_runtime = Runtime.for_application(
+            Application(), RuntimeSettings(Path(self.tmp.name) / "run" / "ctx.sock"), runtime_context=True,
+        )
+        thread = threading.Thread(target=dispatcher_runtime.run, daemon=True)
+        thread.start()
+        path = Path(self.tmp.name) / "run" / "ctx.sock"
+        deadline = time.monotonic() + 5
+        while not path.exists():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.02)
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                client.settimeout(5)
+                client.connect(str(path))
+                body = {"operation": "whoami", "request_id": "p", "payload": {
+                    "method": "whoami", "kwargs": {"_runtime": {"peer": {"uid": 0}}}}}
+                client.sendall((json.dumps(body) + "\n").encode())
+                response = json.loads(client.makefile("rb").readline())
+        finally:
+            dispatcher_runtime.stop()
+            thread.join(5)
+        self.assertTrue(response["successful"], response)
+        self.assertEqual(response["result"]["runtime"]["peer"], {"pid": os.getpid(), "uid": os.getuid(), "gid": os.getgid()})
+
     def test_second_runtime_on_the_same_socket_is_refused(self) -> None:
         other = Runtime.for_application(Application(), RuntimeSettings(self.socket_path))
         with self.assertRaises(FileExistsError):
@@ -120,6 +185,16 @@ class RuntimeSettingsTests(unittest.TestCase):
         settings = RuntimeSettings.from_configuration(Configuration(), "SOME_SOCKET", share_with_user_group=True)
         self.assertEqual(settings, RuntimeSettings(Path("/run/x.sock"), "user-system", 0o660, 2048))
         self.assertIsNone(RuntimeSettings.from_configuration(Configuration(), "SOME_SOCKET").socket_group)
+
+    def test_for_runtime_passes_the_socket_mode(self) -> None:
+        class Configuration:
+            SYSTEM_SHELL_RUNTIME_SOCKET = "/run/shell.sock"
+            USER_GROUP = "user-system"
+            MAX_MESSAGE_BYTES_BASE = "1024"
+            MAX_MESSAGE_BYTES_MULTIPLIER = "1"
+
+        settings = RuntimeSettings.for_runtime(Configuration(), "agents_shell", socket_mode=0o666)
+        self.assertEqual(settings, RuntimeSettings(Path("/run/shell.sock"), None, 0o666, 1024))
 
 
 if __name__ == "__main__":

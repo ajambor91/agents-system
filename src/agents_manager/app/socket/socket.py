@@ -42,7 +42,8 @@ class Socket:
                     raise
          
     
-    def send(self, method_name: str, kwargs: dict[str, Any]):
+    def send(self, method_name: str, kwargs: dict[str, Any], timeout: float | None = None):
+        """timeout overrides the 30 s request timeout for long operations (agent turns, installs)."""
         if self.connected:
-            return self._socket.send(method=method_name, kwargs=kwargs)
+            return self._socket.send(method=method_name, kwargs=kwargs, timeout=timeout)
         raise Exception("Socket not connected")

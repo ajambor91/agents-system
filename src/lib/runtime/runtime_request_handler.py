@@ -7,7 +7,7 @@ import logging
 import socketserver
 
 from .exceptions import RuntimeDispatchError, RuntimeProtocolError
-from .models import Request, Response
+from .models import PeerCredentials, Request, Response
 
 LOGGER = logging.getLogger(__name__)
 
@@ -19,6 +19,7 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         self.MAX_MESSAGE_BYTES = self.server.MAX_MESSAGE_BYTES
         self.connection.settimeout(self.IDLE_TIMEOUT_SECONDS)
+        peer = PeerCredentials.from_socket(self.connection)
 
         while True:
             request: Request | None = None
@@ -28,6 +29,7 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
                 if request is None:
                     return
 
+                request.bind_peer(peer)
                 response = self._process(request)
 
             except RuntimeProtocolError as exc:

@@ -6,7 +6,9 @@ from .services import (
     SystemService,
     AppDataService,
     RemovingService,
-    RunningService
+    RunningService,
+    ShellService,
+    PersonalityService
 )
 
 from .adapters import OpenClawRuntime
@@ -21,6 +23,11 @@ class Application:
         agent_runtime = OpenClawRuntime(configuration) 
         system_service = SystemService(configuration)
         temp_service = TempFilesService(configuration)
+        shell_service = ShellService(configuration, app_data_service)
+        personality_service = PersonalityService(
+            agents_runtime=agent_runtime,
+            app_data=app_data_service
+            )
         running_service = RunningService(
             agents_runtime=agent_runtime,
             app_data=app_data_service
@@ -30,19 +37,23 @@ class Application:
             temp_service=temp_service,
             app_data=app_data_service,
             agent_runtime=agent_runtime,
-            configuration=configuration
+            configuration=configuration,
+            shell_service=shell_service
         )
         removing_service: RemovingService = RemovingService(
             system_service=system_service,
             temp_service=temp_service,
             app_data=app_data_service,
-            agent_runtime=agent_runtime
+            agent_runtime=agent_runtime,
+            shell_service=shell_service
         )
 
         self._agents_service = AgentsService(
             installer_service=installer,
             removing_service=removing_service,
-            running_service=running_service
+            running_service=running_service,
+            shell_service=shell_service,
+            personality_service=personality_service
             )
 
     def install_agent(self, path: str, agent_name: str = None, user: str = None, model: str = None, dry_run: bool = False, force: bool = False):
@@ -53,3 +64,9 @@ class Application:
 
     def run_agent(self, agent_name: str, message: str):
         return self._agents_service.run_agent(agent_name, message)
+
+    def apply_shell(self, agent_name: str):
+        return self._agents_service.apply_shell(agent_name)
+
+    def apply_personality(self, agent_name: str):
+        return self._agents_service.apply_personality(agent_name)

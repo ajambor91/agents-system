@@ -87,8 +87,13 @@ agents-system/
     ├── agents_manager_runtime/
     │   ├── __main__.py
     │   └── service.py
-    └── agents_data_backend/
-        └── __main__.py
+    ├── agents_data_backend/
+    │   └── __main__.py
+    └── agents_shell/
+        ├── __main__.py
+        ├── app/
+        ├── client/
+        └── runtime/
 ```
 
 Kanoniczne entrypointy to dokładnie:
@@ -102,6 +107,7 @@ Kanoniczne entrypointy to dokładnie:
 | Agent Data | `src/agents_data/__main__.py` |
 | Agents Data Runtime | `src/agents_manager_runtime/__main__.py` |
 | Agent Data Backend | `src/agents_data_backend/__main__.py` |
+| Agents Shell | `src/agents_shell/__main__.py` (root runtime: `src/agents_shell/runtime/__main__.py`) |
 
 Nazwy katalogów aplikacji są nazwami importowalnych pakietów Pythona
 z podkreśleniami. Wrappery i manifesty wskazują jawne entrypointy podane
@@ -207,6 +213,26 @@ Backend trwałych danych i transportu. Odpowiada za:
 Redis Cache i Redis Streams pozostają dwiema osobnymi instancjami o różnych
 politykach utraty danych. Cache może zostać odbudowany, stream nie może usuwać
 nieobsłużonych zdarzeń przez politykę LRU.
+
+### `src/agents_shell/`
+
+Wspólna powłoka w osobnym root runtime (`agents-system-shell.service`).
+Socket `SYSTEM_SHELL_RUNTIME_SOCKET` ma tryb 0666 i leży we własnym katalogu
+`SYSTEM_SHELL_RUNTIME_DIR` (0755), poza `APP_RUNTIME_DIR`, żeby konta agentów
+mogły się połączyć. Odpowiada za:
+
+- wykonanie polecenia przez `/bin/bash` jako użytkownik wywołujący, z
+  tożsamością z `SO_PEERCRED` (`lib.runtime`, `runtime_context=True`);
+- katalog roboczy, minimalne środowisko, limit czasu i wyjścia;
+- decyzję polityki (`CommandPolicy`, domyślnie `AllowAllPolicy`) przed
+  uruchomieniem i log każdego żądania.
+
+Klient `src/agents_shell/client/agents_shell.py` (tylko stdlib) instalator
+renderuje i instaluje jako `AGENTS_SHELL_PATH` (`/usr/local/bin/agents-shell`,
+root:root 0755) oraz wpisuje do `/etc/shells`. To login shell agentów:
+`agents_manager_runtime` ustawia go kontu agenta osobnym krokiem instalacji
+(`ShellService`, status `installing_applied_shell`) albo na żądanie
+(`apply_shell`). Sam moduł nie zarządza kontami agentów.
 
 ## 4. Dozwolone zależności
 

@@ -3,9 +3,11 @@
 
 from  .system_service import SystemService
 from .temp_files_service import TempFilesService
+from .app_data_service import AppDataService
+from .shell_service import ShellService
+from .personality_service import PersonalityService
 from .installer_service import InstallerService
 from .agents_service import AgentsService
-from .app_data_service import AppDataService
 from .removing_service import RemovingService
 from .running_service import RunningService
 __all__ = [
@@ -15,5 +17,7 @@ __all__ = [
     "AgentsService",
     "AppDataService",
     "RemovingService",
-    "RunningService"
+    "RunningService",
+    "ShellService",
+    "PersonalityService"
 ]

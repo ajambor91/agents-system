@@ -203,7 +203,7 @@ For every message from another sender:
 
 1. understand and perform the request within the normal permission boundaries;
 2. compose a concise result for the sender;
-3. send exactly one response through `agent_exec` and `messege_send`;
+3. send exactly one response through `messege_send`;
 4. use the envelope's validated `content.sender` as the receiver;
 5. do not merely print the response as the final output of the OpenClaw turn.
 
