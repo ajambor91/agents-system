@@ -30,6 +30,8 @@ class Renderer:
         self._configuration = configuration
         self._settings = type(configuration)
         self._mode = mode
+        # Colors were enabled only in init_mode(), which nothing called.
+        self.init_mode()
 
 
     def init_mode(self):
@@ -96,7 +98,8 @@ class Renderer:
         return sections, modules
 
     def _heading(self, text: str) -> str:
-        return self._style(text, "1")
+        # Same heading color as HelpRenderer (module and command help).
+        return self._style(text, "1;35")
 
     def _rows(
         self,
