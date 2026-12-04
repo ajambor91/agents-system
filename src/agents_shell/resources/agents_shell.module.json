@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "version": 1,
+  "kind": "module-manifest",
+  "module_name": "agents_shell",
+  "menu_name": null,
+  "description": "Wspólna powłoka w root runtime: wykonuje polecenie jako użytkownik, który je wysłał.",
+  "usage": "asystem agents_shell <command> [flags]",
+  "commands": [
+    {
+      "name": "shell_exec",
+      "description": "Wykonuje polecenie przez /bin/bash jako użytkownik wywołujący (tożsamość z SO_PEERCRED) i zwraca kod wyjścia, stdout i stderr.",
+      "usage": "asystem agents_shell shell_exec --command COMMAND [--cwd DIR] [--timeout SECONDS]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 3660,
+      "flags": [
+        {
+          "name": "command",
+          "short": "-c",
+          "long": "--command",
+          "aliases": [],
+          "description": "Polecenie powłoki przekazywane do bash -c.",
+          "usage": "-c COMMAND",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "cwd",
+          "short": null,
+          "long": "--cwd",
+          "aliases": [],
+          "description": "Katalog roboczy (ścieżka bezwzględna); domyślnie katalog domowy użytkownika. Zmiana katalogu odbywa się już z uprawnieniami użytkownika.",
+          "usage": "--cwd DIR",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "timeout",
+          "short": null,
+          "long": "--timeout",
+          "aliases": [],
+          "description": "Limit czasu polecenia w sekundach (1–3600, domyślnie 300). Po przekroczeniu cała grupa procesów dostaje SIGTERM, potem SIGKILL.",
+          "usage": "--timeout SECONDS",
+          "takes_value": true,
+          "type": "integer",
+          "required": false
+        }
+      ]
+    }
+  ]
+}

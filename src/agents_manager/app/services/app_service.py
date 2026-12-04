@@ -30,14 +30,15 @@ class AppService:
                 raise Exception("Requested action returns uknown type")
             return result
         except Exception as e:
+            # str(e): the result goes back as JSON through the runtime.
             LOGGER.error({
                 "status": "Failed",
                 "action": method_name,
-                "details": e 
+                "details": str(e)
             })
             return {
                 "Status": "failed",
-                "details": e
+                "details": str(e)
             }
 
     def run(self, args: dict[str,Any] = {}):
@@ -81,12 +82,31 @@ class AppService:
                 "Status": "delete-error",
                 "details":  getattr(exc, "details", str(exc))                           
             }
+    def apply_shell(self, args: dict[str, Any] = {}) -> dict[str, Any]:
+        return self._configure_agent("apply_shell", args)
+
+    def apply_personality(self, args: dict[str, Any] = {}) -> dict[str, Any]:
+        return self._configure_agent("apply_personality", args)
+
+    def _configure_agent(self, method_name: str, args: dict[str, Any]) -> dict[str, Any]:
+        """Run one on-demand step (shell, personality) on an installed agent."""
+        try:
+            name = args.get('name')
+            if not name:
+                raise Exception("Agent must have a name!")
+            LOGGER.debug("Received request %s for agent: %s", method_name, name)
+            return self._agents_service.configure_agent(method_name, name)
+        except Exception as exc:
+            return {
+                "Status": f"{method_name.replace('_', '-')}-error",
+                "details": getattr(exc, "details", str(exc))
+            }
+
     def connect_agents_runtime(self) -> dict[str, Any]:
         try:
             LOGGER.debug("Received request for connect to the agents-manager")
-            self._socket.connect()
-            is_connected = self._socket.connected
-            if not is_connected:
+            # Requests open their own connection; the handshake only checks the socket.
+            if not self._socket.connect():
                 raise Exception("Cannot connect to the Agents Runtime Socket")
             return {"Status": "connected"}
         except Exception as exc:

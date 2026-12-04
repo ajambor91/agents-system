@@ -345,6 +345,24 @@
       "example": "/run/agents-system/agents-system_docker_runtime.sock"
     },
     {
+      "name": "SYSTEM_SHELL_RUNTIME_DIR",
+      "value": "${APP_RUNTIME_DIR}-shell",
+      "description": "World-traversable directory (0755) of the shell runtime socket, outside APP_RUNTIME_DIR, so agent accounts can reach it.",
+      "example": "/run/agents-system-shell"
+    },
+    {
+      "name": "SYSTEM_SHELL_RUNTIME_SOCKET",
+      "value": "${SYSTEM_SHELL_RUNTIME_DIR}/shell.sock",
+      "description": "Socket (0666) of the root shell runtime that runs commands as the calling user, identified by SO_PEERCRED.",
+      "example": "/run/agents-system-shell/shell.sock"
+    },
+    {
+      "name": "AGENTS_SHELL_PATH",
+      "value": "/usr/local/bin/agents-shell",
+      "description": "Login shell of agent accounts: standalone client of the shell runtime, installed root:root 0755 and listed in /etc/shells.",
+      "example": "/usr/local/bin/agents-shell"
+    },
+    {
       "name": "COMMUNICATION_AGENT_RUNTIME_SOCKET",
       "value": "${AGENTS_MANAGER_RUNTIME_PATH}",
       "description": "Compatibility alias for AGENTS_MANAGER_RUNTIME_PATH.",

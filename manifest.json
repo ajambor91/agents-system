@@ -70,6 +70,12 @@
       "entrypoint": "src/agents_data_backend/__main__.py",
       "status": "scaffold",
       "role": "data-backend"
+    },
+    {
+      "id": "agents_shell",
+      "entrypoint": "src/agents_shell/__main__.py",
+      "status": "implemented",
+      "role": "shell-runtime"
     }
   ],
   "architecture": {

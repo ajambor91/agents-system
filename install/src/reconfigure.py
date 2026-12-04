@@ -58,6 +58,8 @@ class Reconfigure(InstallerParent):
             self.installer._set_ownership(configuration.config_dir, account.pw_uid, group.gr_gid, configuration.mode)
             if configuration.mode == 'system':
                 self.installer._install_unit(configuration, journal)
+                # The client carries the rendered socket path.
+                self.installer._install_login_shell(configuration, journal)
             self.installer._write_absolute_config_pointer(configuration, journal, owner_id=account.pw_uid, group_id=group.gr_gid)
             if configuration.mode == 'system':
                 self.installer._activate_service(configuration, journal)

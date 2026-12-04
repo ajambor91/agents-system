@@ -18,7 +18,7 @@ Istotne zasoby po migracji:
 
 - `agents/<name>/config.json`, personality i skrypty;
 - `agents/shared/scripts/` kopiowane jako snapshot narzędzi;
-- plugin `provider_plugins/openclaw/agent-executor`;
+- plugin `provider_plugins/openclaw/agent-executor` (usunięty; zastąpiony przez agents-shell);
 - `/home/user-system/.agents/agents.json` i per-agent `runtime.json`;
 - wrappery `agents_*` i testy regresyjne.
 
@@ -37,7 +37,7 @@ agents/
 `-- shared/scripts/
 
 provider_plugins/openclaw/
-`-- agent-executor/
+`-- agent-executor/   (usunięty; zastąpiony przez agents-shell)
 ```
 
 Desktop odpowiada za interakcję operatora i budowę typowanego żądania.
@@ -59,7 +59,7 @@ zostaje adapterem OpenClaw zarządzanym przez runtime.
 | `gateway.py`, `services/wakeup.py` | `app/` i `app/services/` | przeniesiono jako adapter przejsciowy |
 | `src/agents/<name>/` | `agents/<name>/` | przeniesiono jako wersjonowane źródło |
 | `src/shared/scripts/` | `agents/shared/scripts/` | przeniesiono; instalacja zachowuje snapshot |
-| `openclaw_plugins/agent-executor` | `provider_plugins/openclaw/agent-executor` | przeniesiono z manifestem |
+| `openclaw_plugins/agent-executor` | brak | usunięty; zastąpiony przez agents-shell |
 | `src/agents/agents.py` | brak | nie przenosić; tylko test porównawczy jeśli potrzebny |
 
 ## Etapy
@@ -92,7 +92,7 @@ zostaje adapterem OpenClaw zarządzanym przez runtime.
 - Zachować kopiowanie personality jako snapshot, nie symlink.
 - Zachować dereferencjonowanie współdzielonych skryptów.
 - Ujednolicić `bootstrap.sh`, `get_var` i eksportowane środowisko.
-- Zweryfikować plugin AgentExecutor i jego manifest przed instalacją.
+- ~~Zweryfikować plugin AgentExecutor i jego manifest przed instalacją.~~ Plugin usunięty; polecenia agentów idą przez agents-shell.
 
 ### 5. Gateway i wakeup
 

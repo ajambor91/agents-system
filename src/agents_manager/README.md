@@ -41,12 +41,21 @@ serwisu wykonawczego.
 | `status` | Rekord wybranego agenta wraz ze stanem i zadaniami. |
 | `tools` | `agent` oraz polityka `tools`. |
 | `install`, `update` | Status operacji, agent, użytkownik, ścieżki i `messages` z diagnostyką. |
+| `apply-shell`, `apply-personality` | `status` (powodzenie żądania) i `result` z `agents_manager_runtime`: osobne ustawienie powłoki logowania (`agents-shell`) albo osobowości zainstalowanego agenta. |
 | `exec` | Agent, `returncode`, `stdout` i `stderr` procesu, także dla niezerowego kodu. |
 | `wakeup` | Agent oraz `stdout` i `stderr`; koperta JSON pochodzi z `flags["envelope"]`. |
 | `delete` | Status `not-implemented`; usuwanie pozostaje dotychczasowym placeholderem. |
 
 Flaga `json` pozostaje akceptowana przez manifest dla zgodności wywołań;
 wynik managera zawsze jest słownikiem. Tryb prezentacji wybiera CLI.
+
+Moduł działa we wspólnym runtime, a żądania do `agents_manager_runtime` wysyła
+każde przez osobne połączenie (`app/socket/socket.py`): runtime zamyka
+połączenia bezczynne dłużej niż 15 s, a każda z usług może zostać
+zrestartowana. Żądanie nigdy nie jest ponawiane po błędzie transportu.
+Handshake `connect_agents_runtime` przy starcie runtime managera nie jest już
+potrzebny do działania i tylko sprawdza socket. Brak socketu daje błąd
+„Agents Manager runtime nie działa”.
 Operacje gatewaya oznaczone w manifeście jako niezaimplementowane zachowują
 swój dotychczasowy status.
 

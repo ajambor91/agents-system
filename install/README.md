@@ -129,6 +129,28 @@ paczki: `installer.json`, `uninstaller.json`, `reinstaller.json`,
 `reconfigure.json` albo `rollback.json`. Pomoc przedstawia użycie i opcje
 konkretnej komendy. Przykład: `asystem-reconfigure --help`.
 
+### Czyszczenie do zera (tylko dla deweloperów)
+
+`internal_scripts/agents-system-wipe.sh` usuwa instalację bez dziennika i bez
+rollbacku. Skrypt jest wewnętrzny: instalator go nie publikuje.
+
+```bash
+sudo internal_scripts/agents-system-wipe.sh --yes --dry-run          # tylko pokazuje kroki
+sudo internal_scripts/agents-system-wipe.sh --yes --install --agent mimir -v
+```
+
+Usuwa:
+- unity `agents-system*`;
+- agentów z rejestru, konta z powłoką `agents-shell` i agentów podanych przez
+  `--agent`: każdego najpierw z kontem i katalogiem domowym, potem w
+  OpenClaw;
+- katalogi instalacji, konfiguracji, danych i runtime;
+- wrappery w `/usr/local/bin` oraz `agents-shell` z wpisem w `/etc/shells`.
+
+Konto `USER_SYSTEM`, użytkownik gatewaya, obcy agenci OpenClaw i dane Dockera
+zostają. Z `--install` skrypt od razu instaluje system z bieżącego checkoutu, a
+potem agentów z `agents/NAME`, jako użytkownik wywołujący przez `asystem`.
+
 ## Dostęp grupowy
 
 Instalator przygotowuje `APP_DATA_DIR` i `APP_RUNTIME_DIR`; aplikacja nie

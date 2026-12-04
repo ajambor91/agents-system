@@ -1,16 +1,21 @@
 
 from __future__ import annotations
 import logging
+import time
 from typing import Any
 from lib.unix_socket import SocketClient, SocketClientBuilder, SocketConfiguration
 from lib.unix_socket.exceptions.connection import UnixSocketConnectionException
 from lib.configuration import Configuration
+
+LOGGER = logging.getLogger(__name__)
+
 
 class Socket:
     _AGENTS_MANAGER = 'agents_manager'
     _METHOD_CONNECT = 'connect_agents_runtime'
     _CONNECTION_RETRIES = 10
     _TIMEOUT = 5
+    _RETRY_DELAY_SECONDS = 0.5
     _configuration: Configuration
     _socket: SocketClient
     _can_connect: bool
@@ -36,25 +41,37 @@ class Socket:
             
         self._socket = SocketClientBuilder().create(socket_configuration).get()
 
-    def connect(self):
+    def connect(self) -> bool:
+        """Try to reach the shared runtime for the startup handshake; never blocks startup.
 
+        The agents_manager module of the shared runtime opens its own
+        connection per request, so the handshake is only a courtesy.
+        """
         self._can_connect = True
-        counter = 0
-        while self._CONNECTION_RETRIES >= counter:
+        for attempt in range(1, self._CONNECTION_RETRIES + 1):
             if self.connected:
                 return True
             if self._socket.socket_exists():
                 try:
                     self._socket.connect()
+                    continue
                 except UnixSocketConnectionException as exc:
-                    if not isinstance(exc.__cause__, FileNotFoundError):
-                        raise
-                finally:
-                    counter += 1
-        if not self.connected:
-            raise Exception("Could not connect to the AgentsManager")
-    
-    def send(self):
+                    LOGGER.debug("Handshake connection attempt %s failed: %s", attempt, exc)
+            time.sleep(self._RETRY_DELAY_SECONDS)
         if self.connected:
+            return True
+        LOGGER.warning("Shared runtime not reachable after %s attempts; skipping the handshake", self._CONNECTION_RETRIES)
+        return False
+
+    def send(self) -> None:
+        """Handshake (on_started): call agents_manager.connect_agents_runtime once, then close."""
+        if not self.connected:
+            LOGGER.warning("Shared runtime not connected; agents_manager connects on its first request")
+            return None
+        try:
             return self._socket.send(module_name=self._AGENTS_MANAGER, method=self._METHOD_CONNECT)
-        raise Exception("Socket not connected")
+        except Exception as exc:
+            LOGGER.warning("Handshake with the shared runtime failed: %s", exc)
+            return None
+        finally:
+            self._socket.close()

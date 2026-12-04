@@ -1,6 +1,8 @@
 from .removing_service import RemovingService
 from .installer_service import InstallerService
 from .running_service import RunningService
+from .shell_service import ShellService
+from .personality_service import PersonalityService
 from ..models import (
     AgentDTO,
     MessageResultDTO,
@@ -13,14 +15,20 @@ class AgentsService:
     _removing_service: RemovingService
     _installer_service: InstallerService
     _running_service: RunningService
+    _shell_service: ShellService
+    _personality_service: PersonalityService
     def __init__(self, 
                  installer_service: InstallerService, 
                  removing_service: RemovingService,
-                 running_service: RunningService
+                 running_service: RunningService,
+                 shell_service: ShellService,
+                 personality_service: PersonalityService
                  ):
         self._removing_service = removing_service
         self._installer_service = installer_service
         self._running_service = running_service
+        self._shell_service = shell_service
+        self._personality_service = personality_service
 
 
 
@@ -79,6 +87,32 @@ class AgentsService:
                 "status": "Unknown error",
                 "details" : result.to_dict()
             } 
+
+    def apply_shell(self, agent_name: str) -> dict[str, Any]:
+        """Set the login shell of an installed agent (agents-shell unless config.json names one)."""
+        agent_dto: AgentDTO = self._shell_service.configure(agent_name)
+        if agent_dto.status == AgentStatus.CONFIGURING_APPLIED_SHELL:
+            return {
+                "status": "Shell was applied",
+                "details": agent_dto.to_dict()
+            }
+        return {
+            "status": "Shell could not be applied",
+            "details": agent_dto.to_dict()
+        }
+
+    def apply_personality(self, agent_name: str) -> dict[str, Any]:
+        """Apply the personality (identity) of an installed agent in the agent runtime."""
+        agent_dto: AgentDTO = self._personality_service.apply_personality(agent_name)
+        if agent_dto.status == AgentStatus.CONFIGURING_APPLIED_PERSONALITY:
+            return {
+                "status": "Personality was applied",
+                "details": agent_dto.to_dict()
+            }
+        return {
+            "status": "Personality could not be applied",
+            "details": agent_dto.to_dict()
+        }
 
     def _cleanup(self, agent: AgentDTO) -> dict[str, Any]:
         agent_dto: AgentDTO  = self._removing_service.cleanup(agent)
