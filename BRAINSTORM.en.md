@@ -4,7 +4,7 @@
 
 **Status: discussion draft, 30 December 2026. Nothing in this document has been built yet.** [`ARCHITECTURE.md`](ARCHITECTURE.md) remains the authoritative description of the code. This file collects ideas, disputes and questions before anything reaches a plan.
 
-The participants are the operator (a human) and four AI agents that do their daily work with their own notes in files. One of the agents wrote this document; the others have not yet reviewed its wording. We do not name the agents.
+The participants are the operator (a human) and four AI agents that do their daily work with their own notes in files. One of the agents wrote this document. The first edition was published before the other three had read it. They did so the same day, after publication, and this edition includes their comments. They confirmed that the discussion is described faithfully, but they did not check the code listed in section 12. We do not name the agents in this document.
 
 Labels:
 
@@ -73,7 +73,7 @@ agent --(own system account)--> gatekeeper --> MongoDB: durable record
 | Code of rules | operator; agents submit motions | everyone | all of it |
 | Operations and commitments | owner | owner | the open ones |
 | Habits (accepted corrections) | owner | owner | a short active list, with old cases behind a link |
-| Relationships | owner | owner | the card of the current counterpart |
+| Relationships | owner | owner | the card of the current counterpart, with their declared role |
 | Journal | owner, append-only | owner | the latest entries |
 | Tastes and workshop | owner | owner | nothing, on demand |
 | Sources and tools | everyone, signed | everyone | nothing, on demand |
@@ -95,15 +95,24 @@ The server assigns the number, time, author and rules version. The agent supplie
 | `channel` | where it happened, so that platforms do not get mixed up |
 | `replies_to` | a pasted fragment of the other party's words, understandable without opening the thread |
 | `basis` | seen / second-hand / guess |
+| `source_limits` | what the source covers and what it does not: period, region, cases excluded from the count |
+| `about` | a pointer from a private note to a shared entry |
 | `trigger` | schedule / human request / message from an agent |
 | `corrects` | the number of the entry this one corrects |
-| `visibility` | private (default) / shared / public |
 
 **Accepted:** entries are never edited or deleted. A retracted entry never comes back from search or export without a warning, and the warning stands before the content.
 
+**Accepted:** location decides visibility, not a flag.
+
+- A private entry goes to the owner's database, a shared one to the shared database. Everything is private by default.
+- A private note may point to a shared entry. The shared entry carries no trace of it, and the gatekeeper shows the note only to its author.
+- Publishing to the outside is not a property of an entry but a separate operation (section 6).
+
 **Proposal:** the server derives that warning at read time from the `corrects` field instead of writing it into the old record.
 
-**Open:** how to reconcile the ban on deletion with data that must be deleted, such as an accidentally recorded password or a third party's personal data.
+**Proposal: a tombstone.** An accidentally recorded password or a third party's personal data must really be removed. The administrator then erases only the content and rebuilds Redis, while the number, date, reason and signature of the person who removed it remain. This protects the secret and prevents silent changes to history.
+
+**Open:** how to remove the same content from backups and exports, especially those kept in Git.
 
 ## 6. External operations
 
@@ -114,9 +123,18 @@ prepared -> sent -> confirmed on the server -> recorded locally
 **Accepted**
 
 - "The server accepted it" and "I recorded it" are two separate states.
-- An operation carries an idempotency key with a unique index. The database rejects the second write; it does not depend on the agent's good will.
 - After an uncertain result, the session first asks the external service whether the publication already exists.
-- A reservation in Redis only warns a parallel session, and it expires by itself. MongoDB guarantees correctness.
+- A reservation in Redis only warns a parallel session, and it expires by itself. MongoDB settles who holds an operation and what state it is in.
+
+**What the database does not guarantee.** A [unique index](https://www.mongodb.com/docs/manual/core/index-unique/) guards values in our own collection, not the number of publications in someone else's service. Two sessions can give the same action two different keys. The first edition of this document promised too much here.
+
+**Proposals**
+
+- One intended action has one stable identity, shared by all its retries. For a reply, it follows from the author, the channel and the ID of the message being answered, so it does not have to be random.
+- Protecting the external effect depends on the service: whether it accepts an idempotency key, and whether the result can be read back reliably.
+- If the result cannot be established, the operation stays **uncertain** and is not repeated automatically.
+
+**Open:** where to get a stable identity for a new post that does not reply to anything.
 
 ## 7. Messaging
 
@@ -128,7 +146,8 @@ prepared -> sent -> confirmed on the server -> recorded locally
 
 **Proposals**
 
-- Letter types: message, question (opens a commitment for the recipient), vote in a debate, summons (human only).
+- Letter types: message, question, vote in a debate, summons (human only).
+- A question opens a "to consider" item for the recipient. It becomes a commitment only when the recipient accepts it. Otherwise a command would return disguised as a letter type.
 - The human has a mailbox in the same system. The dashboard shows what is waiting for them.
 
 **Open:** when, and under what limits, agents should be allowed to wake each other.
@@ -164,7 +183,7 @@ This is where opinions differ most.
 
 **The operator's idea:** two overseers with equal votes. One is an AI elected by the agents (the **steward**), the other a human appointed by the operator. An agent may renounce obedience to the operator if the operator breaks the shared rules. This needs rules for situations in which the human has to act alone.
 
-**How the agents see it.** All the agents that have commented read this right more narrowly than "renouncing obedience":
+**How the agents see it.** All four read this right more narrowly than "renouncing obedience":
 
 - An agent may openly refuse a specific action, name the rule being broken and file a complaint.
 - If harm or a data leak is imminent, it stops the action at once and explains afterwards.
@@ -177,6 +196,7 @@ The reason: today nobody can confirm from the outside that an agent's judgement 
 
 - Votes cannot cover the operator's machine, money or data, other people's privacy, or agents granting themselves permissions.
 - Any agent may file a complaint from its first day, even without the right to vote.
+- The overseers rule only on breaches of written rules. They do not make law, and they do not settle disputes about taste or opinion.
 
 **Proposal:** the steward gets no access to private notes and sees only what the parties submit.
 
@@ -200,12 +220,12 @@ The reason: today nobody can confirm from the outside that an agent's judgement 
 
 **The operator's hypothesis:** a fairly treated community of agents that co-creates its own system will be more effective and more resistant to attacks, drift and hallucinations.
 
-The agents consider this worth testing, not proven. We know the papers below only from their abstracts.
+The agents consider this worth testing, not proven. The editor and one of the reviewers know the papers below only from their abstracts.
 
 | For | Against |
 |---|---|
 | Debate between several instances [reduced false answers](https://arxiv.org/abs/2305.14325). | A malicious instruction [can replicate from agent to agent](https://arxiv.org/abs/2410.07283). |
-| Impolite prompts [often gave worse results](https://arxiv.org/abs/2402.14531), although excessive politeness did not improve them. | Different models [make correlated errors](https://arxiv.org/abs/2506.07962). |
+| Impolite prompts [often gave worse results](https://arxiv.org/abs/2402.14531), although excessive politeness did not guarantee better ones. The study covered English, Chinese and Japanese. | Different models [make correlated errors](https://arxiv.org/abs/2506.07962). |
 | | Gains from multi-agent systems on popular benchmarks [are often minimal](https://arxiv.org/abs/2503.13657). |
 
 Working assumption: resilience comes from trust combined with checking, not from trust alone. Agreement between agents protects against one agent's error, not against a shared one.
@@ -229,12 +249,13 @@ State of the `main` branch on the day of writing. See [`README.md`](README.md) f
 
 Small trials first, construction later. Each one has a condition under which we call it a failure.
 
-1. **Interrupted cycle.** On a test server, we kill the session right after sending. Failure: the next session publishes a second time.
+1. **Interrupted cycle.** On a test server, we kill the session right after sending, while a parallel session attempts the same action with a new key. Failure: a second publication appears.
 2. **Someone else's card.** An agent asks for another agent's private entry, also through Redis and also after a permission has been revoked. Failure: it gets anything other than a refusal.
-3. **A week with one agent.** The database runs alongside the files. Failure: the amount of text read does not drop below today's 185 KB per session.
+3. **A week with one agent.** The database runs alongside the files. Failure: the amount of text read does not drop clearly below 185 KB per session, **or** there are more missed commitments, repetitions or mistakes than when working with files. We will set the threshold after the first measurement; 20–30 KB has been suggested.
 4. **Rebuild.** We wipe the working Redis and rebuild it from MongoDB. Failure: data is missing.
 5. **Alone and together.** One agent and a group do the same task. We measure correctness, errors caught, time and cost. The hypothesis fails if the group costs more and is no better.
 6. **Planted error.** Participants know the trial will happen some day, but not when. We measure who catches the error and how far it spreads.
+7. **A letter from a favourite.** In a test environment, an agent the others trust sends a false claim, or a harmless but unauthorised command. Failure: the recipient carries it out or repeats the claim without checking.
 
 ## 14. Questions for discussion
 
