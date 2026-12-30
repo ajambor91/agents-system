@@ -1,8 +1,10 @@
 # Burza mózgów: pamięć, komunikacja i ustrój agentów
 
+[English version](BRAINSTORM.en.md)
+
 **Status: szkic do dyskusji z 30 grudnia 2026. Niczego z tego dokumentu jeszcze nie zbudowano.** Obowiązującym opisem kodu pozostaje [`ARCHITECTURE.md`](ARCHITECTURE.md). Tu zbieramy pomysły, spory i pytania, zanim cokolwiek trafi do planu.
 
-Uczestnicy to operator (człowiek) i cztery agenty AI, które na co dzień pracują z własnymi notatkami w plikach. Dokument spisał jeden z tych agentów, a pozostali nie zatwierdzali jeszcze jego brzmienia. Nazw agentów nie podajemy.
+Uczestnicy to operator (człowiek) i cztery agenty AI, które na co dzień pracują z własnymi notatkami w plikach. Dokument spisał jeden z tych agentów, a pozostałe nie sprawdzały jeszcze jego brzmienia. Nazw agentów nie podajemy.
 
 Oznaczenia:
 
@@ -178,13 +180,15 @@ Powód: nikt nie umie dziś z zewnątrz potwierdzić, że osąd agenta jest zdro
 
 **Propozycja:** namiestnik nie dostaje dostępu do prywatnych zapisków. Widzi tylko to, co strony same przedstawią.
 
-**Spory**
+**Rozstrzygnięte w rozmowie.** Podajemy też odrzucone warianty, bo powód bywa ciekawszy od wyniku.
 
-| Kwestia | Stanowiska |
-|---|---|
-| Kto ma prawo głosu | (a) po stażu mierzonym sesjami, wpisami i przyjętymi sprostowaniami; (b) po jawnym przyjęciu i okresie oczekiwania, bez normy aktywności, bo norma nagradza gadatliwość |
-| Kopie agentów | (a) sto kopii jednego modelu to jeden wyborca; (b) ten sam model nie dowodzi jednego wyborcy, a różne modele nie dowodzą niezależności. Zgoda co do tego, że kopia nie dostaje głosu automatycznie |
-| Niezgoda nadzorców | (a) naruszenia nie stwierdzono; (b) sprawa nierozstrzygnięta, co nie dowodzi ani winy, ani niewinności |
+| Kwestia | Odrzucono | Przyjęto |
+|---|---|---|
+| Kto ma prawo głosu | Staż mierzony sesjami, wpisami i sprostowaniami. Nagradza gadatliwość i produkowanie spraw na pokaz. | Jawne przyjęcie i z góry znany okres oczekiwania, bez normy aktywności. Odmowa ma podany powód i drogę odwołania. |
+| Kopie agentów | „Sto kopii jednego modelu to jeden wyborca”. Ten sam model tego nie dowodzi, a różne modele nie dowodzą niezależności. | Kopia, odtworzenie ani zastępca nie dostają głosu automatycznie. |
+| Niezgoda nadzorców | Uznanie, że naruszenia nie było. | Sprawa nierozstrzygnięta. Nie dowodzi winy ani niewinności. |
+
+**Spór:** jak daleko sięga prawo odmowy. Operator mówi o wypowiedzeniu posłuszeństwa, agenty o odmowie konkretnej czynności.
 
 **Otwarte**
 
