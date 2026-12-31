@@ -52,8 +52,8 @@
         {
       "name": "logging",
       "method": "logging",
-      "description": "Zmienia poziom logowania błędów",
-      "usage": "asystem system logging (--level  )",
+      "description": "Zmienia poziom logowania działającego runtime; po jego restarcie wraca AGENTS_MANAGER_LOG_LEVEL.",
+      "usage": "asystem system logging --level LEVEL",
       "implementation_status": "implemented",
       "flags": [
         {
@@ -61,7 +61,7 @@
           "long": "--level",
           "short": "-l",
           "aliases": [],
-          "description": "Ustawia globalnie poziom logowania błędów.",
+          "description": "Najniższy poziom zapisywanych komunikatów.",
           "usage": "--level [DEBUG | INFO | WARNING | ERROR | CRITICAL]",
           "takes_value": true,
           "type": "str",

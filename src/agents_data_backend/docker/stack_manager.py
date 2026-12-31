@@ -131,6 +131,16 @@ class StackManager(StackManagerApi, Initializer):
         plan = self._compose_service.check_current_state()
         return {"stopped": self._deploy_service.stop_containers(plan, timeout=timeout)}
 
+    def restart(self, services: list[str] | None = None, timeout: int | None = None,
+                health_timeout: int | None = None) -> dict[str, Any]:
+        """Restart our containers, or only the given compose services; creates nothing."""
+        self.refresh()
+        plan = self._compose_service.check_current_state()
+        result = self._deploy_service.restart_containers(
+            plan, services=services, timeout=timeout, health_timeout=health_timeout
+        )
+        return {**result, "health": self._monitor_service.check(self._plan()).to_dict()}
+
     def remove(self, timeout: int | None = None) -> dict[str, Any]:
         """Stop and remove our containers and networks; volumes and images are kept."""
         stopped = self.stop(timeout=timeout)["stopped"]

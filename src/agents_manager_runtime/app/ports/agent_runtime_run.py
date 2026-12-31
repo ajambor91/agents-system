@@ -3,4 +3,4 @@ class AgentRuntimeRun(ABC):
 
     @abstractmethod
     def run_agent(self, agent_name: str, message: str, timeout: int = 0) -> str:
-        pass
+        """One turn of the agent; timeout 0 means the runtime's own limit."""

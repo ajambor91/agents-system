@@ -28,6 +28,16 @@ class DeployApi(ABC):
         pass
 
     @abstractmethod
+    def restart_containers(
+        self,
+        plan: StatePlan,
+        services: list[str] | None = None,
+        timeout: int | None = None,
+        health_timeout: int | None = None,
+    ) -> dict[str, Any]:
+        pass
+
+    @abstractmethod
     def remove_containers(self, plan: StatePlan) -> list[str]:
         pass
 

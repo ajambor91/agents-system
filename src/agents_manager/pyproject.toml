@@ -15,8 +15,8 @@ package-dir = { agents_manager = "." }
 packages = [
     "agents_manager",
     "agents_manager.app",
-    "agents_manager.open_claw",
     "agents_manager.app.services",
+    "agents_manager.app.socket",
 ]
 include-package-data = false
 

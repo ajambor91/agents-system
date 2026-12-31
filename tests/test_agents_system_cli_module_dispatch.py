@@ -1,188 +1,93 @@
-"""Manifest-driven invocation of arbitrary application modules and methods."""
+"""Where a command runs: in the runtime, in the module's own runtime, or locally."""
 from __future__ import annotations
 
-import importlib
-import json
-import sys
-import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from agents_system_cli.app.application import AgentsSystemCLI
-from agents_system_cli.app.exceptions import ApiError
-from agents_system_cli.app.services.module_dispatcher import ModuleDispatcher
-from agents_system_cli.app.services.flag_parser import FlagParser
-from shared.socket_client import RuntimeCallError
-from shared.socket_client import RuntimeUnavailableError
-from shared.socket_client import RuntimeResponse
+from lib.unix_socket.exceptions import UnixSocketConnectionException, UnixSocketTimeoutException
+from tests.console_case import ConsoleCase
 
-runtime = importlib.import_module("agents_system_cli.app.services.runtime")
+DISPATCHER = "agents_system_cli.app.services.module_dispatcher"
 
 
-class ModuleDispatchTests(unittest.TestCase):
-    def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
-        module = self.root / "dynamic-app"
-        (module / "app").mkdir(parents=True)
-        (module / "meta.json").write_text(json.dumps({
-            "namespace": "dynamic", "entrypoint": "__main__.py",
-            "application": {"module": "app.application", "class": "CustomApplication"},
-        }))
-        (module / "app/helper.py").write_text('def report(name, count):\n    return {"name": name, "count": count}\n')
-        (module / "app/application.py").write_text('''from .helper import report
-class CustomApplication:
-    def __init__(self, configuration):
-        self.configuration = configuration
-        self.calls = 0
-    def inspect(self, name, count=1):
-        self.calls += 1
-        return report(name, count)
-''')
-        self.command = {
-            "name": "check-new", "method": "inspect", "description": "Read data",
-            "usage": "asystem arbitrary check-new --name NAME", "flags": [
-                {"name": "name", "long": "--name", "takes_value": True,
-                 "required": True, "type": "string", "description": "Name", "usage": "--name NAME"},
-                {"name": "count", "long": "--count", "takes_value": True,
-                 "default": 1, "type": "integer", "description": "Count", "usage": "--count NUMBER"},
-            ],
-        }
-        self.section = {
-            "module_name": "new-module", "section_name": "arbitrary", "is_menu_option": True,
-            "is_runtime": False, "runtime": ["main"], "menu_name": "New menu",
-            "description": "A new module", "absolute_module_path": "${MODULES_DIR}/dynamic-app",
-            "commands": [self.command],
-        }
-        manifest = self.root / "modules.json"
-        manifest.write_text(json.dumps({
-            "schema_version": 1, "version": 1, "kind": "agents-system-modules-manifest",
-            "app_module_name": "agents_system", "manifest_absolute_path": str(manifest),
-            "children": [self.section],
-        }))
-        class Configuration:
-            APP_DIR = str(self.root)
-            MODULES_DIR = str(self.root)
-            MODULES_MANIFEST_PATH = str(manifest)
-            SYSTEM_AGENT_RUNTIME_SOCKET = str(self.root / "missing.sock")
-            MAX_MESSAGE_BYTES_BASE = "1024"
-            MAX_MESSAGE_BYTES_MULTIPLIER = "1024"
-        self.configuration = Configuration()
+class MainRuntimeTests(ConsoleCase):
+    def test_without_a_runtime_the_module_runs_locally_once_loaded(self) -> None:
+        self.assertEqual(self.run_json("demo", "check-new", "-n", "a")[0], 0)
+        self.assertEqual(self.run_json("demo", "check-new", "-n", "b")[0], 0)
+        module = self.console.dispatcher.loader.load(self.console.catalog.modules["example"])
+        self.assertIs(module.configuration, self.configuration)
+        self.assertEqual(module.calls, 2, "one instance serves both commands")
 
-    def test_new_section_and_method_execute_locally_without_application_changes(self):
-        application = AgentsSystemCLI(self.configuration)
-        with patch.object(application.dispatcher.runtime, "is_available", return_value=False):
-            result = application.run(["--json", "arbitrary", "check-new", "--name", "a b", "--count", "3"])
-        self.assertEqual(result.exit_code, 0)
-        self.assertEqual(json.loads(result.stdout), {"name": "a b", "count": 3})
-        instance = application.dispatcher.loader.load(self.section)
-        self.assertIs(instance.configuration, self.configuration)
-        self.assertEqual(instance.calls, 1)
-        self.assertIs(application.dispatcher.loader.load(self.section), instance)
-
-    def test_runtime_receives_module_method_and_typed_arguments(self):
-        gateway = Mock()
-        gateway.call.side_effect = [{"APP_NAME": "agents-system"}, ["a", 3]]
-        with patch.object(runtime, "RuntimeSocketGateway", return_value=gateway):
-            application = AgentsSystemCLI(self.configuration)
-            with patch.object(application.dispatcher.loader, "load") as load:
-                result = application.run(["--json", "arbitrary", "check-new", "--name", "a", "--count", "3"])
-        self.assertEqual(json.loads(result.stdout), ["a", 3])
-        gateway.call.assert_called_with("new-module", "inspect", kwargs={"name": "a", "count": 3})
-        load.assert_not_called()
-
-    def test_missing_socket_executes_selected_module_locally(self):
-        result = AgentsSystemCLI(self.configuration).run(["--json", "arbitrary", "check-new", "--name", "local"])
-        self.assertEqual(result.exit_code, 0)
-        self.assertEqual(result.data, {"name": "local", "count": 1})
-
-    def test_connection_failure_before_command_falls_back(self):
-        gateway = Mock()
-        gateway.call.side_effect = [{}, RuntimeUnavailableError("connection refused")]
-        with patch.object(runtime, "RuntimeSocketGateway", return_value=gateway):
-            application = AgentsSystemCLI(self.configuration)
-            result = application.run(["--json", "arbitrary", "check-new", "--name", "local"])
-        self.assertEqual(result.data, {"name": "local", "count": 1})
-        self.assertFalse(application.runtime_available)
-
-    def test_runtime_action_failure_never_invokes_local_module(self):
-        gateway = Mock()
-        gateway.call.side_effect = [{}, RuntimeCallError("response lost")]
-        with patch.object(runtime, "RuntimeSocketGateway", return_value=gateway):
-            application = AgentsSystemCLI(self.configuration)
-            with patch.object(application.dispatcher.loader, "load") as load:
-                result = application.run(["arbitrary", "check-new", "--name", "a"])
-        self.assertEqual(result.exit_code, 1)
-        load.assert_not_called()
-
-    def test_missing_method_is_an_error_for_an_unadapted_module(self):
-        dispatcher = ModuleDispatcher(self.configuration)
-        with patch.object(dispatcher.runtime, "is_available", return_value=False):
-            with self.assertRaisesRegex(ApiError, "nie udostępnia metody unknown"):
-                dispatcher.dispatch(self.section, {"name": "unknown"}, {})
-
-    def test_method_name_defaults_to_command_with_underscores(self):
-        dispatcher = ModuleDispatcher(self.configuration)
-        with patch.object(dispatcher.runtime, "is_available", return_value=True), patch.object(dispatcher.runtime, "call") as call:
-            dispatcher.dispatch(self.section, {"name": "get-details"}, {"count": 2})
-        call.assert_called_once_with("new-module", "get_details", {"count": 2})
-
-    def test_private_method_is_rejected_before_loading_or_runtime(self):
-        dispatcher = ModuleDispatcher(self.configuration)
-        with patch.object(dispatcher.runtime, "is_available") as probe:
-            with self.assertRaises(ApiError):
-                dispatcher.dispatch(self.section, {"name": "inspect", "method": "_private"}, {})
-        probe.assert_not_called()
-
-    def test_runtime_response_preserves_arbitrary_json_values(self):
-        for value in ([1, "a"], "message", False, 0, None, {"count": 2}):
-            self.assertEqual(RuntimeResponse({"ok": True, "result": value}).result, value)
-
-    def test_parser_passes_positionals_and_rejects_invalid_integer(self):
-        command = {"name": "lookup", "flags": [], "positionals": [{"name": "name", "required": True}]}
-        self.assertEqual(FlagParser.parse(command, ["two words"]), {"name": "two words"})
-        with self.assertRaises(ApiError):
-            FlagParser.parse(self.command, ["--name", "a", "--count", "invalid"])
-
-    def test_manifest_parameter_name_is_independent_of_cli_flag_name(self):
-        self.command["flags"][0].update(long="--display-title", short="-x", aliases=["--label"])
-        manifest = self.root / "modules.json"
-        document = json.loads(manifest.read_text())
-        document["children"][0]["commands"] = [self.command]
-        manifest.write_text(json.dumps(document))
-        for token in ("--display-title", "-x", "--label"):
-            result = AgentsSystemCLI(self.configuration).run(["--json", "arbitrary", "check-new", token, "custom"])
-            self.assertEqual(result.data, {"name": "custom", "count": 1})
-
-    def test_console_option_used_as_value_is_preserved(self):
-        result = AgentsSystemCLI(self.configuration).run(["--json", "arbitrary", "check-new", "--name", "--interactive"])
-        self.assertEqual(result.data, {"name": "--interactive", "count": 1})
-
-    def test_plugin_flags_matching_console_options_are_forwarded(self):
-        self.command["flags"].append({
-            "name": "plugin_interactive", "long": "--interactive", "takes_value": False,
-            "description": "Plugin flag", "usage": "--interactive", "type": "boolean",
+    def test_the_runtime_gets_module_method_flags_and_the_command_timeout(self) -> None:
+        socket = self.connect_runtime(result={"done": True})
+        self.assertEqual(self.run_json("demo", "check-new", "-n", "a", "--force"), (0, {"done": True}))
+        socket.send.assert_called_once_with("agents_system", "execute", timeout=42, kwargs={
+            "module_name": "example", "method_name": "inspect",
+            "flags": {"name": "a", "force": True, "count": 1, "json": False},
         })
-        manifest = self.root / "modules.json"
-        document = json.loads(manifest.read_text())
-        document["children"][0]["commands"] = [self.command]
-        manifest.write_text(json.dumps(document))
-        gateway = Mock()
-        gateway.call.side_effect = [{}, {"plugin_interactive": True}]
-        with patch.object(runtime, "RuntimeSocketGateway", return_value=gateway):
-            result = AgentsSystemCLI(self.configuration).run(["--json", "arbitrary", "check-new", "--name", "custom", "--interactive"])
-        self.assertEqual(result.data, {"plugin_interactive": True})
-        gateway.call.assert_called_with("new-module", "inspect", kwargs={"name": "custom", "count": 1, "plugin_interactive": True})
+        self.console.dispatcher.loader.load.assert_not_called()
 
-    def test_positional_separator_preserves_console_flag_as_data(self):
-        self.command["flags"] = []
-        self.command["positionals"] = [{"name": "name", "required": True}]
-        manifest = self.root / "modules.json"
-        document = json.loads(manifest.read_text())
-        document["children"][0]["commands"] = [self.command]
-        manifest.write_text(json.dumps(document))
-        result = AgentsSystemCLI(self.configuration).run(["--json", "arbitrary", "check-new", "--", "--help"])
-        self.assertEqual(result.data, {"name": "--help", "count": 1})
+    def test_a_command_without_a_timeout_keeps_the_default_of_the_socket(self) -> None:
+        socket = self.connect_runtime()
+        self.run_json("demo", "start", "--run")
+        self.assertNotIn("timeout", socket.send.call_args.kwargs)
+
+    def test_a_failed_request_is_never_repeated_locally(self) -> None:
+        # The runtime may have done the work already: a repeat could do it twice.
+        for failure in (UnixSocketConnectionException("lost"), UnixSocketTimeoutException("slow")):
+            with self.subTest(failure=type(failure).__name__):
+                socket = self.connect_runtime()
+                socket.send.side_effect = failure
+                self.assertEqual(self.run_json("demo", "check-new", "-n", "a")[0], 1)
+                self.assertEqual(socket.send.call_count, 1)
+                self.console.dispatcher.loader.load.assert_not_called()
+
+    def test_an_error_of_the_runtime_is_shown_and_not_repeated_locally(self) -> None:
+        self.connect_runtime(successful=False, error={"code": "INTERNAL", "message": "disk full"})
+        code, answer = self.run_json("demo", "check-new", "-n", "a")
+        self.assertEqual(code, 1)
+        self.assertIn("disk full", answer["error"])
+        self.console.dispatcher.loader.load.assert_not_called()
+
+
+class ModuleRuntimeTests(ConsoleCase):
+    """Modules with a runtime of their own, such as agents_data_backend (root)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.module = self.console.catalog.modules["example"]
+        self.module.runtime = ["agents_data_backend"]
+        type(self.configuration).SYSTEM_DOCKER_RUNTIME_SOCKET = str(self.root / "docker.sock")
+        builder = patch(f"{DISPATCHER}.SocketClientBuilder")
+        self.client = builder.start().return_value.create.return_value.get.return_value
+        self.addCleanup(builder.stop)
+
+    def test_the_command_goes_to_that_runtime_and_the_connection_is_closed(self) -> None:
+        self.client.send.return_value = Mock(successful=True, result="ok")
+        self.assertEqual(self.run_json("demo", "check-new", "-n", "a"), (0, "ok"))
+        self.assertEqual(self.client.send.call_args.kwargs["timeout"], 42)
+        self.client.close.assert_called_once_with()
+
+    def test_only_a_runtime_that_does_not_listen_allows_the_local_run(self) -> None:
+        for cause, code in ((FileNotFoundError(), 0), (ConnectionRefusedError(), 0), (PermissionError("denied"), 1)):
+            with self.subTest(cause=type(cause).__name__):
+                error = UnixSocketConnectionException("cannot connect")
+                error.__cause__ = cause
+                self.client.connect.side_effect = error
+                self.assertEqual(self.run_json("demo", "check-new", "-n", "a")[0], code)
+        self.client.send.assert_not_called()
+
+    def test_a_lost_answer_closes_the_connection_and_is_not_repeated(self) -> None:
+        self.client.send.side_effect = UnixSocketConnectionException("lost")
+        self.console.dispatcher.loader = Mock()
+        self.assertEqual(self.run_json("demo", "check-new", "-n", "a")[0], 1)
+        self.client.close.assert_called_once_with()
+        self.console.dispatcher.loader.load.assert_not_called()
+
+    def test_an_unknown_runtime_name_is_an_error(self) -> None:
+        self.module.runtime = ["somewhere"]
+        self.assertIn("Nieznany runtime modułu: somewhere", self.run_json("demo", "check-new", "-n", "a")[1]["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

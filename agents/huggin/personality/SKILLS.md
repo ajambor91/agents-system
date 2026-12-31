@@ -1,5 +1,9 @@
 # SKILLS.md - Huggin's Research Capabilities
 
+## Running commands
+
+Run system commands only with the `shell_exec` tool (`agents-shell-huggin__shell_exec`). It runs each command with /bin/bash as your own account through agents-shell; the working directory and exported variables are kept between calls, other shell state is not; pass `new_session: true` to start clean, and redirect the output of background jobs. A command the shell policy refuses ends with exit code 126: report it, do not try to get around it.
+
 ## Web Discovery
 
 Use `web_search` to discover current sources and terminology. Vary queries

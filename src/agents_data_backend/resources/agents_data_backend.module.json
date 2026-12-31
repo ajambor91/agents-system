@@ -125,6 +125,60 @@
       ]
     },
     {
+      "name": "docker_restart",
+      "description": "Restartuje kontenery stacka albo tylko wskazane usługi compose. Zatrzymane uruchamia, niczego nie tworzy.",
+      "usage": "asystem agents_data_backend docker_restart --run [--service NAME[,NAME]] [--timeout SECONDS] [--health-timeout SECONDS]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 1800,
+      "flags": [
+        {
+          "name": "run",
+          "short": null,
+          "long": "--run",
+          "aliases": [],
+          "description": "Restartuje stack.",
+          "usage": "--run",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        },
+        {
+          "name": "service",
+          "short": null,
+          "long": "--service",
+          "aliases": [],
+          "description": "Usługi compose do restartu, po przecinku. Bez flagi cały stack.",
+          "usage": "--service NAME[,NAME]",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "timeout",
+          "short": null,
+          "long": "--timeout",
+          "aliases": [],
+          "description": "Czas na łagodne zatrzymanie kontenera przed SIGKILL.",
+          "usage": "--timeout SECONDS",
+          "takes_value": true,
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "health_timeout",
+          "short": null,
+          "long": "--health-timeout",
+          "aliases": [],
+          "description": "Maksymalny czas oczekiwania na zależności service_healthy.",
+          "usage": "--health-timeout SECONDS",
+          "takes_value": true,
+          "type": "integer",
+          "required": false
+        }
+      ]
+    },
+    {
       "name": "docker_remove",
       "description": "Zatrzymuje i usuwa kontenery oraz sieci stacka. Wolumeny i obrazy zostają.",
       "usage": "asystem agents_data_backend docker_remove --force [--timeout SECONDS]",

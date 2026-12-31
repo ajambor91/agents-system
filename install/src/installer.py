@@ -936,7 +936,11 @@ class Installer(InstallerParent):
     def _activate_service(self, configuration: InstallConfiguration, journal: InstallJournal) -> None:
         for unit in self._unit_paths(configuration):
             index = journal.prepare("service_enabled", unit=unit.name)
+            survived = self._service_state(unit.name)["active"]
             self._run(["systemctl", "enable", "--now", unit.name])
+            if survived:
+                # `enable --now` leaves a running service alone: it would keep the old code.
+                self._run(["systemctl", "restart", unit.name])
             journal.applied(index)
 
     def _write_absolute_config_pointer(

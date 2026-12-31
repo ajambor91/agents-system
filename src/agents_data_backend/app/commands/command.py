@@ -32,3 +32,16 @@ class Command(ABC):
         if number < 0:
             raise ValueError(f"--{name.replace('_', '-')} must not be negative")
         return number
+
+    @staticmethod
+    def list_flag(flags: dict[str, Any], name: str) -> list[str] | None:
+        """A comma-separated flag as names without repeats; None when the flag is absent."""
+        value = flags.get(name)
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError(f"--{name.replace('_', '-')} must be a comma-separated list of names")
+        names = [part.strip() for part in value.split(",")]
+        if not all(names):
+            raise ValueError(f"--{name.replace('_', '-')} contains an empty name")
+        return list(dict.fromkeys(names))

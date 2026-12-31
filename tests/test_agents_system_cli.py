@@ -1,133 +1,112 @@
-"""Manifest console tests for the Configuration-injected agents_system_cli."""
-
+"""The console: what is checked before a command runs, and what the user gets back."""
 from __future__ import annotations
 
 import json
-import sys
-import unittest
+import os
 from pathlib import Path
+import unittest
+
+from tests.console_case import ConsoleCase
 
 
-ROOT = Path(__file__).resolve().parents[1]
-SOURCE_ROOT = ROOT / "src"
-sys.path.insert(0, str(SOURCE_ROOT))
+class CommandChecksTests(ConsoleCase):
+    def assertRefused(self, arguments: list[str], text: str, exit_code: int = 2) -> None:
+        socket = self.connect_runtime()
+        result = self.console.run(arguments)
+        self.assertEqual((result.exit_code, result.stdout), (exit_code, ""), arguments)
+        self.assertIn(text, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        socket.send.assert_not_called()
 
-from agents_system_cli.app.application import AgentsSystemCLI  # noqa: E402
-from agents_system_cli.app.models import ApiResult  # noqa: E402
-from manifests.app.catalog import ManifestCatalog  # noqa: E402
-from agents_system_cli.__main__ import execute  # noqa: E402
+    def test_unknown_names_are_refused_before_anything_runs(self) -> None:
+        self.assertRefused(["nowhere", "check-new"], "Nieznana sekcja: nowhere")
+        self.assertRefused(["demo", "nothing", "--name", "a"], "Nieznana komenda w sekcji example: nothing")
+        self.assertRefused(["demo", "check-new", "--unknown"], "Nieznana flaga dla check-new: --unknown")
+        self.assertRefused(["demo", "check-new", "stray"], "Nieoczekiwany argument dla check-new: stray")
+
+    def test_flags_are_checked_before_anything_runs(self) -> None:
+        self.assertRefused(["demo", "check-new", "--count", "2"], "wymaga --name")
+        self.assertRefused(["demo", "check-new", "--name"], "--name wymaga wartości")
+        self.assertRefused(["demo", "check-new", "--name", "a", "--count", "many"], "wymagana wartość typu integer")
+        self.assertRefused(["demo", "check-new", "--name", "a", "--force=true"], "nie przyjmuje wartości")
+        self.assertRefused(["demo", "check-new", "--name", "a", "--label", "b"], "więcej niż raz")
+
+    def test_a_default_does_not_replace_a_required_trigger_flag(self) -> None:
+        # Otherwise `docker_remove --timeout 3` would remove without --force.
+        self.assertRefused(["demo", "start", "--timeout", "3"], "wymaga --run")
+        self.assertRefused(["demo", "start", "--run", "--run"], "więcej niż raz")
+
+    def test_flags_that_exclude_each_other_are_refused_together(self) -> None:
+        self.assertRefused(["demo", "choose", "--one", "--two"], "wybierz dokładnie jedną z flag: --one, --two")
+        self.assertEqual(self.console.run(["demo", "choose", "--two"]).exit_code, 0)
+
+    def test_a_command_that_does_not_exist_yet_never_reaches_the_module(self) -> None:
+        self.assertRefused(["demo", "later", "--name", "a"], "nie jest jeszcze zaimplementowana", exit_code=1)
+
+    def test_a_value_that_looks_like_an_option_stays_a_value(self) -> None:
+        for arguments in (["--name", "--json"], ["--name=--help"], ["--name", "--help"], ["-n", "-p"]):
+            with self.subTest(arguments):
+                _, answer = self.run_json("demo", "check-new", *arguments)
+                self.assertEqual(answer["flags"]["name"], arguments[-1].removeprefix("--name="))
+
+    def test_module_flags_win_over_console_flags_of_the_same_name(self) -> None:
+        result = self.console.run(["demo", "check-new", "--name", "a", "--json"])
+        self.assertIs(result.data["flags"]["json"], True)
+
+    def test_a_relative_path_belongs_to_the_directory_of_the_caller(self) -> None:
+        # The command runs in a service whose working directory is not the caller's.
+        previous = Path.cwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(self.root)
+        here = Path.cwd()
+        for given, expected in (("agent", here / "agent"), ("./a b", here / "a b"), ("/etc/x", Path("/etc/x"))):
+            with self.subTest(given):
+                _, answer = self.run_json("demo", "check-new", "-n", "a", "-p", given)
+                self.assertEqual(answer["flags"]["path"], str(expected))
 
 
-class TestConfiguration:
-    APP_DIR = str(ROOT)
-    MODULES_MANIFEST_PATH = str(
-        ROOT / "resources" / "agents-system.module.template.json"
-    )
+class AnswerTests(ConsoleCase):
+    def test_flags_arrive_typed_and_with_defaults(self) -> None:
+        code, answer = self.run_json("demo", "check-new", "--label", "a b", "--count", "3")
+        self.assertEqual((code, answer["method"]), (0, "inspect"))
+        self.assertEqual(answer["flags"], {"name": "a b", "count": 3, "force": False, "json": False})
 
+    def test_a_failure_in_the_module_is_an_error_without_a_traceback(self) -> None:
+        result = self.console.run(["demo", "explode", "--run"])
+        self.assertEqual((result.exit_code, result.stdout), (1, ""))
+        self.assertIn("boom", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
-class FakeModuleDispatcher:
-    runtime_available = False
-    def __init__(self) -> None:
-        self.envelope = None
+    def test_machine_modes_answer_errors_as_json(self) -> None:
+        for mode in ("--json", "--agent"):
+            result = self.console.run([mode, "nowhere"])
+            self.assertEqual(json.loads(result.stdout), {"ok": False, "error": "Nieznana sekcja: nowhere", "exit_code": 2})
+            self.assertEqual((result.exit_code, result.stderr), (2, ""))
+        self.assertNotIn("\n ", self.console.run(["--agent", "demo"]).stdout)
 
-    def dispatch(self, section, command, arguments):
-        envelope = {"section": section["section_name"], "module_name": section["module_name"], "command": command["name"], "arguments": arguments}
-        self.envelope = envelope
-        return {
-            "ok": True,
-            "status": "not-implemented",
-            "message": "Not implemented yet.",
-            "target": {
-                "section": envelope["section"],
-                "module_name": envelope["module_name"],
-                "command": envelope["command"],
-            },
-        }
+    def test_an_answer_that_reports_a_failure_ends_with_an_error_code(self) -> None:
+        for status in (False, "failed", "denied", "timeout"):
+            self.connect_runtime(result={"status": status, "message": "Agent jest zajęty"})
+            with self.subTest(status=status):
+                result = self.console.run(["demo", "start", "--run"])
+                self.assertEqual((result.exit_code, result.stdout), (1, ""))
+                self.assertIn("Agent jest zajęty", result.stderr)
+                code, answer = self.run_json("demo", "start", "--run")
+                self.assertEqual((code, answer["status"]), (1, status), "machines read the answer from stdout")
 
+    def test_other_answers_are_a_success(self) -> None:
+        for answer in ({"status": True}, {"status": "completed"}, {"message": "ok"}, {}, None, ["failed"], "failed"):
+            self.connect_runtime(result=answer)
+            with self.subTest(answer=answer):
+                self.assertEqual(self.console.run(["demo", "start", "--run"]).exit_code, 0)
 
-class AgentsSystemCLITests(unittest.TestCase):
-    def application(self) -> tuple[AgentsSystemCLI, FakeModuleDispatcher]:
-        application = AgentsSystemCLI(TestConfiguration())
-        control_plane = FakeModuleDispatcher()
-        application.dispatcher = control_plane
-        return application, control_plane
-
-    def test_catalog_builds_menu_only_in_memory(self) -> None:
-        path = ROOT / "resources" / "agents-system.module.template.json"
-        source = json.loads(path.read_text(encoding="utf-8"))
-        import tempfile
-        from internal_scripts.render_modules_manifest import render
-        with tempfile.TemporaryDirectory() as directory:
-            rendered = Path(directory) / 'modules.json'
-            render(package_dir=ROOT, app_dir=ROOT, modules_dir=ROOT / 'src', manifest_path=rendered, output=rendered, force=False)
-            merged = ManifestCatalog(rendered).load()
-
-        self.assertNotIn("sections", source)
-        self.assertEqual(set(merged["sections"]), {"agents", "system"})
-        self.assertEqual(
-            merged["sections"]["agents"]["module_name"],
-            "agents_manager",
-        )
-        self.assertEqual(
-            json.loads(path.read_text(encoding="utf-8"))["children"],
-            source["children"],
-        )
-
-    def test_main_only_delegates_to_application(self) -> None:
-        class StubApplication:
-            arguments = None
-
-            def run(self, arguments):
-                self.arguments = arguments
-                return ApiResult(stdout="delegated\n")
-
-        application = StubApplication()
-        result = execute(["agents"], application=application)
-
-        self.assertEqual(application.arguments, ["agents"])
-        self.assertEqual(result.stdout, "delegated\n")
-
-    def test_hierarchical_help_is_contextual(self) -> None:
-        application, _ = self.application()
-
-        self.assertIn("Sekcje:", application.run(["--human-raw"]).stdout)
-        self.assertIn("Komendy:", application.run(["--human-raw", "agents"]).stdout)
-        command_help = application.run(
-            ["--human-raw", "agents", "install", "--help"]
-        ).stdout
-        self.assertIn("asystem agents install", command_help)
-        self.assertIn("--dry-run", command_help)
-
-    def test_agent_mode_is_compact_json(self) -> None:
-        application, _ = self.application()
-        result = application.run(["--agent", "agents"])
-        value = json.loads(result.stdout)
-
-        self.assertEqual(value["kind"], "asystem-agent-section")
-        self.assertEqual(value["path"], ["agents"])
-        self.assertNotIn("\n  ", result.stdout)
-
-    def test_command_is_validated_then_forwarded_to_module_dispatcher(self) -> None:
-        application, control_plane = self.application()
-        result = application.run(
-            ["--human-raw", "agents", "install", "-n", "huggin", "--dry-run"]
-        )
-
-        self.assertEqual(result.stdout, "Not implemented yet.\n")
-        self.assertEqual(control_plane.envelope["module_name"], "agents_manager")
-        self.assertEqual(control_plane.envelope["arguments"]["name"], "huggin")
-        self.assertTrue(control_plane.envelope["arguments"]["dry_run"])
-
-    def test_invalid_or_missing_required_flags_are_clean_errors(self) -> None:
-        application, _ = self.application()
-
-        missing = application.run(["agents", "update"])
-        unknown = application.run(["agents", "install", "--unknown"])
-
-        self.assertEqual(missing.exit_code, 2)
-        self.assertIn("wymaga --name", missing.stderr)
-        self.assertEqual(unknown.exit_code, 2)
-        self.assertNotIn("Traceback", unknown.stderr)
+    def test_help_runs_nothing_and_asks_for_no_required_flag(self) -> None:
+        module = self.console.dispatcher.loader.load(self.console.catalog.modules["example"])
+        for arguments in (["demo"], ["demo", "check-new"], ["demo", "check-new", "--help"], ["demo", "later", "-h"],
+                          ["demo", "choose", "--help"]):
+            with self.subTest(arguments):
+                self.assertEqual(self.console.run(arguments).exit_code, 0)
+        self.assertEqual(module.calls, 0)
 
 
 if __name__ == "__main__":

@@ -2,11 +2,13 @@ from .system_service import SystemService
 from .temp_files_service import TempFilesService
 from .app_data_service import AppDataService
 from .shell_service import ShellService
+from .tools_service import ToolsService
 from ..agent import AgentOpenclaw, Agent
-from ..ports import AgentRuntimeRemove
+from ..ports import AgentRuntimeRemoveAll
 from ..enums import AgentStatus
 from ..models import AgentDTO
 import logging
+from pathlib import Path
 
 LOGGER = logging.getLogger(__name__)
 
@@ -14,13 +16,15 @@ LOGGER = logging.getLogger(__name__)
 class RemovingService:
     _temp_service: TempFilesService
     _system_service: SystemService
-    _agents_runtime: AgentRuntimeRemove
+    _agents_runtime: AgentRuntimeRemoveAll
     _app_data_service: AppDataService
     _shell_service: ShellService
+    _tools_service: ToolsService
 
-    def __init__(self, temp_service: TempFilesService, system_service: SystemService, agent_runtime: AgentRuntimeRemove, app_data: AppDataService, shell_service: ShellService):
+    def __init__(self, temp_service: TempFilesService, system_service: SystemService, agent_runtime: AgentRuntimeRemoveAll, app_data: AppDataService, shell_service: ShellService, tools_service: ToolsService):
         self._temp_service = temp_service
         self._shell_service = shell_service
+        self._tools_service = tools_service
         self._system_service = system_service
         self._agents_runtime = agent_runtime
         self._app_data_service = app_data
@@ -30,8 +34,9 @@ class RemovingService:
         status = AgentStatus.REMOVING_INITIALIZED
         try:
             agent_path = self._app_data_service.get_agents_path(name)
-            
             status = AgentStatus.REMOVING_GET_AGENT_PATH
+            if not Path(agent_path).is_dir():
+                return self._remove_without_files(name)
             agent_config = self._app_data_service.get_agent_data(agent_path)
             status = AgentStatus.REMOVING_GET_AGENT_DATA
             agent = AgentOpenclaw.create(agent_path, agent_config)
@@ -39,9 +44,12 @@ class RemovingService:
             source_path = self._app_data_service.get_source_path(agent_path)
             agent.update_agents_paths(agent_temp_path=temp_path, agent_source_path=source_path)
             agent.update_status(AgentStatus.REMOVING_CREATED)
-            self._system_service.remove_agent_user(agent.get_agent_name())
+            # Tools and shell access first: nothing may start the MCP adapter for a removed account.
+            self._tools_service.remove(agent.get_agent_name())
+            self._shell_service.revoke_shell_access(agent.get_agent_name())
+            self._remove_account(agent.get_agent_name())
             agent.update_status(AgentStatus.REMOVING_REMOVE_USER)
-            self._agents_runtime.remove_agent(agent.get_agent_name())
+            self._remove_runtime_agent(agent.get_agent_name())
             agent.update_status(AgentStatus.REMOVING_REMOVE_AGENT)
             self._app_data_service.remove_data(agent.get_agent_source_dir_path())
             agent.update_status(AgentStatus.REMOVING_REMOVE_TARGET)
@@ -81,6 +89,31 @@ class RemovingService:
                     break_status=status,
                     exceptions= {'removing': e}
                 )
+
+    # An earlier attempt may have stopped half way: what is already gone must not block the rest.
+
+    def _remove_without_files(self, name: str) -> AgentDTO:
+        """The agent's files, and its config.json with them, are gone; the other steps need only the name."""
+        LOGGER.warning("Files of agent %s were already removed", name)
+        self._tools_service.remove(name)
+        self._shell_service.revoke_shell_access(name)
+        self._remove_account(name)
+        self._remove_runtime_agent(name)
+        self._app_data_service.remove_agent_data(name)
+        return AgentDTO(status=AgentStatus.REMOVING_REMOVED, name=name)
+
+    def _remove_account(self, name: str) -> None:
+        try:
+            self._system_service.remove_agent_user(name)
+        except FileNotFoundError:
+            LOGGER.warning("Account of agent %s was already removed", name)
+
+    def _remove_runtime_agent(self, name: str) -> None:
+        if self._agents_runtime.agent_exists(name):
+            self._agents_runtime.remove_agent(name)
+        else:
+            LOGGER.warning("Agent %s was already removed from the agent runtime", name)
+            self._agents_runtime.finish_pending_deletion(name)
 
     def cleanup(self, agent: AgentDTO) -> AgentDTO:
         status = AgentStatus.CLEANING_INITIALIZED
@@ -165,6 +198,10 @@ class RemovingService:
             case AgentStatus.INSTALLING_APPLIED_SHELL:
                 # Before the account is removed: if userdel fails, it cannot log in.
                 return lambda: self._shell_service.reset_shell(agent.name)
+            case AgentStatus.INSTALLING_APPLIED_TOOLS:
+                return lambda: self._tools_service.remove(agent.name)
+            case AgentStatus.INSTALLING_GRANTED_SHELL_ACCESS:
+                return lambda: self._shell_service.revoke_shell_access(agent.name)
             case AgentStatus.INSTALLING_CREATED_TEMP_DIR:
                 return lambda: self._app_data_service.remove_data(agent.temp_path)
             case AgentStatus.INSTALLING_CREATED_TARGET_DIR:

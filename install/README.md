@@ -145,7 +145,8 @@ Usuwa:
   `--agent`: każdego najpierw z kontem i katalogiem domowym, potem w
   OpenClaw;
 - katalogi instalacji, konfiguracji, danych i runtime;
-- wrappery w `/usr/local/bin` oraz `agents-shell` z wpisem w `/etc/shells`.
+- wrappery w `/usr/local/bin`, `agents-shell` z wpisem w `/etc/shells` oraz
+  adapter `agents-shell-mcp`.
 
 Konto `USER_SYSTEM`, użytkownik gatewaya, obcy agenci OpenClaw i dane Dockera
 zostają. Z `--install` skrypt od razu instaluje system z bieżącego checkoutu, a

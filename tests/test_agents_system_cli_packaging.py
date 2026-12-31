@@ -32,6 +32,7 @@ class AgentsSystemCLIPackagingTests(unittest.TestCase):
             ),
             runtime=["main"],
             module_name="agents_system_cli",
+            manifests={},
         )
 
         application_class = ClassBuilder(None)._load_class(entry)
@@ -60,4 +61,3 @@ class AgentsSystemCLIPackagingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

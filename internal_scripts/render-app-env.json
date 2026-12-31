@@ -520,6 +520,13 @@
       "description": "Login shell of agent accounts: standalone client of the shell runtime, installed root:root 0755 and listed in /etc/shells.",
       "example": "/usr/local/bin/agents-shell",
       "required": true
+    },
+    {
+      "name": "AGENTS_SHELL_MCP_PATH",
+      "value": "/usr/local/bin/agents-shell-mcp",
+      "description": "MCP adapter of agent accounts: standalone server exposing shell_exec, which runs commands through the agents-shell client; installed root:root 0755 and started by OpenClaw as `sudo -n -u <agent>`.",
+      "example": "/usr/local/bin/agents-shell-mcp",
+      "required": true
     }
   ],
   "template_migration": {

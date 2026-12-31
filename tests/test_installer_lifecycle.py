@@ -1,6 +1,5 @@
 """Lifecycle mutations execute only in temporary trees with mocked systemd."""
 from __future__ import annotations
-import copy
 from dataclasses import replace
 import json
 import os
@@ -29,6 +28,10 @@ from install.src.shared.lifecycle import read_environment
 from install.src.rollback import InstallationRollback
 from manifests import ManifestValidator
 from manifests.app.helpers.manifests_validator import ManifestValidationStrategy
+
+
+# Every test builds its own tree, so internal_scripts/run_tests.py runs them in parallel parts.
+TEST_SHARDS = 5
 
 
 class LifecycleTests(unittest.TestCase):
@@ -129,6 +132,12 @@ class LifecycleTests(unittest.TestCase):
         self.assertLess(enabled.index('agents-system-docker.service'), enabled.index(unit.name))
         self.assertIn(['systemctl', 'is-active', unit.name], self.calls)
 
+    def test_a_service_that_survived_is_restarted_with_the_new_code(self):
+        # The fake systemctl reports every unit as active.
+        for unit in ('agents-system-shell.service', 'agents-system-manager.service'):
+            enable = self.calls.index(['systemctl', 'enable', '--now', unit])
+            self.assertEqual(self.calls[enable + 1], ['systemctl', 'restart', unit])
+
     def environment_value(self, name):
         document = json.loads((self.config.config_dir / 'app_env.json').read_text())
         return next(item['value'] for item in document['variables'] if item['name'] == name)
@@ -143,6 +152,15 @@ class LifecycleTests(unittest.TestCase):
         self.assertNotIn('{{SYSTEM_SHELL_RUNTIME_SOCKET}}', content)
         self.assertEqual((self.system_root / 'etc/shells').read_text(), f'/bin/sh\n/bin/bash\n{shell}\n')
 
+    def test_installs_the_mcp_adapter_rendered_with_the_client_path(self):
+        adapter = self.system_root / self.environment_value('AGENTS_SHELL_MCP_PATH').lstrip('/')
+        self.assertEqual(adapter.stat().st_mode & 0o7777, 0o755)
+        content = adapter.read_text()
+        self.assertIn('agents-shell-mcp: MCP adapter of agent accounts', content)
+        self.assertIn(f'CLIENT_PATH = "{self.environment_value("AGENTS_SHELL_PATH")}"', content)
+        self.assertNotIn('{{', content)
+        self.assertNotIn(str(adapter.relative_to(self.system_root)), (self.system_root / 'etc/shells').read_text())
+
     def test_shell_socket_lives_outside_the_application_runtime_dir(self):
         socket_path = Path(self.environment_value('SYSTEM_SHELL_RUNTIME_SOCKET'))
         self.assertEqual(socket_path.parent, Path(f'{self.config.runtime_dir}-shell'))
@@ -152,6 +170,7 @@ class LifecycleTests(unittest.TestCase):
     def test_uninstall_removes_the_login_shell_and_rollback_restores_it(self):
         shell = self.environment_value('AGENTS_SHELL_PATH')
         client = self.system_root / shell.lstrip('/')
+        adapter = self.system_root / self.environment_value('AGENTS_SHELL_MCP_PATH').lstrip('/')
         shells = self.system_root / 'etc/shells'
         installed = shells.read_text()
         agent = pwd.struct_passwd(('mimir', 'x', 1007, 1007, '', '/home/mimir', shell))
@@ -159,10 +178,12 @@ class LifecycleTests(unittest.TestCase):
             result = Uninstaller(installer=self.installer).execute(self.arguments(InstallerMode.UNINSTALL))
         self.assertEqual((result['login_shell'], result['login_shell_accounts']), (shell, ['mimir']))
         self.assertFalse(client.exists())
+        self.assertFalse(adapter.exists())
         self.assertEqual(shells.read_text(), '/bin/sh\n/bin/bash\n')
         InstallationRollback(runner=self.runner, effective_uid=0).rollback(Path(result['journal']))
         self.assertEqual(shells.read_text(), installed)
         self.assertEqual(client.stat().st_mode & 0o7777, 0o755)
+        self.assertEqual(adapter.stat().st_mode & 0o7777, 0o755)
 
     def test_foreign_file_at_the_login_shell_path_is_refused(self):
         client = self.system_root / self.environment_value('AGENTS_SHELL_PATH').lstrip('/')
@@ -170,6 +191,13 @@ class LifecycleTests(unittest.TestCase):
         with self.assertRaisesRegex(InstallationError, 'Obcy plik'):
             Uninstaller(installer=self.installer).execute(self.arguments(InstallerMode.UNINSTALL))
         self.assertEqual(client.read_text(), '#!/bin/sh\nforeign\n')
+
+    def test_foreign_file_at_the_mcp_adapter_path_is_refused(self):
+        adapter = self.system_root / self.environment_value('AGENTS_SHELL_MCP_PATH').lstrip('/')
+        adapter.write_text('#!/bin/sh\nforeign\n')
+        with self.assertRaisesRegex(InstallationError, 'Obcy plik'):
+            Uninstaller(installer=self.installer).execute(self.arguments(InstallerMode.UNINSTALL))
+        self.assertEqual(adapter.read_text(), '#!/bin/sh\nforeign\n')
 
     def test_failed_manager_activation_rolls_back_both_units(self):
         manager = self.units / 'agents-system-manager.service'

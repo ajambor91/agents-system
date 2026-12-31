@@ -16,7 +16,6 @@ class ModulesCatalogFactory:
         modules: dict[str, Module] = {}
         modules_by_section: dict[str, Module] = {}
         command_index: dict[str, Command] = {}
-        # exit
         for child_module in data["children"]:
             module = cls._create_module(
                 child_module,
@@ -53,21 +52,21 @@ class ModulesCatalogFactory:
         data: dict[str, Any],
         fallback_section_name: str,
     ) -> Module:
+        section_name = data.get("section_name", fallback_section_name)
+        commands: dict[str, Command] = {}
+        for command in data.get("commands", []):
+            if command["name"] in commands:
+                raise ValueError(f"Duplicate command: {section_name}.{command['name']}")
+            commands[command["name"]] = cls._create_command(command)
         return Module(
             module_name=data["module_name"],
             absolute_module_path=data["absolute_module_path"],
-            section_name=data.get(
-                "section_name",
-                fallback_section_name,
-            ),
+            section_name=section_name,
             menu_name=data["menu_name"],
             description=data["description"],
             usage=data.get("usage", ""),
             runtime=list(data.get("runtime", [])),
-            commands={
-                command["name"]: cls._create_command(command)
-                for command in data.get("commands", [])
-            },
+            commands=commands,
         )
 
     @classmethod

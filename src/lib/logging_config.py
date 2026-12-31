@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 import logging
 import os
 import socket
-import sys
 from threading import RLock
 
 _LOCK = RLock()
@@ -44,14 +43,14 @@ class _StderrHandler(logging.StreamHandler):
     """Keep the startup stderr stream outside runtime output capture."""
 
 
-def configure_logging(application: str) -> None:
-    """Configure once per process; systemd AGENTS_MANAGER_LOG_LEVEL wins, default is INFO."""
+def configure_logging(application: str, default_level: str = 'INFO') -> None:
+    """Configure once per process; AGENTS_MANAGER_LOG_LEVEL wins over default_level."""
     with _LOCK:
         root = logging.getLogger()
         existing = next((h for h in root.handlers if isinstance(h, _StderrHandler)), None)
         if existing is not None:
             return
-        requested = os.environ.get('AGENTS_MANAGER_LOG_LEVEL', 'INFO').strip().upper()
+        requested = os.environ.get('AGENTS_MANAGER_LOG_LEVEL', default_level).strip().upper()
         levels = {name: value for name, value in (
             ('DEBUG', logging.DEBUG), ('INFO', logging.INFO),
             ('WARNING', logging.WARNING), ('ERROR', logging.ERROR),

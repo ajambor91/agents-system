@@ -363,6 +363,12 @@
       "example": "/usr/local/bin/agents-shell"
     },
     {
+      "name": "AGENTS_SHELL_MCP_PATH",
+      "value": "/usr/local/bin/agents-shell-mcp",
+      "description": "MCP adapter of agent accounts: standalone server exposing shell_exec, which runs commands through the agents-shell client; installed root:root 0755 and started by OpenClaw as `sudo -n -u <agent>`.",
+      "example": "/usr/local/bin/agents-shell-mcp"
+    },
+    {
       "name": "COMMUNICATION_AGENT_RUNTIME_SOCKET",
       "value": "${AGENTS_MANAGER_RUNTIME_PATH}",
       "description": "Compatibility alias for AGENTS_MANAGER_RUNTIME_PATH.",

@@ -1,79 +1,71 @@
-"""Socket client initialization and package loading contracts."""
+"""Start of the console: configuration, loading a module package, errors shown to the user."""
+from __future__ import annotations
 
 import importlib
 from pathlib import Path
-from types import SimpleNamespace
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
-from agents_system_cli import AgentsSystemCLI
+from agents_system_cli.app import Console
 from agents_system_cli.app.exceptions import ApiError
-from agents_system_cli.app.services import ModuleDispatcher, ModuleLoader, RuntimeDispatcher
-
+from agents_system_cli.app.models import ApiResult
+from agents_system_cli.app.services import ModuleLoader
+from lib.unix_socket.exceptions import UnixSocketConnectionException
 
 ROOT = Path(__file__).resolve().parents[1]
+CONSOLE = "agents_system_cli.app.console"
 
 
-class BootstrapTests(unittest.TestCase):
-    def configuration(self, manifest):
-        class Settings:
-            MODULES_MANIFEST_PATH = manifest
-            SYSTEM_AGENT_RUNTIME_SOCKET = "/nonexistent/agents-system.sock"
-            MAX_MESSAGE_BYTES_BASE = 1024
-            MAX_MESSAGE_BYTES_MULTIPLIER = 1024
-        return Settings()
+class EntrypointTests(unittest.TestCase):
+    def test_the_application_gets_the_configuration_and_the_arguments(self) -> None:
+        with patch(f"{CONSOLE}.get_config", return_value="configuration"), patch(f"{CONSOLE}.AgentsSystemCLI") as application:
+            application.return_value.run.return_value = ApiResult(stdout="menu\n")
+            self.assertEqual(Console.execute(["agents"]).stdout, "menu\n")
+        application.assert_called_once_with("configuration")
+        application.return_value.run.assert_called_once_with(["agents"])
 
-    def test_application_connects_during_construction(self):
-        configuration = self.configuration(ROOT / "resources/agents-system.module.template.json")
-        with patch("agents_system_cli.app.services.runtime.SocketClientBuilder") as builder:
-            application = AgentsSystemCLI(configuration)
-            self.assertIsNotNone(application.dispatcher)
-            builder.return_value.create.return_value.get.return_value.connect.assert_called_once_with()
+    def test_a_socket_the_user_may_not_open_is_a_message_not_a_traceback(self) -> None:
+        with patch(f"{CONSOLE}.configure_logging"), patch(f"{CONSOLE}.get_config"), patch("sys.stderr") as stderr, \
+                patch(f"{CONSOLE}.AgentsSystemCLI", side_effect=UnixSocketConnectionException("Permission denied")):
+            self.assertEqual(Console.main(["agents"]), 1)
+        self.assertIn("Permission denied", stderr.write.call_args_list[0].args[0])
 
-    def test_missing_socket_propagates_during_construction(self):
-        with patch("agents_system_cli.app.services.runtime.SocketClientBuilder") as builder:
-            client = builder.return_value.create.return_value.get.return_value
-            client.connect.side_effect = FileNotFoundError("socket missing")
-            with self.assertRaises(FileNotFoundError):
-                RuntimeDispatcher(self.configuration("unused"))
 
-    def test_runtime_response_returns_result(self):
-        with patch("agents_system_cli.app.services.runtime.SocketClientBuilder") as builder:
-            client = builder.return_value.create.return_value.get.return_value
-            client.is_connected = False
-            client.call.return_value = {"ok": True}
-            runtime = RuntimeDispatcher(self.configuration("unused"))
-            self.assertEqual(runtime.call("system", "status", {}), {"ok": True})
-            client.connect.assert_called_once()
+class ModuleLoaderTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+        self.configuration = object()
+        self.loader = ModuleLoader(self.configuration)
+        self.section = SimpleNamespace(absolute_module_path=str(self.directory), module_name="example")
 
-    def test_runtime_failure_never_executes_local_operation(self):
-        dispatcher = ModuleDispatcher.__new__(ModuleDispatcher)
-        dispatcher.runtime = Mock()
-        dispatcher.runtime.call.side_effect = ApiError("transport failed")
-        dispatcher.loader = Mock()
-        dispatcher._runtime_available = True
-        with self.assertRaises(ApiError):
-            dispatcher.dispatch(SimpleNamespace(module_name="system"),
-                                SimpleNamespace(name="status", method="show_status"), [])
-        dispatcher.loader.load.assert_not_called()
+    def test_the_module_may_import_its_own_files_and_is_loaded_once(self) -> None:
+        (self.directory / "helper.py").write_text("def create(config):\n    return [config]\n")
+        (self.directory / "__main__.py").write_text(
+            "from .helper import create\ndef get_main_app(config):\n    return create(config)\n")
+        instance = self.loader.load(self.section)
+        self.assertIs(instance[0], self.configuration)
+        self.assertIs(self.loader.load(self.section), instance)
 
-    def test_local_entrypoint_supports_relative_imports(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "helper.py").write_text("def create(config):\n    return config\n")
-            (root / "__main__.py").write_text(
-                "from .helper import create\ndef get_main_app(config):\n    return create(config)\n"
-            )
-            configuration = object()
-            instance = ModuleLoader(configuration).load(
-                SimpleNamespace(absolute_module_path=directory, module_name="example")
-            )
-            self.assertIs(instance, configuration)
+    def test_a_module_that_cannot_be_loaded_is_named(self) -> None:
+        for source in (None, "raise RuntimeError('broken')", "get_main_app = 3", "def broken(:"):
+            with self.subTest(source=source):
+                if source is not None:
+                    (self.directory / "__main__.py").write_text(source)
+                with self.assertLogs("agents_system_cli", "ERROR"), self.assertRaisesRegex(ApiError, "example"):
+                    self.loader.load(self.section)
 
-    def test_all_package_modules_import(self):
+    def test_every_module_of_the_console_can_be_imported(self) -> None:
         for path in (ROOT / "src/agents_system_cli").rglob("*.py"):
             parts = list(path.relative_to(ROOT / "src").with_suffix("").parts)
             if parts[-1] == "__init__":
                 parts.pop()
-            importlib.import_module(".".join(parts))
+            with self.subTest(".".join(parts)):
+                importlib.import_module(".".join(parts))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -18,7 +18,7 @@ class RunningService:
         status = message.status
         try:
             agent_path = self._app_data.get_agents_path(message.name)
-            status = AgentStatus.REMOVING_GET_AGENT_PATH
+            status = AgentStatus.RUNNING_GET_AGENT_PATH
             agent_config = self._app_data.get_agent_data(agent_path)
             status = AgentStatus.RUNNING_GET_AGENT_DATA
             agent = AgentOpenclaw.create(agent_path, agent_config)

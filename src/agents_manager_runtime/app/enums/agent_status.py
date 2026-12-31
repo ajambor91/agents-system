@@ -19,7 +19,9 @@ class AgentStatus(Enum):
     INSTALLING_ENTRY_ADDED = 'installing_entry_added'
     INSTALLING_LINKED_AGENT_PERSONALITY_FILES = 'installing_link_agent_personality_files'
     INSTALLING_APPLIED_SHELL = 'installing_applied_shell'
+    INSTALLING_GRANTED_SHELL_ACCESS = 'installing_granted_shell_access'
     INSTALLING_APPLIED_PERSONALITY = 'installing_applied_personality'
+    INSTALLING_APPLIED_TOOLS = 'installing_applied_tools'
     INSTALLING_LINKED_AGENT_SCRIPTS_FILES = 'installing_link_agent_scripts_files'
     INSTALLING_INSTALLED = 'installing_installed'
     # Installationstatuses only for debug
@@ -59,11 +61,29 @@ class AgentStatus(Enum):
     RUNNING_SUCCESS = 'running_success'
     RUNNING_FAILED = 'running_failed'
 
-    # Configuring statuses: steps run on an installed agent on demand (shell, personality)
+    # Configuring statuses: steps run on an installed agent on demand (shell, personality, tools)
     CONFIGURING_INITIALIZED = 'configuring_initialized'
     CONFIGURING_GET_AGENT_PATH = 'configuring_get_agent_path'
     CONFIGURING_GET_AGENT_DATA = 'configuring_get_agent_data'
     CONFIGURING_AGENT_CREATED = 'configuring_agent_created'
     CONFIGURING_APPLIED_SHELL = 'configuring_applied_shell'
     CONFIGURING_APPLIED_PERSONALITY = 'configuring_applied_personality'
+    CONFIGURING_GRANTED_SHELL_ACCESS = 'configuring_granted_shell_access'
+    CONFIGURING_APPLIED_TOOLS = 'configuring_applied_tools'
     CONFIGURING_FAILED = 'configuring_failed'
+
+    # Login statuses: a device-code login to the agent's model provider
+    LOGIN_INITIALIZED = 'login_initialized'
+    LOGIN_GET_AGENT_PATH = 'login_get_agent_path'
+    LOGIN_GET_AGENT_DATA = 'login_get_agent_data'
+    LOGIN_AGENT_CREATED = 'login_agent_created'
+    LOGIN_STARTED = 'login_started'
+    LOGIN_WAITING = 'login_waiting'
+    LOGIN_COMPLETED = 'login_completed'
+    LOGIN_CANCELLED = 'login_cancelled'
+    LOGIN_NOT_PENDING = 'login_not_pending'
+    LOGIN_CHECKED = 'login_checked'
+    LOGIN_FAILED = 'login_failed'
+
+    # Refused at once: other work of the same agent, or another change, is running
+    AGENT_BUSY = 'agent_busy'

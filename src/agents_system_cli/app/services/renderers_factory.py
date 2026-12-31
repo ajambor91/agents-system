@@ -1,7 +1,6 @@
 from lib.configuration import Configuration
 from . import Renderer
 from . import RuntimeStatusRenderer
-from ..models import ApiResult
 from .help_renderer import HelpRenderer
 class RenderersFactory:
     _configuration: Configuration | None = None

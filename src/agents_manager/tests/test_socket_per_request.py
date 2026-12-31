@@ -94,8 +94,7 @@ class SocketPerRequestTests(unittest.TestCase):
                 self.run_agent("once")
         self.assertEqual(send.call_count, 1)
 
-    def test_handshake_only_checks_the_socket(self) -> None:
-        self.assertTrue(self.socket.connect())
+    def test_availability_is_the_presence_of_the_socket(self) -> None:
         self.assertTrue(self.socket.available)
 
 

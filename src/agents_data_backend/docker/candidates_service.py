@@ -70,9 +70,6 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
         self._candidates_state.clear()
         self.create_existing_state()
 
-    def get_existing_state(self) -> CandidatesState:
-        return self._candidates_state
-
     # ============================
     # CONTAINERS
     # ============================
@@ -98,11 +95,6 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
             service=service[1],
             candidate=candidate
         )
-
-    def get_existing_containers(
-        self
-    ) -> dict[str, ContainerCandidate]:
-        return self._candidates_state.containers
 
     def get_existing_container(
         self,
@@ -136,11 +128,6 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
             candidate=candidate
         )
 
-    def get_existing_volumes(
-        self
-    ) -> dict[str, VolumeCandidate]:
-        return self._candidates_state.volumes
-
     def get_existing_volume(
         self,
         name: str
@@ -173,11 +160,6 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
             candidate=candidate
         )
 
-    def get_existing_networks(
-        self
-    ) -> dict[str, NetworkCandidate]:
-        return self._candidates_state.networks
-
     def get_existing_network(
         self,
         name: str
@@ -209,11 +191,6 @@ class CandidatesService(CandidatesStateService, CandidatesInternal):
             service=service[1],
             candidate=candidate
         )
-
-    def get_existing_images(
-        self
-    ) -> dict[str, ImageCandidate]:
-        return self._candidates_state.images
 
     def get_existing_image(
         self,

@@ -11,6 +11,7 @@ from ..commands import (
     DockerRefreshCommand,
     DockerUpCommand,
     DockerStopCommand,
+    DockerRestartCommand,
     DockerRemoveCommand,
 )
 from .docker_service import DockerService
@@ -32,6 +33,7 @@ class AppService:
             DockerRefreshCommand(self._docker_service),
             DockerUpCommand(self._docker_service),
             DockerStopCommand(self._docker_service),
+            DockerRestartCommand(self._docker_service),
             DockerRemoveCommand(self._docker_service),
         ]
         self._commands = {command.name: command for command in commands}
@@ -52,7 +54,8 @@ class AppService:
             result = command.execute(flags or {})
             if not isinstance(result, dict):
                 raise TypeError("Requested action returns unknown type")
-            return result
+            # The stack reports units that did not start in "failed"; the command did not do its work then.
+            return {"status": "failed" if result.get("failed") else "completed", **result}
         except Exception as exc:
             LOGGER.exception("Backend action failed: action=%s", method_name)
             return {

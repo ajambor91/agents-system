@@ -1,17 +1,27 @@
+# Ports are published on 127.0.0.1 only: Redis has no password and Docker
+# publishes past the host firewall. Containers reach each other by service name.
 services:
   app-data:
     build: 
       context: .
       dockerfile: app-data/Dockerfile
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - REDIS_CACHE_URL=redis://redis-cache:6379
       - MONGO_URL=mongodb://root:example@mongodb:27017/appdb?authSource=admin
       - MESSAGE_CACHE_TTL_SECONDS=604800
     depends_on:
-      - redis-cache
-      - mongodb
+      redis-cache:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3000/health | grep -q '\"status\":\"ok\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
     networks:
       - backend-network
 
@@ -20,13 +30,15 @@ services:
       context: .
       dockerfile: app-comm/Dockerfile
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     environment:
       - REDIS_STREAM_URL=redis://redis-streams:6380
       - APP_DATA_URL=http://app-data:3000
     depends_on:
-      - redis-streams
-      - app-data
+      redis-streams:
+        condition: service_healthy
+      app-data:
+        condition: service_healthy
     networks:
       - backend-network
 
@@ -35,14 +47,15 @@ services:
       context: .
       dockerfile: app-sync/Dockerfile
     ports:
-      - "3002:3002"
+      - "127.0.0.1:3002:3002"
     volumes:
       - ./shared-data:/app/shared-data 
     environment:
       - REDIS_STREAM_URL=redis://redis-streams:6380
       - APP_DATA_URL=http://app-data:3000
     depends_on:
-      - redis-streams
+      redis-streams:
+        condition: service_healthy
     networks:
       - backend-network
 
@@ -50,7 +63,13 @@ services:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "500mb", "--maxmemory-policy", "allkeys-lru"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
     networks:
       - backend-network
 
@@ -58,7 +77,13 @@ services:
     image: redis:7-alpine
     command: ["redis-server", "--port", "6380", "--save", "", "--appendonly", "no", "--maxmemory", "500mb", "--maxmemory-policy", "noeviction"]
     ports:
-      - "6380:6380"
+      - "127.0.0.1:6380:6380"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "6380", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
     networks:
       - backend-network
 
@@ -69,7 +94,13 @@ services:
       - MONGO_INITDB_ROOT_PASSWORD=example
       - MONGO_INITDB_DATABASE=appdb
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
     volumes:
       - mongodb_data:/data/db
     networks:

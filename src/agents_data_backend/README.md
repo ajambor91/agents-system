@@ -5,12 +5,16 @@ Generyczny menedżer stacka Docker. Utrzymuje Dockera w stanie opisanym przez
 i monitoruje jego stan. Usługa nie wie, co uruchamia: trwałość danych, polityki
 pamięci czy healthchecki są treścią pliku compose, a nie kodu.
 
+Porty są publikowane tylko na `127.0.0.1`: Redis nie ma hasła, a Docker omija
+zaporę hosta. Usługi, na które czekają inne, mają healthcheck i warunek
+`service_healthy`.
+
 Plan migracji usług danych: [COMMUNICATION_STACK_MERGE.md](../../COMMUNICATION_STACK_MERGE.md).
 
 ## Uruchamianie
 
 - Runtime ładuje `DataBackendApplication` z [`meta.json`](meta.json)
-  (`app.application`); moduł ma `"runtime": ["main"]` w katalogu modułów.
+  (`app.application`) we własnym runtime roota (niżej).
 - Gdy runtime jest niedostępny, `agents_system_cli` ładuje
   `get_main_app(configuration)` z [`__main__.py`](__main__.py).
 - `python3 -m agents_data_backend` wypisuje opis modułu w JSON.
@@ -47,14 +51,23 @@ działa, komenda zwraca błąd, ale runtime startuje normalnie.
 | `docker_refresh --run` | Ponownie wczytuje compose, skanuje Dockera i zwraca status. |
 | `docker_up --run [--recreate] [--health-timeout S]` | Tworzy brakujące zasoby, uruchamia zatrzymane kontenery; `--recreate` odtwarza zmienione. Można wołać wielokrotnie. |
 | `docker_stop --run [--timeout S]` | Zatrzymuje kontenery stacka w odwrotnej kolejności zależności. |
+| `docker_restart --run [--service NAZWA[,NAZWA]] [--timeout S] [--health-timeout S]` | Restartuje kontenery stacka albo wskazane usługi compose: zależne zatrzymuje pierwsze, zależności uruchamia pierwsze. Zatrzymane uruchamia, niczego nie tworzy. |
 | `docker_remove --force [--timeout S]` | Usuwa kontenery i sieci stacka. Wolumeny i obrazy zostają. |
 
 `asystem` kieruje komendę bez flag do pomocy, dlatego każda komenda ma
 wymaganą flagę wyzwalającą (`--show`, `--run`, `--force`), jak `agents_manager list --show`.
 
+Wynik `docker_restart` to `restarted`, `started` (były zatrzymane), `failed`
+z powodem i `health`. Nieznana, obca albo nieutworzona usługa przerywa komendę,
+zanim cokolwiek stanie; tak samo usługa, której zależność nie działa i nie jest
+na liście. Kontener, którego nie da się zatrzymać, nie blokuje ponownego
+uruchomienia pozostałych.
+
 Każda komenda ma osobną klasę w [`app/commands/`](app/commands/), a
 `AppService` wybiera ją po nazwie. Wynik jest zawsze obiektem JSON; błąd ma
-postać `{"status": "failed", "action", "error", "details"}`.
+postać `{"status": "failed", "action", "error", "details"}`. Status `failed` ma też
+wynik, w którym któryś kontener nie wstał (lista `failed`); pozostałe mają
+`completed`. Komendy tego modułu idą po kolei.
 
 ## Własność zasobów
 
@@ -91,7 +104,7 @@ Z klientem Dockera rozmawia wyłącznie `DockerUnitsService`.
 ## Testy
 
 ```bash
-cd src && python3 -m unittest agents_data_backend.tests.test_docker_stack agents_data_backend.tests.test_application agents_data_backend.tests.test_docker_runtime
+python3 internal_scripts/run_tests.py --level all agents_data_backend
 ```
 
 Testy używają generycznego compose (`alpha`/`beta`) i atrapy Dockera w pamięci

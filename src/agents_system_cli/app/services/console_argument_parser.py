@@ -1,17 +1,15 @@
 """Separate console options from manifest-defined application arguments."""
 from collections.abc import Sequence
-from typing import Any
 
 from ..exceptions import ApiError
 from ..models import ConsoleArguments
-from  lib.modules_catalog import ModulesCatalog, Module, Command, Flag
+from lib.modules_catalog import Flag, ModulesCatalog
 
 MODE_FLAGS = {
     "--human": "human",
     "--human-raw": "human-raw",
     "--agent": "agent",
     "--json": "json",
-    "--interactive": "interactive",
 }
 
 

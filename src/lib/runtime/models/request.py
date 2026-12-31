@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -24,6 +25,7 @@ class Request:
         self._request_id = body["request_id"]
         self._metadata = body.get("metadata", {})
         self._peer: PeerCredentials | None = None
+        self._is_caller_gone: Callable[[], bool] | None = None
 
     @property
     def operation(self) -> str:
@@ -49,6 +51,15 @@ class Request:
     def bind_peer(self, peer: PeerCredentials | None) -> None:
         """Called by the request handler with the connection's SO_PEERCRED."""
         self._peer = peer
+
+    @property
+    def caller_gone(self) -> bool:
+        """Whether the caller has closed its connection, so that nobody waits for the response."""
+        return self._is_caller_gone is not None and self._is_caller_gone()
+
+    def bind_caller_check(self, is_caller_gone: Callable[[], bool]) -> None:
+        """Called by the request handler, which owns the connection."""
+        self._is_caller_gone = is_caller_gone
 
     @staticmethod
     def _validate(body: dict[str, Any]) -> None:

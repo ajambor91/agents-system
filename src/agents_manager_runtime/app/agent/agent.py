@@ -1,20 +1,23 @@
 from __future__ import annotations
 
-from typing import Any, TYPE_CHECKING
 from pathlib import Path
-from ..models import MarkdownFile
+import re
+from typing import Any
+
 from ..enums import AgentStatus
-if TYPE_CHECKING:
-    from ..services.loader_data_service import LoaderDataService
+
+
 class Agent:
+    """An agent definition: a validated config.json and the paths of one operation on it."""
+
+    # The name becomes a Linux account, a home directory, a data directory and a file in sudoers.d.
+    ACCOUNT_NAME = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
     STATUS: AgentStatus
-    _PERSONALITIES_DIR = "personality"
-    _DEFAULT_GATEWAY_HOST: str = "127.0.0.1"
-    _DEFAULT_GATEWAY_PORT: int = 18789 
     _DEFAULT_HOME_PARENT = "/home"
     _MANIFEST_KIND: str = "agent-config"
     _SCHEMA_VERSION: int = 1
-    # No shell in config.json: the installer applies the configured agents-shell (AGENTS_SHELL_PATH).
+    # With "shell_access": true and no "shell" in config.json the agent gets the configured
+    # agents-shell (AGENTS_SHELL_PATH); without the grant it gets no shell at all.
     _DEFAULT_SHELL: str | None = None
     _REQUIRED_FIELDS: list[str] = [
         "schema_version", 
@@ -23,7 +26,6 @@ class Agent:
         "user", 
         "model"
     ]
-    _allow_creation = False
     _agent_name: str
     _agent_source_dir: str
     _agent_source_dir_path: Path | None = None
@@ -35,20 +37,11 @@ class Agent:
     _agent_home: str
     _agent_group: str
     _shell: str | None
-    _agent_rc: str
-    _default: bool
-    _gateway_host: str
-    _gateway_port: int
     _tools: dict[str, Any] = {}
-    _bootstrap: dict[str, Any] = {}
-    _execution: dict[str, Any] = {}
-    _markdown_files: dict[str, MarkdownFile] = {}
+    _shell_access: bool = False
+
     def __new__(cls, *args, **kwargs):
-        if not cls._allow_creation:
-            raise TypeError(
-                "Cannot create agent use Agent.create()."
-            )
-        return super().__new__(cls)
+        raise TypeError("Cannot create agent use Agent.create().")
 
     def __init__(self, source_dir: str,data: str):
         self.STATUS = AgentStatus.INSTALLING_INITIALIZED
@@ -60,18 +53,28 @@ class Agent:
         
     @classmethod
     def create(cls, source_dir: str, data: dict[str, Any]) -> "Agent":
-        try:
-            cls._allow_creation = True
-            instance = cls(source_dir,data)
-        finally:
-            cls._allow_creation = False
+        # Past __new__ without a flag on the class: requests create agents in several threads.
+        instance = object.__new__(cls)
+        instance.__init__(source_dir, data)
         return instance
 
-    def _validate(self, data: dict[str, Any]) -> bool :
+    def _validate(self, data: dict[str, Any]) -> bool:
+        if not isinstance(data, dict):
+            raise ValueError("Config must be a JSON object")
         for field in self._REQUIRED_FIELDS:
             if not data.get(field):
-                raise Exception(f"Config does not contain all required fields! Field: {field}")
+                raise ValueError(f"Config does not contain all required fields! Field: {field}")
+        if data["schema_version"] != self._SCHEMA_VERSION or data["kind"] != self._MANIFEST_KIND:
+            raise ValueError(f"Config must be {self._MANIFEST_KIND} in schema version {self._SCHEMA_VERSION}")
+        if not isinstance(data["name"], str) or not self.ACCOUNT_NAME.fullmatch(data["name"]):
+            raise ValueError(f"Agent name must be a valid Linux account name: {data['name']!r}")
+        home = data.get("home")
+        if home and (not isinstance(home, str) or not Path(home).is_absolute() or ".." in Path(home).parts):
+            raise ValueError(f"Agent home must be an absolute path without '..': {home!r}")
+        if not isinstance(data.get("shell_access", False), bool):
+            raise ValueError(f"Agent shell_access must be true or false: {data['shell_access']!r}")
         return True
+
     def update_status(self, status: AgentStatus) -> None:
         self.STATUS = status
 
@@ -111,6 +114,14 @@ class Agent:
     def get_agent_model(self) -> str:
         return self._model
 
+    def get_agent_tools(self) -> dict[str, Any]:
+        """The "tools" section of config.json (tool policy for the agent runtime)."""
+        return dict(self._tools) if isinstance(self._tools, dict) else {}
+
+    def has_shell_access(self) -> bool:
+        """Whether config.json grants the agent agents-shell; without it the agent runs no commands."""
+        return self._shell_access
+
     def get_agent_shell(self) -> str | None:
         """Shell from config.json, or None for the configured default."""
         return self._shell
@@ -127,24 +138,10 @@ class Agent:
         self._agent_home = agent_home if data.get('home') else f"{self._DEFAULT_HOME_PARENT}/{self._agent_name}"
         agent_group = data.get('group')
         self._agent_group = agent_group if agent_group else self._agent_name
-        self._default = data.get('default')
         self._model = data.get('model')
-        gateway_host = data.get('gateway_host') if data.get('gateway_host') else self._DEFAULT_GATEWAY_HOST
-        gateway_port = data.get('gateway_port') if data.get('gateway_port') else self._DEFAULT_GATEWAY_PORT
-        self._gateway_host = gateway_host
-        self._gateway_port = gateway_port
         self._agent_source_dir = agent_source_dir
         shell =  data.get("shell")
         self._shell = shell if shell else self._DEFAULT_SHELL
-        if data.get('execution'):
-            self._execution = data.get('execution')
-        if data.get("bootstrap"):
-            self._bootstrap = data.get("bootstrap")
+        self._shell_access = data.get("shell_access", False)
         if data.get("tools"):
             self._tools = data.get("tools")
-
-
-        
-
-
-    

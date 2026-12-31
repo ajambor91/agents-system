@@ -149,7 +149,10 @@ Pozostałe stałe katalogi aplikacji to:
   wysłał (`SO_PEERCRED`), z rozszerzalną polityką `CommandPolicy`. Klient
   `src/agents_shell/client/agents_shell.py` jest samodzielny (stdlib), bo
   instalator kopiuje go poza katalog aplikacji jako login shell agentów
-  (`AGENTS_SHELL_PATH`, wpis w `/etc/shells`).
+  (`AGENTS_SHELL_PATH`, wpis w `/etc/shells`). Adapter MCP
+  `src/agents_shell/mcp/agents_shell_mcp.py` (też stdlib, instalowany jako
+  `AGENTS_SHELL_MCP_PATH`) daje turom agenta jedyne narzędzie poleceń
+  `shell_exec`; podpina go `agents_manager_runtime` (`ToolsService`).
 
 `agents_system_cli` jest zaimplementowanym adapterem interfejsu i nigdy nie wykonuje
 logiki domenowej bezpośrednio. Ładuje `asystem.app.json` oraz pliki

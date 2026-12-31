@@ -13,7 +13,7 @@ from lib.json_loader import JsonLoader
 from .models import DataClass
 from . import InstanceManager
 from . import RuntimeApiWrapper
-from lib.modules_catalog import ModulesFactory, ModulesCatalog
+from lib.modules_catalog import ModulesFactory
 from .state_provider import StateProvider
 LOGGER = logging.getLogger(__name__)
 

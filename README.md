@@ -166,11 +166,13 @@ sudo ./install/install.sh --yes --mode dev --invoker "$USER"
 For lightweight checks, if dependencies are installed:
 
 ```bash
-python3 -m compileall -q src tests
-PYTHONPATH=src python3 -m unittest discover -s tests -v
+python3 internal_scripts/run_tests.py               # level 1: the most important tests
+python3 internal_scripts/run_tests.py --level 2     # level 2: rare inputs, wording, presentation
+python3 internal_scripts/run_tests.py --level all
+python3 internal_scripts/run_tests.py agents_shell  # only files whose path contains the text
 ```
 
-These are diagnostic commands, **not a currently guaranteed passing test suite**. Some package-local tests and older test contracts require separate attention.
+The level is the file name: `test_*.py` or `extra_*.py` in a `tests/` directory. Every file runs in its own process, several at a time. The tests need no root, Docker daemon, OpenClaw, or installed system; what they replace with fakes (`runuser`, `userdel`, Docker, OpenClaw) is not covered by them.
 
 To inspect the experimental container configuration without starting services:
 

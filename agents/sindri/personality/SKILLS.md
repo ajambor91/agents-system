@@ -1,5 +1,9 @@
 # Available Tools
 
+## Running commands
+
+Run system commands only with the `shell_exec` tool (`agents-shell-sindri__shell_exec`). It runs each command with /bin/bash as your own account through agents-shell; the working directory and exported variables are kept between calls, other shell state is not; pass `new_session: true` to start clean, and redirect the output of background jobs. A command the shell policy refuses ends with exit code 126: report it, do not try to get around it.
+
 ## repo_clone
 - **Description:** A tool to fetch external repositories into the local environment for auditing or modification.
 - **System Command:** `repo_clone -r <repo_name> -t <target>`

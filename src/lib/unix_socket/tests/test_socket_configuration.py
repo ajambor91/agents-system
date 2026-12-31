@@ -1,72 +1,29 @@
-"""Exercise the restored ABC in isolation from broken package imports."""
-
-import importlib.util
-import unittest
+"""Connection settings: held as given, checked before a connection is opened."""
 from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from lib.unix_socket import SocketConfiguration
+from lib.unix_socket.transport import UnixSocketTransport
 
 
-# Direct loading is intentional: package import failures are tested separately
-# by test_public_contract, without substituting any production dependencies.
-SOURCE = Path(__file__).resolve().parents[1] / 'abstract/models/configuration.py'
-spec = importlib.util.spec_from_file_location('socket_configuration_contract', SOURCE)
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-AbstractSocketConfiguration = module.AbstractSocketConfiguration
-
-
-class ConfigurationContractTests(unittest.TestCase):
-    def test_base_cannot_be_instantiated(self):
+class SocketConfigurationTests(unittest.TestCase):
+    def test_every_setting_is_required_and_read_only(self):
+        settings = SocketConfiguration(Path('/tmp/app.sock'), 0.25, None, 1024)
+        self.assertEqual((settings.socket_path, settings.connect_timeout, settings.request_timeout,
+                          settings.maximum_response_bytes), (Path('/tmp/app.sock'), 0.25, None, 1024))
         with self.assertRaises(TypeError):
-            AbstractSocketConfiguration()
+            SocketConfiguration(Path('/tmp/app.sock'))
+        with self.assertRaises(AttributeError):
+            settings.socket_path = Path('/tmp/other.sock')
 
-    def test_every_setting_is_required(self):
-        implementations = {
-            'socket_path': property(lambda self: Path('/tmp/app.sock')),
-            'connect_timeout': property(lambda self: 0.25),
-            'request_timeout': property(lambda self: 15.0),
-            'maximum_response_bytes': property(lambda self: 1024),
-        }
-        for missing in implementations:
-            with self.subTest(missing=missing):
-                incomplete = type('IncompleteConfiguration', (AbstractSocketConfiguration,), {
-                    key: value for key, value in implementations.items() if key != missing
-                })
-                with self.assertRaises(TypeError):
-                    incomplete()
+    def test_impossible_settings_are_refused_before_connecting(self):
+        for connect, request, limit in ((1, 1, 0), (1, 1, -5), (-1, 1, 10), (1, -0.1, 10)):
+            with self.subTest(connect=connect, request=request, limit=limit), self.assertRaises(ValueError):
+                UnixSocketTransport().connect(SocketConfiguration('/nonexistent/app.sock', connect, request, limit))
 
-    def test_application_owns_data_without_validation_or_serialization_methods(self):
-        class ApplicationConfiguration(AbstractSocketConfiguration):
-            def __init__(self, path, connect_timeout, request_timeout, limit):
-                self._path = Path(path)
-                self._connect_timeout = connect_timeout
-                self._request_timeout = request_timeout
-                self._limit = limit
 
-            @property
-            def socket_path(self):
-                return self._path
-
-            @property
-            def connect_timeout(self):
-                return self._connect_timeout
-
-            @property
-            def request_timeout(self):
-                return self._request_timeout
-
-            @property
-            def maximum_response_bytes(self):
-                return self._limit
-
-        first = ApplicationConfiguration('/tmp/first.sock', None, None, 1024)
-        second = ApplicationConfiguration('/tmp/second.sock', 0.5, 5.0, 2048)
-        self.assertEqual(first.socket_path, Path('/tmp/first.sock'))
-        self.assertIsNone(first.connect_timeout)
-        self.assertIsNone(first.request_timeout)
-        self.assertEqual(first.maximum_response_bytes, 1024)
-        self.assertEqual(second.socket_path, Path('/tmp/second.sock'))
-        self.assertEqual(second.connect_timeout, 0.5)
-        self.assertEqual(second.request_timeout, 5.0)
-        self.assertEqual(second.maximum_response_bytes, 2048)
-        for name in ('validate', 'to_mapping', 'from_mapping'):
-            self.assertFalse(hasattr(first, name))
+if __name__ == '__main__':
+    unittest.main()

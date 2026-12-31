@@ -2,13 +2,15 @@ from .system_service import SystemService
 from .temp_files_service import TempFilesService
 from .app_data_service import AppDataService
 from .shell_service import ShellService
+from .tools_service import ToolsService
 from ..agent import AgentOpenclaw, Agent
 from ..ports import AgentRuntimeInstallAll
 from ..enums import AgentStatus
 from ..models import AgentDTO
-from ..exceptions import AgentLeftoversError
+from ..exceptions import AgentBusyError, AgentLeftoversError
 from lib.configuration import Configuration
 from pathlib import Path
+from collections.abc import Callable
 import logging
 import pwd
 
@@ -21,25 +23,39 @@ class InstallerService:
     _agents_runtime:  AgentRuntimeInstallAll
     _app_data_service: AppDataService
     _shell_service: ShellService
+    _tools_service: ToolsService
     _configuration: Configuration
 
-    def __init__(self, configuration: Configuration, temp_service: TempFilesService, system_service: SystemService, agent_runtime: AgentRuntimeInstallAll, app_data: AppDataService, shell_service: ShellService):
+    def __init__(self, configuration: Configuration, temp_service: TempFilesService, system_service: SystemService, agent_runtime: AgentRuntimeInstallAll, app_data: AppDataService, shell_service: ShellService, tools_service: ToolsService):
         self._temp_service = temp_service
         self._shell_service = shell_service
+        self._tools_service = tools_service
         self._system_service = system_service
         self._agents_runtime = agent_runtime
         self._app_data_service = app_data
         self._configuration = configuration
 
-    def install(self, path: str, force: bool) -> AgentDTO:
+    def install(self, path: str, force: bool, name: str | None = None,
+                claim: Callable[[str], None] = lambda name: None) -> AgentDTO:
+        """name, when given, must be the name from config.json: a guard against a wrong path.
+
+        claim(name of the agent) is called before the first change and raises
+        when the agent is busy.
+        """
         status = AgentStatus.INSTALLING_UNINITIALIZED
         agent: Agent | None = None
         moved_aside: list[str] = []
         try:
+            if not Path(path).is_absolute():
+                # Relative to this root service, not to the directory of the caller.
+                raise ValueError(f"Ścieżka agenta musi być bezwzględna: {path}")
             agent_config = self._app_data_service.get_agent_data(path)
             status = AgentStatus.INSTALLING_LOAD_AGENT_DATA
             agent = AgentOpenclaw.create(path, agent_config)
             agent.update_status(AgentStatus.INSTALLING_CHECKING_AGENT_EXISTS)
+            if name and name != agent.get_agent_name():
+                raise ValueError(f"W {path} jest agent {agent.get_agent_name()}, a nie {name}")
+            claim(agent.get_agent_name())
             if self._app_data_service.is_agent_exists(agent.get_agent_name()):
                 raise Exception("Agent exists")
             # Still in CHECKING_AGENT_EXISTS: a failure here needs no cleanup.
@@ -61,7 +77,7 @@ class InstallerService:
                 self._shell_service.no_login_shell()
                 )
             agent.update_status(AgentStatus.INSTALLING_USER_CREATED)
-            self._system_service.set_dir_privs(agent.get_home_path(),agent.get_agent_name(), 'adam')
+            self._system_service.set_dir_privs(agent.get_home_path(), agent.get_agent_name(), self._tools_service.gateway_user())
             agent.update_status(AgentStatus.INSTALLING_SET_PRIV)
             self._agents_runtime.add_agent(agent.get_agent_name(),agent.get_agent_home(), agent.get_agent_model(), force)
             agent.update_status(AgentStatus.INSTALLING_AGENBT_RUNTIME_INSTALLED)
@@ -72,12 +88,19 @@ class InstallerService:
             agent.update_status(AgentStatus.INSTALLING_REMOVED_TEMP)
             self._app_data_service.add_agent_data(agent.get_agent_name(), agent.get_agent_target_path())
             agent.update_status(AgentStatus.INSTALLING_ENTRY_ADDED)
-            self._system_service.link_agent_files(f"{agent.get_lib_path()}/{type(self._configuration).AGENT_PERSONALITY_DIR_NAME}",agent.get_home_path(), "md")
+            # Copies, not links: OpenClaw does not read workspace files that are symlinks.
+            self._system_service.copy_agent_files(f"{agent.get_lib_path()}/{type(self._configuration).AGENT_PERSONALITY_DIR_NAME}", agent.get_home_path(), "md")
             agent.update_status(AgentStatus.INSTALLING_LINKED_AGENT_PERSONALITY_FILES)
-            self._shell_service.apply_shell(agent.get_agent_name(), self._shell_service.shell_for(agent))
+            self._shell_service.set_login_shell(agent)
             agent.update_status(AgentStatus.INSTALLING_APPLIED_SHELL)
+            # Agent turns reach agents-shell only through the MCP adapter, started as the agent,
+            # and only when config.json grants it ("shell_access": true).
+            self._shell_service.set_shell_access(agent, self._tools_service.gateway_user())
+            agent.update_status(AgentStatus.INSTALLING_GRANTED_SHELL_ACCESS)
             self._agents_runtime.apply_identity(agent.get_agent_name(), agent.get_agent_home())
             agent.update_status(AgentStatus.INSTALLING_APPLIED_PERSONALITY)
+            self._tools_service.apply(agent)
+            agent.update_status(AgentStatus.INSTALLING_APPLIED_TOOLS)
             self._system_service.link_agent_files(f"{agent.get_lib_path()}/{type(self._configuration).AGENT_SCRIPTS_SOURCE_DIR_NAME}",f"{agent.get_home_path()}/{type(self._configuration).AGENT_SCRIPTS_SOURCE_DIR_NAME}", "js")
             agent.update_status(AgentStatus.INSTALLING_LINKED_AGENT_SCRIPTS_FILES)
             agent.update_status(AgentStatus.INSTALLING_INSTALLED)
@@ -87,12 +110,15 @@ class InstallerService:
                 home=agent.get_home_path(),
                 group=agent.get_agent_group(),
                 shell=self._shell_service.shell_for(agent),
+                shell_access=agent.has_shell_access(),
                 source_dir_path=agent.get_agent_source_dir_path(),
                 temp_path=agent.get_agent_temp_path(),
                 target_path=agent.get_agent_target_path(),
                 moved_aside=moved_aside or None,
                 exceptions=None
             )
+        except AgentBusyError:
+            raise  # refused before any change: not a failed installation, nothing to clean up
         except Exception as e:
             if isinstance(agent, Agent):
                 status = agent.get_status() if agent.get_status() else status

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 @dataclass(slots=True)
 class ModuleData:
     module_name: str
-    reunning: bool = False
+    running: bool = False
     description: str = ""
 
 

@@ -33,5 +33,10 @@ class StackManagerApi(ABC):
         pass
 
     @abstractmethod
+    def restart(self, services: list[str] | None = None, timeout: int | None = None,
+                health_timeout: int | None = None) -> dict[str, Any]:
+        pass
+
+    @abstractmethod
     def remove(self, timeout: int | None = None) -> dict[str, Any]:
         pass

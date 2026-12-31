@@ -10,7 +10,7 @@
     {
       "name": "shell_exec",
       "description": "Wykonuje polecenie przez /bin/bash jako użytkownik wywołujący (tożsamość z SO_PEERCRED) i zwraca kod wyjścia, stdout i stderr.",
-      "usage": "asystem agents_shell shell_exec --command COMMAND [--cwd DIR] [--timeout SECONDS]",
+      "usage": "asystem agents_shell shell_exec --command COMMAND [--cwd DIR] [--timeout SECONDS] [--session ID]",
       "implementation_status": "implemented",
       "timeout_seconds": 3660,
       "flags": [
@@ -30,7 +30,7 @@
           "short": null,
           "long": "--cwd",
           "aliases": [],
-          "description": "Katalog roboczy (ścieżka bezwzględna); domyślnie katalog domowy użytkownika. Zmiana katalogu odbywa się już z uprawnieniami użytkownika.",
+          "description": "Katalog roboczy (ścieżka bezwzględna); domyślnie katalog sesji, a bez sesji katalog domowy użytkownika. Zmiana katalogu odbywa się już z uprawnieniami użytkownika.",
           "usage": "--cwd DIR",
           "takes_value": true,
           "type": "string",
@@ -45,6 +45,17 @@
           "usage": "--timeout SECONDS",
           "takes_value": true,
           "type": "integer",
+          "required": false
+        },
+        {
+          "name": "session",
+          "short": null,
+          "long": "--session",
+          "aliases": [],
+          "description": "Identyfikator sesji (1–64 znaki: litery, cyfry, „.”, „_”, „-”). Polecenia z tym samym identyfikatorem i tym samym kontem zachowują katalog i zmienne eksportowane. Wymaga działającego runtime powłoki.",
+          "usage": "--session ID",
+          "takes_value": true,
+          "type": "string",
           "required": false
         }
       ]

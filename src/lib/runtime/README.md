@@ -5,8 +5,8 @@ Silnik procesów runtime. Każdy proces ma własny katalog `runtime/` i składa
 
 | Proces | Użytkownik | Socket | Dispatcher |
 | --- | --- | --- | --- |
-| `_runtime` | `USER_SYSTEM` | `SYSTEM_AGENT_RUNTIME_SOCKET` | `RuntimeDispatcher` (wiele instancji, wybór po `module_name`) |
-| `agents_manager_runtime` | root | `SYSTEM_AGENT_MANAGER_RUNTIME_SOCKET`, grupa `USER_GROUP` | `ApplicationDispatcher` |
+| `_runtime` | `USER_SYSTEM` | `SYSTEM_AGENT_RUNTIME_SOCKET` | `RuntimeDispatcher` (wiele instancji, wybór po `module_name`, osobna pula 32 wątków na instancję) |
+| `agents_manager_runtime` | root | `SYSTEM_AGENT_MANAGER_RUNTIME_SOCKET`, grupa `USER_GROUP` | `ApplicationDispatcher` (`max_workers=16`) |
 | `agents_data_backend.runtime` | root | `SYSTEM_DOCKER_RUNTIME_SOCKET`, grupa `USER_GROUP` | `ApplicationDispatcher` |
 | `agents_shell.runtime` | root | `SYSTEM_SHELL_RUNTIME_SOCKET`, grupa `USER_GROUP` | `ApplicationDispatcher` (`max_workers=8`, `runtime_context=True`) |
 
@@ -15,8 +15,16 @@ Silnik procesów runtime. Każdy proces ma własny katalog `runtime/` i składa
   `on_started` działa po związaniu socketu, przed obsługą żądań.
 - `Runtime.for_application(app, settings, max_workers=1, runtime_context=False)`
   — runtime jednej aplikacji: wywołuje `payload["method"]` z `kwargs`; nazwy
-  z `_` są odrzucane. Domyślnie jeden wątek (żądania po kolei);
-  `max_workers > 1` pozwala na współbieżność.
+  z `_` są odrzucane. Domyślnie jeden wątek (żądania po kolei). Przy
+  `max_workers > 1` żądania idą równolegle, a aplikacja sama pilnuje, co nie
+  może iść naraz.
+- `RequestExecutor` — ograniczona pula wątków obu dispatcherów. Żądanie, którego
+  nadawca rozłączył się, zanim zwolnił się wątek, wypada z kolejki i się nie
+  wykona. Rozpoczęta akcja zawsze dochodzi do końca. Nadawca, który zamknął
+  tylko swoją stronę zapisu, nadal dostaje odpowiedź.
+- Zatrzymanie: runtime przestaje przyjmować żądania, czekające dostają błąd
+  `RUNTIME_STOPPING`, a rozpoczęte się kończą. Pod systemd sygnał dostają też
+  procesy potomne, a po `TimeoutStopSec` (30 s) usługa jest zabijana.
 - Tożsamość klienta: handler odczytuje `SO_PEERCRED` przy połączeniu i wiąże
   ją z żądaniem (`Request.peer`, `PeerCredentials(pid, uid, gid)`). Wartości
   nie da się podać w treści żądania.

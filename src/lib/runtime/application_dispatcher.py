@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import logging
-import threading
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from .abstract import AbstractRuntimeDispatcher
 from .exceptions import RuntimeDispatchError
 from .models import Request
+from .request_executor import RequestExecutor
 
 LOGGER = logging.getLogger(__name__)
 
@@ -20,7 +19,8 @@ RUNTIME_CONTEXT_KWARG = "_runtime"
 class ApplicationDispatcher(AbstractRuntimeDispatcher):
     """Run payload["method"] on the application in a worker pool.
 
-    With max_workers=1 (the default) requests execute one at a time, in order.
+    With max_workers=1 (the default) requests execute one at a time, in order;
+    with more the application itself keeps apart what must not run together.
     module_name is ignored. Names starting with "_" are never callable through
     the socket.
 
@@ -37,12 +37,9 @@ class ApplicationDispatcher(AbstractRuntimeDispatcher):
         max_workers: int = 1,
         runtime_context: bool = False,
     ) -> None:
-        if max_workers < 1:
-            raise ValueError("max_workers must be at least 1")
         self._application = application
         self._runtime_context = runtime_context
-        self._lock = threading.RLock()
-        self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix=thread_name)
+        self._executor = RequestExecutor(max_workers=max_workers, thread_name=thread_name)
 
     def dispatch(self, request: Request) -> Any:
         method_name = request.payload.get("method")
@@ -62,18 +59,7 @@ class ApplicationDispatcher(AbstractRuntimeDispatcher):
         if not callable(action):
             raise RuntimeDispatchError("NOT_CALLABLE", f"Attribute is not callable: {method_name}")
 
-        with self._lock:
-            future = self._executor.submit(action, **kwargs)
-        try:
-            return future.result()
-        except Exception as exc:
-            LOGGER.exception("Runtime action failed: method=%s", method_name)
-            raise RuntimeDispatchError(
-                "ACTION_FAILED",
-                f"Action failed: {method_name}",
-                details={"exception": type(exc).__name__, "message": str(exc)},
-            ) from exc
+        return self._executor.execute(request, method_name, action, kwargs)
 
     def shutdown(self, *, wait: bool = True) -> None:
-        with self._lock:
-            self._executor.shutdown(wait=wait, cancel_futures=True)
+        self._executor.shutdown(wait=wait)

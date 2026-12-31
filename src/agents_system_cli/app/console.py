@@ -9,8 +9,8 @@ from . import AgentsSystemCLI
 from .exceptions import ApiError
 from .models import ApiResult
 
-
 from lib.logging_config import configure_logging
+from lib.unix_socket.exceptions import UnixSocketException
 
 
 class Console:
@@ -32,8 +32,10 @@ class Console:
 
     @classmethod
     def main(cls, arguments: Sequence[str] | None = None) -> int:
-        configure_logging("agents-system-cli")
+        configure_logging("agents-system-cli", default_level="WARNING")
         try:
             return cls.emit(cls.execute(arguments))
         except ApiError as exc:
             return cls.emit(ApiResult(exit_code=exc.exit_code, stderr=f"Błąd: {exc}\n"))
+        except UnixSocketException as exc:
+            return cls.emit(ApiResult(exit_code=1, stderr=f"Błąd: nie można połączyć się z runtime: {exc}\n"))

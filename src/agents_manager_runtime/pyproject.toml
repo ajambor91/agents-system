@@ -18,8 +18,15 @@ package-dir = { agents_manager_runtime = "." }
 packages = [
     "agents_manager_runtime",
     "agents_manager_runtime.app",
+    "agents_manager_runtime.app.adapters",
     "agents_manager_runtime.app.agent",
+    "agents_manager_runtime.app.enums",
+    "agents_manager_runtime.app.exceptions",
+    "agents_manager_runtime.app.models",
+    "agents_manager_runtime.app.open_claw",
+    "agents_manager_runtime.app.ports",
     "agents_manager_runtime.app.services",
+    "agents_manager_runtime.runtime",
 ]
 include-package-data = false
 

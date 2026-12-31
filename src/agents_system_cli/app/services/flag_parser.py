@@ -1,6 +1,7 @@
 """Validate and parse manifest-defined command flags."""
 
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 from ..exceptions import ApiError
@@ -87,17 +88,48 @@ class FlagParser:
 
             index += 1
 
-        FlagParser._apply_defaults(
-            command,
-            parsed_flags,
-        )
-
+        # Before the defaults: "required, default false" (--run, --force) means
+        # the user has to give the flag, so a default must not satisfy it.
         FlagParser._validate_required(
             command,
             parsed_flags,
         )
 
+        FlagParser._validate_exclusive_groups(
+            command,
+            parsed_flags,
+        )
+
+        FlagParser._apply_defaults(
+            command,
+            parsed_flags,
+        )
+
         return parsed_flags
+
+    @staticmethod
+    def _validate_exclusive_groups(
+        command: Command,
+        parsed_flags: list[Flag],
+    ) -> None:
+        """The same rule as in the help of the command: how many flags of a group to give."""
+        given = {flag.name for flag in parsed_flags}
+
+        for group in command.exclusive_groups:
+            if group.minimum <= len(given.intersection(group.members)) <= group.maximum:
+                continue
+
+            members = ", ".join(
+                FlagParser._display_name(flag)
+                for flag in command.flags
+                if flag.name in group.members
+            )
+            count = (
+                "dokładnie jedną"
+                if group.minimum == group.maximum == 1
+                else f"od {group.minimum} do {group.maximum}"
+            )
+            raise ApiError(f"{command.name}: wybierz {count} z flag: {members}")
 
     @staticmethod
     def _find_flag(
@@ -207,6 +239,12 @@ class FlagParser:
 
             if flag.type == "number":
                 return float(value)
+
+            if flag.type == "path":
+                # The command runs in a service with another working directory.
+                if not value:
+                    raise ValueError("empty path")
+                return str(Path(value).absolute())
 
             if flag.type == "boolean":
                 if isinstance(value, bool):
