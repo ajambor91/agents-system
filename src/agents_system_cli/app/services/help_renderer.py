@@ -20,6 +20,9 @@ class HelpRenderer:
     def _style(self, value: str, code: str) -> str:
         return f'\033[{code}m{value}\033[0m' if self._color else value
 
+    def _missing(self, command: dict[str, Any]) -> str:
+        return self._style(' (jeszcze nie działa)', '31') if command.get('implementation_status') == 'not-implemented' else ''
+
     def _paragraph(self, value: Any, indent: str = '') -> list[str]:
         return textwrap.wrap(str(value), width=88, initial_indent=indent, subsequent_indent=indent) if value else []
 
@@ -51,7 +54,7 @@ class HelpRenderer:
             commands = commands.values()
         for command in commands:
             name = str(command['name'])
-            lines.append('  ' + self._style(name, '1;33'))
+            lines.append('  ' + self._style(name, '1;33') + self._missing(command))
             lines.extend(self._paragraph(command.get('description'), '    '))
             if command.get('usage'):
                 lines.append('    ' + self._style(str(command['usage']), '2'))
@@ -60,7 +63,7 @@ class HelpRenderer:
         return lines
 
     def _command(self, document: dict[str, Any]) -> list[str]:
-        lines = [self._style(str(document['name']), '1;36')]
+        lines = [self._style(str(document['name']), '1;36') + self._missing(document)]
         lines.extend(self._paragraph(document.get('description')))
         if document.get('usage'):
             lines.extend(['', self._style('Użycie', '1;35'), '  ' + str(document['usage'])])

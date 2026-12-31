@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from ..candidates_state import CandidatesState
 from ..models import (
     ImageCandidate,
     ContainerCandidate,
@@ -34,10 +33,6 @@ class CandidatesApi(ABC):
     def refresh(self) -> None:
         pass
 
-    @abstractmethod
-    def get_existing_state(self) -> CandidatesState:
-        pass
-
     # ============================
     # CONTAINERS
     # ============================
@@ -51,12 +46,6 @@ class CandidatesApi(ABC):
         self,
         service: tuple[str, ServiceYAML]
     ) -> None:
-        pass
-
-    @abstractmethod
-    def get_existing_containers(
-        self
-    ) -> dict[str, ContainerCandidate]:
         pass
 
     @abstractmethod
@@ -82,12 +71,6 @@ class CandidatesApi(ABC):
         pass
 
     @abstractmethod
-    def get_existing_volumes(
-        self
-    ) -> dict[str, VolumeCandidate]:
-        pass
-
-    @abstractmethod
     def get_existing_volume(
         self,
         name: str
@@ -110,12 +93,6 @@ class CandidatesApi(ABC):
         pass
 
     @abstractmethod
-    def get_existing_networks(
-        self
-    ) -> dict[str, NetworkCandidate]:
-        pass
-
-    @abstractmethod
     def get_existing_network(
         self,
         name: str
@@ -135,12 +112,6 @@ class CandidatesApi(ABC):
         self,
         service: tuple[str, ServiceYAML]
     ) -> None:
-        pass
-
-    @abstractmethod
-    def get_existing_images(
-        self
-    ) -> dict[str, ImageCandidate]:
         pass
 
     @abstractmethod

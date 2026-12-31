@@ -1,8 +1,6 @@
-"""Group access and unprivileged registry writes, using only temporary paths."""
-import grp
+"""Group access to the installed files, using only temporary paths."""
 import os
 from pathlib import Path
-import pwd
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -10,7 +8,6 @@ from unittest.mock import Mock, patch
 
 from install.src.installer import Installer
 from install.src.rollback import InstallationRollback
-from agents_manager.app.services.state import AgentStateService
 
 
 class InstallationPermissionsTests(unittest.TestCase):
@@ -18,7 +15,6 @@ class InstallationPermissionsTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        self.account = pwd.getpwuid(os.getuid())
         self.gid = os.getgid()
         self.installer = Installer(effective_uid=0, runner=Mock())
 
@@ -67,42 +63,6 @@ class InstallationPermissionsTests(unittest.TestCase):
             self.installer._add_invoker_to_access_group(configuration, journal, 456)
         self.installer._run.assert_not_called()
 
-    def test_registry_write_is_atomic_and_never_calls_sudo(self):
-        runner = Mock()
-        context = SimpleNamespace(state_root=self.root, state_owner=self.account.pw_name)
-        state = AgentStateService(context, runner)
-        target = self.root/'agents.json'
-        target.write_text('{"old":true}')
-        state.write_json(target, {'agents':{}})
-        self.assertIn('"agents": {}', target.read_text())
-        self.assertEqual(target.stat().st_mode & 0o777, 0o660)
-        self.assertEqual(target.stat().st_gid, self.gid)
-        runner.run_privileged.assert_not_called()
-        self.assertEqual(list(self.root.glob('.agents.json.*')), [])
 
-    def test_failed_registry_replace_preserves_previous_document(self):
-        state = AgentStateService(SimpleNamespace(state_root=self.root, state_owner=self.account.pw_name), Mock())
-        target = self.root/'agents.json'
-        target.write_text('previous')
-        with patch('agents_manager.app.services.state.os.replace', side_effect=OSError('failure')):
-            with self.assertRaises(OSError):
-                state.write_json(target, {})
-        self.assertEqual(target.read_text(), 'previous')
-        self.assertEqual(list(self.root.glob('.agents.json.*')), [])
-
-    def test_missing_state_root_is_reported_without_creation_or_sudo(self):
-        runner = Mock()
-        root = self.root/'missing'
-        state = AgentStateService(SimpleNamespace(state_root=root), runner)
-        with self.assertRaises(FileNotFoundError):
-            state.prepare_root()
-        self.assertFalse(root.exists())
-        runner.run_privileged.assert_not_called()
-
-    def test_agent_reader_gets_traversal_of_private_state_root(self):
-        runner = Mock()
-        context = SimpleNamespace(state_root=self.root, state_owner='system-user', state_owner_home=self.root/'home')
-        state = AgentStateService(context, runner)
-        with patch('agents_manager.app.services.state.shutil.which', return_value='/usr/bin/setfacl'):
-            state._grant_file_reader('agent-user', self.root/'runtime.json', dry_run=False)
-        runner.run_privileged.assert_any_call(['setfacl', '-m', 'u:agent-user:--x', str(self.root)])
+if __name__ == "__main__":
+    unittest.main()

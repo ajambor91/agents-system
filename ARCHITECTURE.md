@@ -86,7 +86,8 @@ agents-system/
     │   └── app/
     ├── agents_manager_runtime/
     │   ├── __main__.py
-    │   └── service.py
+    │   ├── app/
+    │   └── runtime/
     ├── agents_data_backend/
     │   └── __main__.py
     └── agents_shell/
@@ -144,16 +145,17 @@ osobnego `src/agents_manager_runtime/`.
 
 ### `src/agents_manager_runtime/`
 
-Osobny proces rezydentny transportu Agents Data. Odpowiada za:
+Osobny proces roota, który zakłada, loguje, uruchamia i usuwa agentów OpenClaw.
+Odpowiada za:
 
-- Unix socket dla aplikacji odbiorców;
-- połączenie z Redis Streams;
-- rejestrację odbiorców i ich tematów;
-- dostarczenie wiadomości oraz ACK po zapisie po stronie odbiorcy;
-- utrzymanie tylko jednego aktywnego brokera dla danego socketu.
+- Unix socket dla `agents_manager`; żądania wykonuje równolegle, a kolidujące
+  odrzuca (`ActivityService`): jedna tura na agenta, jedna zmiana hosta naraz;
+- konta Linux, powłoki i reguły sudoers agentów;
+- agentów, narzędzia i logowania w OpenClaw, wołanym jako użytkownik gatewaya;
+- rejestr zainstalowanych agentów i cofanie nieudanej instalacji.
 
-Kod brokera jest w `service.py`, a `__main__.py` pozostaje cienkim composition
-rootem zgodnym z układem `src/runtime/`.
+Przypadki użycia są w `app/services/`, a OpenClaw stoi za portami z `app/ports/`.
+`__main__.py` pozostaje cienkim composition rootem.
 
 ### `src/agents_system_cli/`
 
@@ -162,7 +164,7 @@ Jedyny publiczny interfejs hierarchicznej konsoli `asystem`. Odpowiada za:
 - odczyt i walidację głównego manifestu `asystem.app.json`;
 - odkrywanie osobnych manifestów sekcji `*.module.json`;
 - scalenie menu wyłącznie w pamięci procesu;
-- widoki `human`, `human-raw`, `agent`, `json` i `interactive`;
+- widoki `human`, `human-raw`, `agent` i `json`;
 - walidację ścieżki sekcja → komenda → flagi;
 - przekazanie typowanej koperty do `agents_system/console-dispatch`.
 
@@ -229,10 +231,21 @@ mogły się połączyć. Odpowiada za:
 
 Klient `src/agents_shell/client/agents_shell.py` (tylko stdlib) instalator
 renderuje i instaluje jako `AGENTS_SHELL_PATH` (`/usr/local/bin/agents-shell`,
-root:root 0755) oraz wpisuje do `/etc/shells`. To login shell agentów:
-`agents_manager_runtime` ustawia go kontu agenta osobnym krokiem instalacji
+root:root 0755) oraz wpisuje do `/etc/shells`. To login shell agentów, którym
+nadano powłokę (`"shell_access": true` w `config.json` agenta; bez tego agent
+nie wykonuje żadnych poleceń): `agents_manager_runtime` ustawia go kontu agenta osobnym krokiem instalacji
 (`ShellService`, status `installing_applied_shell`) albo na żądanie
 (`apply_shell`). Sam moduł nie zarządza kontami agentów.
+
+Adapter MCP `src/agents_shell/mcp/agents_shell_mcp.py` (tylko stdlib)
+instalator renderuje z `AGENTS_SHELL_PATH` i instaluje jako
+`AGENTS_SHELL_MCP_PATH` (`/usr/local/bin/agents-shell-mcp`, root:root 0755).
+OpenClaw uruchamia go w turze agenta przez
+`sudo -n -u <agent> -- AGENTS_SHELL_MCP_PATH`. Jego jedyne narzędzie
+`shell_exec` woła klienta `agents-shell -c`, więc polecenia z tur trafiają do
+tego samego runtime, polityki i logu. Regułę sudoers, serwer MCP i politykę
+narzędzi agenta ustawia `agents_manager_runtime` (`ToolsService`, status
+`installing_applied_tools`, na żądanie `apply_tools`).
 
 ## 4. Dozwolone zależności
 
@@ -384,11 +397,16 @@ odczyt tego JSON-a pozostają osobnym etapem implementacji.
 Minimalna walidacja każdej zmiany:
 
 ```bash
-python3 -m unittest discover -s tests -v
+python3 internal_scripts/run_tests.py --level all
 python3 -m compileall -q src tests
 git diff --check
 repo_audit --target /home/user-system/repositories/agents-system
 ```
+
+Testy mają dwa poziomy, rozróżniane nazwą pliku w katalogu `tests/`:
+`test_*.py` to najważniejsze (bezpieczeństwo, dane, przebieg komend), a
+`extra_*.py` to rzadkie dane wejściowe, treść komunikatów i prezentacja.
+Bez `--level` uruchamia się tylko pierwszy.
 
 Zmiana publicznej komendy aktualizuje razem: kontrakt JSON, use-case, serwis,
 wrapper, `manifest.json`, `usage`, README, manifest narzędzia i testy.
@@ -407,6 +425,6 @@ Konsolidacja jest ukończona dopiero, gdy:
 `ManifestsApp` woła `lib.manifests_loader.ManifestsLoader`, który odczytuje
 dokumenty przez `lib.json_loader.JsonLoader`. Loader zwraca dane bez
 walidacji. Aplikacja koordynuje rozwiązywanie referencji i walidację modeli
-wybranych przez `ManifestValidator` według `kind`. `ManifestCatalog` w
-`manifests.app` buduje menu w pamięci; adapter control plane sprawdza rekordy
+wybranych przez `ManifestValidator` według `kind`. `ModulesFactory` z
+`lib.modules_catalog` buduje menu w pamięci; adapter control plane sprawdza rekordy
 instalacji po odczycie przez aplikację manifestów.

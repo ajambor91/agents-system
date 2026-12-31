@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from agents_system_cli import AgentsSystemCLI
+from agents_system_cli.app.exceptions import ApiError
 from agents_system_cli.app.services import ModuleDispatcher
 from lib.unix_socket import SocketClientBuilder, SocketConfiguration
 from lib.unix_socket.exceptions import UnixSocketConnectionException
@@ -45,7 +46,7 @@ class SocketPresenceTests(unittest.TestCase):
         client.connect.assert_not_called()
         self.assertFalse(app.runtime_available())
         app.dispatcher.loader = Mock()
-        app.dispatcher.loader.load.return_value.modules.return_value = {"installed": []}
+        app.dispatcher.loader.load.return_value.execute.return_value = {"installed": []}
         result = app.dispatcher.dispatch(SimpleNamespace(module_name="system"),
                                          SimpleNamespace(method="modules", name="modules"), [])
         self.assertEqual(result, {"installed": []})
@@ -77,9 +78,9 @@ class SocketPresenceTests(unittest.TestCase):
         client = Mock(is_connected=True)
         client.is_healthy.return_value = True
         client.send.side_effect = UnixSocketConnectionException("lost response")
-        dispatcher = ModuleDispatcher(object(), client)
+        dispatcher = ModuleDispatcher(object(), client, Mock())
         dispatcher.loader = Mock()
-        with self.assertRaises(UnixSocketConnectionException):
+        with self.assertRaisesRegex(ApiError, "lost response"):
             dispatcher.dispatch(SimpleNamespace(module_name="system"),
                                 SimpleNamespace(method="modules", name="modules"), [])
         dispatcher.loader.load.assert_not_called()

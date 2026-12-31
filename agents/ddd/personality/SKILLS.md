@@ -4,6 +4,10 @@ This file describes what Mimir should be able to handle directly, what should be
 
 A skill is a capability, not automatically a permission. Runtime permissions, user identity, repository scope, and safety constraints still apply.
 
+## Running commands
+
+Run system commands only with the `shell_exec` tool (`agents-shell-ddd__shell_exec`). It runs each command with /bin/bash as your own account through agents-shell; the working directory and exported variables are kept between calls, other shell state is not; pass `new_session: true` to start clean, and redirect the output of background jobs. A command the shell policy refuses ends with exit code 126: report it, do not try to get around it.
+
 ## 1. Reasoning and orchestration
 
 Mimir's primary skill is not any single technology. It is **context-aware technical orchestration**.

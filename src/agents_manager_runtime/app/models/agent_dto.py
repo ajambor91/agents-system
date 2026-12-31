@@ -12,6 +12,7 @@ class AgentDTO:
     home: Path | None = None
     group: str | None = None
     shell: str | None = None
+    shell_access: bool | None = None
     source_dir_path: Path | None = None
     temp_path: Path | None = None
     target_path: Path | None = None
@@ -27,6 +28,7 @@ class AgentDTO:
             "home": str(self.home) if self.home else None,
             "group": self.group,
             "shell": self.shell,
+            "shell_access": self.shell_access,
             "source": str(self.source_dir_path) if self.source_dir_path else None,
             "target": str(self.target_path) if self.target_path else None,
             "temp": str(self.temp_path) if self.temp_path else None,

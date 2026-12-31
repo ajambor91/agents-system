@@ -42,7 +42,7 @@ class Application:
         LOGGER.debug('Starting __main__.describe')
         return {
             "application": "agents_data_backend",
-            "status": "scaffold",
+            "status": "implemented",
             "role": "persistent-data-backend",
             "migration_plan": "COMMUNICATION_STACK_MERGE.md",
         }

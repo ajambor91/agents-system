@@ -188,22 +188,3 @@ class ClassBuilder:
         sys.modules[package_name] = package
 
         return package_name
-
-    def get_instance(
-        self,
-        module_name: str
-    ) -> ManagedInstance:
-        """
-        Return managed instance for module.
-        """
-
-        return self._instances[module_name]
-
-    def get_instances(
-        self
-    ) -> dict[str, ManagedInstance]:
-        """
-        Return all managed instances.
-        """
-
-        return self._instances.copy()

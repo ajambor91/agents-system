@@ -67,6 +67,7 @@ class Configuration(ConfigurationAbstract):
     SYSTEM_SHELL_RUNTIME_DIR: ClassVar[str]
     SYSTEM_SHELL_RUNTIME_SOCKET: ClassVar[str]
     AGENTS_SHELL_PATH: ClassVar[str]
+    AGENTS_SHELL_MCP_PATH: ClassVar[str]
     COMMUNICATION_AGENT_RUNTIME_SOCKET: ClassVar[str]
     COMMUNICATION_AGENT_RUNTIME_PID: ClassVar[str]
     MAX_MESSAGE_BYTES_BASE: ClassVar[str]
@@ -135,6 +136,7 @@ class Configuration(ConfigurationAbstract):
             'SYSTEM_SHELL_RUNTIME_DIR': str,
             'SYSTEM_SHELL_RUNTIME_SOCKET': str,
             'AGENTS_SHELL_PATH': str,
+            'AGENTS_SHELL_MCP_PATH': str,
             'COMMUNICATION_AGENT_RUNTIME_SOCKET': str,
             'COMMUNICATION_AGENT_RUNTIME_PID': str,
             'MAX_MESSAGE_BYTES_BASE': str,

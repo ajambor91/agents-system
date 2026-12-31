@@ -1,11 +1,22 @@
-from typing import Any
-from .agent_service import AgentsService
-from lib.configuration import Configuration
-from ..socket import Socket
+"""Commands of agents_manager.module.json, forwarded to the Agents Manager runtime."""
+from __future__ import annotations
+
 import logging
+from typing import Any
+
+from lib.configuration import Configuration
+
+from .agent_service import AgentsService
+from ..socket import Socket
+
 LOGGER = logging.getLogger(__name__)
 
+
 class AppService:
+    """Check the flags of a command and run it; the answer is always a JSON-serializable dict."""
+
+    # Only these methods are commands: the name comes from the caller.
+    COMMANDS = ('install', 'delete', 'run', 'login', 'login_status', *AgentsService.CONFIGURATION_STEPS)
 
     _agents_service: AgentsService
     _socket: Socket
@@ -14,105 +25,51 @@ class AppService:
         self._socket = Socket(configuration)
         self._agents_service = AgentsService(socket=self._socket)
 
-
-
-    def exec( 
-            self,
-            method_name: str,
-            flags: dict[str, Any] | None = None
-        ) -> dict[str, Any]:
+    def exec(self, method_name: str, flags: dict[str, Any] | None = None) -> dict[str, Any]:
         try:
-            action = getattr(self, method_name, None)
-            if not action or not callable(action):
-                raise Exception("Cannot find requested action: %s", method_name)
-            result = action(flags)
-            if not isinstance(result, dict):
-                raise Exception("Requested action returns uknown type")
-            return result
-        except Exception as e:
-            # str(e): the result goes back as JSON through the runtime.
-            LOGGER.error({
-                "status": "Failed",
-                "action": method_name,
-                "details": str(e)
-            })
-            return {
-                "Status": "failed",
-                "details": str(e)
-            }
-
-    def run(self, args: dict[str,Any] = {}):
-        LOGGER.debug("Received request for run agent")
-        agent_name = args.get('name') 
-        message = args.get('message')
-        if not agent_name or not message:
-            raise Exception("Agent name and message are required while running agent")
-        return self._agents_service.run_agent(agent_name=agent_name, message=message)
-
-    def install(self, args: dict[str,Any] = {}) -> dict[str, Any]:
-        try:
-            path = args.get('path')
-            if not path:
-                raise Exception("Agent must have source dir path!") 
-            LOGGER.debug("Received request to install agent from path: %s", path)
-
-            name = args.get('name')
-            user = args.get('user')
-            model = args.get('model')
-            dry_run = args.get('dry_run')
-            force = args.get('force')
-            return self._agents_service.install_agent(path, name, user, model, dry_run, force)
+            if method_name not in self.COMMANDS:
+                raise ValueError(f"Nieznana komenda agents_manager: {method_name}")
+            return getattr(self, method_name)(flags or {})
         except Exception as exc:
-            return {
-                "Status": "install-error",
-                "details":  getattr(exc, "details", str(exc))                           
-            }
-    def delete(self, args: dict[str,Any] = {}) -> dict[str, Any]:
-        try:
-            name = args.get('name')
-            if not name:
-                raise Exception("Agent must have a name!") 
+            # str(exc): the result goes back as JSON through the runtime.
+            LOGGER.error("Command failed: command=%s reason=%s", method_name, exc)
+            return {'status': False, 'message': str(exc), 'details': str(exc)}
 
-            LOGGER.debug("Received request to delete agent with name: %s", name)
-            dry_run = args.get('dry_run')
-            force = args.get('force')
-            return self._agents_service.delete_agent(name, dry_run, force)
-        except Exception as exc:
-            return {
-                "Status": "delete-error",
-                "details":  getattr(exc, "details", str(exc))                           
-            }
-    def apply_shell(self, args: dict[str, Any] = {}) -> dict[str, Any]:
-        return self._configure_agent("apply_shell", args)
+    def install(self, flags: dict[str, Any]) -> dict[str, Any]:
+        path = self._required(flags, 'path', "Podaj katalog agenta: -p ŚCIEŻKA")
+        return self._agents_service.install_agent(path, flags.get('name'), bool(flags.get('force')))
 
-    def apply_personality(self, args: dict[str, Any] = {}) -> dict[str, Any]:
-        return self._configure_agent("apply_personality", args)
+    def delete(self, flags: dict[str, Any]) -> dict[str, Any]:
+        return self._agents_service.delete_agent(self._agent_name(flags))
 
-    def _configure_agent(self, method_name: str, args: dict[str, Any]) -> dict[str, Any]:
-        """Run one on-demand step (shell, personality) on an installed agent."""
-        try:
-            name = args.get('name')
-            if not name:
-                raise Exception("Agent must have a name!")
-            LOGGER.debug("Received request %s for agent: %s", method_name, name)
-            return self._agents_service.configure_agent(method_name, name)
-        except Exception as exc:
-            return {
-                "Status": f"{method_name.replace('_', '-')}-error",
-                "details": getattr(exc, "details", str(exc))
-            }
+    def run(self, flags: dict[str, Any]) -> dict[str, Any]:
+        message = self._required(flags, 'message', "Podaj wiadomość dla agenta: -m WIADOMOŚĆ")
+        return self._agents_service.run_agent(self._agent_name(flags), message)
 
-    def connect_agents_runtime(self) -> dict[str, Any]:
-        try:
-            LOGGER.debug("Received request for connect to the agents-manager")
-            # Requests open their own connection; the handshake only checks the socket.
-            if not self._socket.connect():
-                raise Exception("Cannot connect to the Agents Runtime Socket")
-            return {"Status": "connected"}
-        except Exception as exc:
-            return {
-                "Status": "disconnected",
-                "details":  getattr(exc, "details", str(exc))                           
-            }
+    def login(self, flags: dict[str, Any]) -> dict[str, Any]:
+        if flags.get('cancel') and flags.get('provider'):
+            raise ValueError("--cancel przerywa bieżące logowanie; nie podawaj przy nim --provider")
+        return self._agents_service.login_agent(self._agent_name(flags), flags.get('provider'), bool(flags.get('cancel')))
 
-        
+    def login_status(self, flags: dict[str, Any]) -> dict[str, Any]:
+        return self._agents_service.login_status(self._agent_name(flags))
+
+    def apply_shell(self, flags: dict[str, Any]) -> dict[str, Any]:
+        return self._agents_service.configure_agent('apply_shell', self._agent_name(flags))
+
+    def apply_personality(self, flags: dict[str, Any]) -> dict[str, Any]:
+        return self._agents_service.configure_agent('apply_personality', self._agent_name(flags))
+
+    def apply_tools(self, flags: dict[str, Any]) -> dict[str, Any]:
+        return self._agents_service.configure_agent('apply_tools', self._agent_name(flags))
+
+    @classmethod
+    def _agent_name(cls, flags: dict[str, Any]) -> str:
+        return cls._required(flags, 'name', "Podaj nazwę agenta: -n NAZWA")
+
+    @staticmethod
+    def _required(flags: dict[str, Any], name: str, reason: str) -> str:
+        value = flags.get(name)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(reason)
+        return value

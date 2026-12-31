@@ -128,14 +128,3 @@ class ClassBuilder:
         if not isinstance(cls._docker_units, DockerUnitsApi):
             raise RuntimeError("DockerUnitsService not initialized")
         return cls._docker_units
-
-    @classmethod
-    def get_all(
-        cls
-    ) -> tuple[CandidatesApi, ComposeApi, StackManagerApi, DockerUnitsApi]:
-        return (
-            cls.candidates_api(),
-            cls.compose_api(),
-            cls.docker_states(),
-            cls.docker_units_api()
-        )

@@ -16,11 +16,16 @@ Usage, like sh:
 and -v are passed to the command as `set -e` etc. A login shell started with
 argv[0] beginning with "-" behaves like -l.
 
-Every command runs in a fresh bash in the runtime: no state is kept between
-commands (except `cd` in the interactive loop, kept by this client), stdin is
-not forwarded and the environment is minimal.
+Every command runs in a fresh bash in the runtime, stdin is not forwarded and
+the environment is minimal. The interactive loop is one session: the runtime
+keeps the directory and exported variables from one command to the next.
+`-c` and scripts keep nothing unless AGENTS_SHELL_SESSION names a session.
 
-Environment: AGENTS_SHELL_TIMEOUT (seconds, 1..3600, default 300).
+Environment:
+    AGENTS_SHELL_TIMEOUT  seconds, 1..3600, default 300
+    AGENTS_SHELL_SESSION  session id for -c and scripts; they then start in the
+                          session's directory instead of the current one
+    AGENTS_SHELL_CWD      with a session: move it to this directory first
 Exit status: the command's status; 124 on timeout, 126 when the policy denies
 the command, 2 on bad usage, 1 when the runtime is unreachable or fails.
 """
@@ -140,7 +145,12 @@ class RuntimeClient:
                 raise ShellError(f"agents-shell: AGENTS_SHELL_TIMEOUT must be 1..{MAX_TIMEOUT}", EXIT_USAGE)
         return cls(socket_path, timeout)
 
-    def run(self, command: str, cwd: str) -> dict:
+    def run(self, command: str, cwd: str | None, session: str | None = None) -> dict:
+        flags: dict = {"command": command, "timeout": self._timeout_seconds}
+        if cwd:
+            flags["cwd"] = cwd
+        if session:
+            flags["session"] = session
         request = {
             "request_id": str(uuid.uuid4()),
             "operation": "execute",
@@ -150,7 +160,7 @@ class RuntimeClient:
                 "kwargs": {
                     "module_name": MODULE_NAME,
                     "method_name": METHOD_NAME,
-                    "flags": {"command": command, "cwd": cwd, "timeout": self._timeout_seconds},
+                    "flags": flags,
                 },
             },
             "metadata": {},
@@ -224,23 +234,16 @@ def current_directory() -> str:
         return os.path.expanduser("~")
 
 
-def change_directory(words: list[str]) -> int:
-    """The interactive loop keeps the working directory between commands."""
-    target = os.path.expanduser(words[1] if len(words) > 1 else "~")
-    try:
-        os.chdir(target)
-    except OSError as exc:
-        sys.stderr.write(f"agents-shell: cd: {target}: {exc.strerror}\n")
-        return EXIT_FAILURE
-    return 0
-
-
 def interactive(client: RuntimeClient) -> int:
+    """One session: the first command starts here, the next where the last one ended."""
+    session = uuid.uuid4().hex
+    directory = current_directory()
+    start: str | None = directory
     status = 0
     prompt = sys.stdin.isatty()
     while True:
         if prompt:
-            sys.stderr.write(f"agents-shell:{current_directory()}$ ")
+            sys.stderr.write(f"agents-shell:{directory}$ ")
             sys.stderr.flush()
         line = sys.stdin.readline()
         if not line:
@@ -257,11 +260,12 @@ def interactive(client: RuntimeClient) -> int:
                 return int(words[1]) if len(words) == 2 else status
             except ValueError:
                 return EXIT_USAGE
-        if words and words[0] == "cd" and len(words) <= 2:
-            status = change_directory(words)
-            continue
         try:
-            status = report(client.run(line, current_directory()))
+            result = client.run(line, start, session)
+            state = result.get("session")
+            if isinstance(state, dict) and isinstance(state.get("cwd"), str):
+                directory, start = state["cwd"], None
+            status = report(result)
         except ShellError as exc:
             sys.stderr.write(f"{exc}\n")
             status = exc.status
@@ -275,7 +279,9 @@ def main(argv: list[str] | None = None) -> int:
         command = invocation.command_string()
         if command is None:
             return interactive(client)
-        return report(client.run(command, current_directory()))
+        session = os.environ.get("AGENTS_SHELL_SESSION") or None
+        cwd = os.environ.get("AGENTS_SHELL_CWD") if session else current_directory()
+        return report(client.run(command, cwd, session))
     except ShellError as exc:
         sys.stderr.write(f"{exc}\n")
         return exc.status

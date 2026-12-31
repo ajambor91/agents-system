@@ -41,10 +41,6 @@ class Socket:
         """Whether the runtime socket exists; says nothing about its health."""
         return self._new_client().socket_exists()
 
-    def connect(self) -> bool:
-        """Kept for the runtime's connect_agents_runtime handshake: nothing to open."""
-        return self.available
-
     def send(self, method_name: str, kwargs: dict[str, Any], timeout: float | None = None):
         """timeout overrides the 30 s request timeout for long operations (agent turns, installs)."""
         client = self._new_client()

@@ -45,5 +45,9 @@ class DockerService:
     def stop(self, timeout: int | None = None) -> dict[str, Any]:
         return self._manager.stop(timeout=timeout)
 
+    def restart(self, services: list[str] | None = None, timeout: int | None = None,
+                health_timeout: int | None = None) -> dict[str, Any]:
+        return self._manager.restart(services=services, timeout=timeout, health_timeout=health_timeout)
+
     def remove(self, timeout: int | None = None) -> dict[str, Any]:
         return self._manager.remove(timeout=timeout)

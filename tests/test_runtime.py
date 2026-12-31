@@ -1,61 +1,50 @@
-"""Dynamic application construction tests for the shared _runtime."""
-
+"""The main runtime builds its modules from the manifest and reports the one that cannot be built."""
 from __future__ import annotations
 
-import json
-import sys
-import unittest
 from pathlib import Path
-
+import sys
+import tempfile
+import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_ROOT = ROOT / "src"
-sys.path.insert(0, str(SOURCE_ROOT))
+sys.path.insert(0, str(ROOT / "src"))
 
-from _runtime.app.class_builder import ClassBuilder  # noqa: E402
+from _runtime.app.class_builder import ClassBuilder, ClassBuildError  # noqa: E402
 from _runtime.app.class_loader import ClassLoader  # noqa: E402
+from tests.test_environment import modules_of_main  # noqa: E402
 
 
-class TestConfiguration:
-    APP_DIR = str(ROOT)
-    MODULES_MANIFEST_PATH = str(
-        ROOT / "resources" / "agents-system.module.template.json"
-    )
-    USER_SYSTEM = "user-system"
-    APP_DATA_DIR = str(ROOT / ".test-data")
+class Settings:
+    INSTALLED_MODULES_DIR = "/nonexistent/agents-system-test"
+    SYSTEM_AGENT_MANAGER_RUNTIME_SOCKET = "/nonexistent/agents-system-test.sock"
+    MAX_MESSAGE_BYTES_BASE = "1024"
+    MAX_MESSAGE_BYTES_MULTIPLIER = "1024"
 
 
 class RuntimeTests(unittest.TestCase):
-    def test_runtime_injects_one_configuration_into_meta_applications(self) -> None:
-        manifest = json.loads(
-            (ROOT / "resources" / "agents-system.module.template.json").read_text(
-                encoding="utf-8"
-            )
-        )
-        for child in manifest["children"]:
-            child["absolute_module_path"] = child["absolute_module_path"].replace(
-                "${MODULES_DIR}",
-                str(SOURCE_ROOT),
-            )
+    def test_one_configuration_serves_every_module_and_the_tree_is_built_once(self) -> None:
+        configuration = Settings()
+        builder = ClassBuilder(ClassLoader(modules_of_main()), configuration)
+        instances = builder.build_class_tree()
+        self.assertEqual(set(instances), {"agents_system", "agents_manager"})
+        self.assertIs(instances["agents_system"].instance_object._configuration, configuration)
+        self.assertIs(instances["agents_manager"].instance_object._app_service._socket._configuration, configuration)
+        self.assertIs(builder.build_class_tree()["agents_system"], instances["agents_system"])
 
-        configuration = TestConfiguration()
-        loader = ClassLoader(manifest)
-        self.assertEqual(
-            set(loader.getClasses()),
-            {"agents_system_cli", "agents_system", "agents_manager"},
-        )
+    def test_a_module_that_cannot_be_built_is_named(self) -> None:
+        with self.assertLogs("_runtime", "ERROR"), self.assertRaisesRegex(ClassBuildError, "agents_"):
+            ClassBuilder(ClassLoader(modules_of_main())).build_class_tree()
 
-        instances = ClassBuilder(loader, configuration).build_class_tree()
-        self.assertEqual(set(instances), set(loader.getClasses()))
-        self.assertIs(instances["agents_system_cli"].instance_object.configuration, configuration)
-        self.assertIs(
-            instances["agents_system"].instance_object.configuration,
-            configuration,
-        )
-        self.assertIs(
-            instances["agents_manager"].instance_object._configuration,
-            configuration,
-        )
+    def test_modules_of_other_runtimes_and_without_metadata_are_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = {"children": [
+                {"module_name": "elsewhere", "runtime": ["agents_shell"], "absolute_module_path": "/nonexistent"},
+                {"module_name": "client", "runtime": [], "absolute_module_path": "/nonexistent"},
+                {"module_name": "bare", "runtime": ["main"], "absolute_module_path": directory},
+            ]}
+            self.assertEqual(ClassLoader(manifest).getClasses(), {})
+        with self.assertRaisesRegex(ValueError, "children"):
+            ClassLoader({"children": None})
 
 
 if __name__ == "__main__":

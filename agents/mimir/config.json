@@ -3,10 +3,11 @@
     "kind": "agent-config",
     "name": "mimir",
     "user": "mimir",
-    "model": "openai/gpt-5.6-sol",
+    "model": "openai/gpt-6-sol",
     "default": true,
     "gateway_host": "127.0.0.1",
     "gateway_port": 18789,
+    "shell_access": true,
     "tools": {
         "profile": "coding",
         "deny": ["exec", "process"]

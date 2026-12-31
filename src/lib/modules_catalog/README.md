@@ -2,7 +2,7 @@
 
 Biblioteka Pythona tworzy katalog modułów i komend ze słownika, dokumentu JSON
 lub pliku JSON. Nie uruchamia komend, nie importuje aplikacji i nie zapisuje
-manifestów. Wymaga Pythona 3.11+; nie ma zewnętrznych zależności runtime.
+manifestów. Wymaga Pythona 3.11+ i pakietu `manifests` z tego repozytorium.
 
 ## Instalacja
 
@@ -30,32 +30,30 @@ from lib.modules_catalog import ModulesFactory
 
 catalog = ModulesFactory.create_modules_from_dict({
     "schema_version": 1,
-    "version": "0.1.0",
+    "version": 1,
     "kind": "modules-catalog",
-    "app_name": "example",
+    "app_module_name": "example",
     "absolute_path": "/opt/example",
-    "menu_name": "Example",
-    "description": "Example command catalog",
-    "sections": {
-        "system": {
-            "absolute_path": "/opt/example",
-            "module_name": "system",
-            "absolute_module_path": "/opt/example/system",
-            "menu_name": "System",
-            "description": "System commands",
-            "commands": [{
-                "name": "status",
-                "method": "status",
-                "description": "Show status",
-                "usage": "status",
-                "implementation_status": "implemented",
-            }],
-        },
-    },
+    "children": [{
+        "module_name": "system_module",
+        "section_name": "system",
+        "is_menu_option": True,
+        "absolute_module_path": "/opt/example/system",
+        "menu_name": "System",
+        "description": "System commands",
+        "commands": [{
+            "name": "status",
+            "method": "status",
+            "description": "Show status",
+            "usage": "status",
+            "implementation_status": "implemented",
+        }],
+    }],
 })
 
 command = catalog.commands["system.status"]
-assert command.module is catalog.modules[0]
+assert command.module is catalog.modules["system_module"]
+assert catalog.modules_by_section["system"] is command.module
 ```
 
 Pozostałe wejścia:
@@ -65,8 +63,8 @@ catalog = ModulesFactory.create_modules_from_json(json_text_or_bytes)
 catalog = ModulesFactory.create_modules_from_json_file("modules.json")
 ```
 
-Pliki są odczytywane jako UTF-8. `section_name` domyślnie pochodzi z klucza
-w `sections`. Indeks komend używa kluczy `section_name.command_name`.
+Pliki są odczytywane jako UTF-8. `section_name` domyślnie jest nazwą modułu;
+`modules_by_section` zawiera tylko moduły z `is_menu_option: true`. Indeks komend używa kluczy `section_name.command_name`.
 Komendy zachowują referencję do swojego modułu. Powtórzony klucz komendy
 zgłasza `ValueError`.
 
@@ -79,13 +77,12 @@ Flaga wymaga `name`, `description`, `usage`, `takes_value`, `type` i `required`;
 `short`, `long`, `aliases` i `default` są opcjonalne.
 Fabryka odtwarza dane i powiązania, bez pełnej walidacji schematu czy zgodności
 argumentów komendy. Brak wymaganych pól zgłasza `KeyError`, niepoprawny JSON
-`json.JSONDecodeError`, a błędy odczytu pliku odpowiednie wyjątki systemowe.
+`ManifestJsonError` (podklasa `ValueError`), a błędy odczytu pliku odpowiednie wyjątki systemowe.
 
 ## Testy
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:src/lib \
-  python3 -m unittest discover -s src/lib/modules_catalog/tests -v
+python3 internal_scripts/run_tests.py modules_catalog
 ```
 
 Testy obejmują publiczne eksporty, wejścia JSON/słownik/plik, powiązania modeli,

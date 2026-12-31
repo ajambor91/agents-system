@@ -11,14 +11,13 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from internal_scripts.render_modules_manifest import render
-from internal_scripts.common import RenderError
 from lib.modules_catalog import ModulesFactory
 from manifests import ManifestsApp
 
 resolve_module_manifests = ManifestsApp().resolve_module_manifests
 from manifests.app.helpers.manifest_validator import ManifestValidator
 from manifests.app.exceptions import ManifestValidationError
-from agents_system_cli.app.services.renderer import Renderer
+from agents_system_cli.app.services import HelpRenderer, Renderer
 from agents_system_cli.app.services.flag_parser import FlagParser
 from unittest.mock import patch
 from _runtime.app.runtime_app import RuntimeApp
@@ -97,27 +96,16 @@ class SplitManifestTests(unittest.TestCase):
             self.assertEqual(ModulesFactory.create_modules_from_dict(source).commands.keys(),
                              ModulesFactory.create_modules_from_dict(self.data).commands.keys())
 
-    def test_human_help_uses_module_usage_and_command_flags(self):
-        catalog = ModulesFactory.create_modules_from_dict(self.data)
-        renderer = Renderer(object(), 'human-raw')
-        renderer.init_mode()
-        system = catalog.modules['agents_system']
-        self.assertIn(system.usage, renderer.section_help('system', system).stdout)
-        help_text = renderer.command_help('system', system.commands['modules']).stdout
-        self.assertIn('--installed', help_text)
-        self.assertIn('--running', help_text)
-
-    def test_json_help_includes_module_usage_commands_and_flags(self):
-        system = ModulesFactory.create_modules_from_dict(self.data).modules['agents_system']
+    def test_help_shows_the_usage_and_flags_of_the_module_document(self):
+        document = resolve_module_manifests(self.data)
+        system = next(child for child in document['children'] if child['module_name'] == 'agents_system')
+        command = next(command for command in system['commands'] if command['name'] == 'modules')
+        text = HelpRenderer(Renderer(object(), 'human-raw'), 'human-raw')
+        self.assertIn(system['usage'], text.render(system).stdout)
+        self.assertIn('--installed', text.render({'command': command}).stdout)
+        self.assertIn('--running', text.render({'command': command}).stdout)
         for mode in ('json', 'agent'):
-            renderer = Renderer(object(), mode)
-            section = json.loads(renderer.section_help('system', system).stdout)
-            self.assertEqual(section['usage'], system.usage)
-            self.assertEqual(section['commands'][0]['name'], 'modules')
-            self.assertTrue(section['commands'][0]['flags'])
-            command = json.loads(renderer.command_help('system', system.commands['modules']).stdout)
-            self.assertEqual(command['path'], ['system', 'modules'])
-            self.assertTrue(command['command']['flags'])
+            self.assertEqual(json.loads(HelpRenderer(Renderer(object(), mode), mode).render(system).stdout), system)
 
     def test_missing_malformed_and_mismatched_module_fail(self):
         child = self.data['children'][0]

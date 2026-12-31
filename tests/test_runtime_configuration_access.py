@@ -33,9 +33,8 @@ class RuntimeConfigurationAccessTests(unittest.TestCase):
                 _ = configuration.SYSTEM_AGENT_RUNTIME_SOCKET
             runtime = MainRuntime(InstanceManager(), configuration)
             try:
-                self.assertIs(runtime.configuration, configuration)
-                self.assertEqual(runtime._socket_path, socket_path)
-                self.assertEqual(runtime.MAX_MESSAGE_BYTES, 2048 * 16)
+                self.assertEqual(runtime._runtime.settings.socket_path, socket_path)
+                self.assertEqual(runtime._runtime.settings.max_message_bytes, 2048 * 16)
                 self.assertFalse(socket_path.exists())
             finally:
-                runtime._dispatcher.shutdown()
+                runtime.stop()

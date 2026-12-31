@@ -1,4 +1,6 @@
 {
+    "schema_version": 1,
+    "kind": "agent-config",
     "name": "huggin",
     "user": "huggin",
     "model": "google/gemini-3.7-flash",

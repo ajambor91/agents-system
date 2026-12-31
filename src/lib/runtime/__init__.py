@@ -11,6 +11,7 @@ from .application_dispatcher import ApplicationDispatcher
 from .consts import MAIN_RUNTIME, RUNTIME_SOCKET_VARIABLES
 from .exceptions import RuntimeDispatchError, RuntimeProtocolError
 from .models import PeerCredentials, Request, Response, RuntimeSettings
+from .request_executor import RequestExecutor
 from .runtime import Runtime
 from .runtime_request_handler import RuntimeRequestHandler
 from .runtime_server import RuntimeServer
@@ -22,6 +23,7 @@ __all__ = [
     "PeerCredentials",
     "RUNTIME_SOCKET_VARIABLES",
     "Request",
+    "RequestExecutor",
     "Response",
     "Runtime",
     "RuntimeDispatchError",

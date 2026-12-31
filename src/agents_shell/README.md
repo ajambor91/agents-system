@@ -8,7 +8,9 @@ polityka „wszystko dozwolone”. Jest za to punkt rozbudowy o sprawdzanie, czy
 polecenie wolno wykonać.
 
 Agenci korzystają z niej przez klienta `agents-shell`, który jest ich login
-shellem (sekcja [Klient](#klient-agents-shell)).
+shellem (sekcja [Klient](#klient-agents-shell)), a w turach agenta przez
+adapter MCP `agents-shell-mcp` z narzędziem `shell_exec` (sekcja
+[Adapter MCP](#adapter-mcp-agents-shell-mcp)).
 
 ## Uruchamianie
 
@@ -40,7 +42,7 @@ jako bieżący użytkownik.
 
 | Komenda | Działanie |
 | --- | --- |
-| `shell_exec -c COMMAND [--cwd DIR] [--timeout SECONDS]` | Wykonuje `bash -c COMMAND` jako wywołujący i zwraca wynik. |
+| `shell_exec -c COMMAND [--cwd DIR] [--timeout SECONDS] [--session ID]` | Wykonuje `bash -c COMMAND` jako wywołujący i zwraca wynik. Z `--session` polecenia dzielą stan ([Sesje](#sesje)). |
 
 ```bash
 asystem agents_shell shell_exec -c 'id; pwd' --timeout 30
@@ -71,6 +73,40 @@ Możliwe statusy:
 - `{"status": "failed", "action", "error", "details"}`: błędne flagi albo
   nieznany wywołujący.
 
+## Sesje
+
+Każde polecenie to osobny bash, ale polecenia jednej sesji dzielą stan.
+
+- Zachowywane są katalog roboczy i **zmienne eksportowane**. Nie są zachowywane
+  funkcje, aliasy, zmienne nieeksportowane, opcje (`set`) ani `umask`.
+- Kto ma sesję:
+  - pętla interaktywna klienta (login): jedna sesja na uruchomienie;
+  - adapter MCP: jedna sesja na proces adaptera; `new_session: true` zaczyna
+    czystą;
+  - `agents-shell -c`: tylko z `AGENTS_SHELL_SESSION=ID`;
+  - `asystem agents_shell shell_exec`: tylko z `--session ID`.
+- Sesja należy do konta: kluczem jest uid z `SO_PEERCRED` razem z ID. To samo ID
+  z innego konta to inna sesja.
+- Stan żyje w pamięci runtime ([`SessionService`](app/services/session_service.py)).
+  Znika po restarcie usługi, po 24 h bez użycia i gdy konto otworzy ponad 32
+  sesje (najdawniej używana pierwsza). Bez runtime `--session` zwraca błąd.
+- Stan zapisuje pułapka `EXIT`, więc także polecenie zakończone błędem lub
+  przekroczeniem czasu. Polecenie, które kończy się przez `exec`, `SIGKILL` albo
+  ustawia własną pułapkę `EXIT`, zostawia stan poprzedni (`"saved": false`).
+  Limit stanu to 256 KiB.
+- `HOME`, `USER`, `LOGNAME` i `SHELL` są ustawiane zawsze od nowa, a `BASH_ENV`
+  i `ENV` odrzucane: uruchamiałyby plik, którego polityka nie widzi.
+- Usunięty katalog sesji: polecenie rusza w home, z komunikatem na stderr.
+- Równoległe polecenia tej samej sesji startują z tego samego stanu; zostaje stan
+  tego, które skończy ostatnie.
+
+Wynik polecenia z sesją ma dodatkowo
+`"session": {"id": "...", "cwd": "...", "saved": true}`.
+
+**Zadania w tle:** odpowiedź przychodzi po zakończeniu polecenia i nie czeka na
+zadania w tle. Ich wyjście trzeba przekierować (`cmd > plik 2>&1 &`), bo potok
+polecenia jest po odpowiedzi zamykany.
+
 ## Klient `agents-shell`
 
 [`client/agents_shell.py`](client/agents_shell.py) to login shell kont
@@ -88,7 +124,8 @@ Instalacja (tryb system):
 Kontu agenta ustawia go `agents_manager_runtime` (`ShellService`, `usermod`):
 przy instalacji agenta osobnym krokiem przed `apply_identity` albo na żądanie
 komendą `asystem agents_manager apply-shell -n NAME`. Jawne `"shell"` w
-`config.json` agenta ma pierwszeństwo.
+`config.json` agenta ma pierwszeństwo. Powłokę dostaje tylko agent z
+`"shell_access": true` w `config.json`.
 
 ```bash
 agents-shell -c 'id; pwd'           # jedno polecenie
@@ -97,8 +134,10 @@ agents-shell                         # pętla: każda linia ze stdin to osobne p
 ```
 
 - Każde polecenie to osobne `shell_exec`: wykonuje się w świeżym bashu w
-  runtime, z `cwd` klienta. Stan między poleceniami nie jest zachowywany. W
-  pętli wyjątkiem są `cd` i `exit`, obsługiwane przez klienta.
+  runtime, z `cwd` klienta. Pętla jest jedną [sesją](#sesje), więc zachowuje
+  katalog i zmienne eksportowane; `exit` obsługuje klient.
+- `AGENTS_SHELL_SESSION=ID` włącza sesję dla `-c` i skryptów. Startują wtedy w
+  katalogu sesji, a `AGENTS_SHELL_CWD` najpierw przenosi ją do podanego.
 - stdin nie jest przekazywany, a env jest minimalne (patrz niżej).
 - `-e`, `-u`, `-x`, `-v` są przekazywane jako `set -…`. Inne opcje (`-o`,
   `--rcfile`) dają błąd użycia.
@@ -111,6 +150,47 @@ agents-shell                         # pętla: każda linia ze stdin to osobne p
   - `126`: odmowa polityki;
   - `2`: błąd użycia;
   - `1`: runtime niedostępny lub błąd.
+
+## Adapter MCP `agents-shell-mcp`
+
+[`mcp/agents_shell_mcp.py`](mcp/agents_shell_mcp.py) daje agentowi w turze
+OpenClaw jedno narzędzie: `shell_exec`. To serwer MCP przez stdio (JSON-RPC
+2.0, jedna wiadomość na linię), tylko stdlib, z tego samego powodu co klient.
+Sam niczego nie wykonuje: każde wywołanie uruchamia zainstalowanego klienta
+`agents-shell -c COMMAND`.
+
+```text
+model (tura, proces gatewaya OpenClaw jako jego użytkownik)
+  └─ MCP stdio: sudo -n -u <agent> -- /usr/local/bin/agents-shell-mcp
+       └─ agents-shell -c CMD (klient, jako <agent>)
+            └─ socket ─> runtime agents_shell (root): SO_PEERCRED=<agent>,
+                         CommandPolicy, log, wykonanie jako <agent>
+```
+
+- Narzędzie: `shell_exec(command, cwd?, timeout_seconds?, new_session?)`.
+  - `command`: niepusty, do 64 KiB, bez NUL.
+  - `cwd`: ścieżka bezwzględna istniejącego katalogu; przenosi tam [sesję](#sesje).
+    Bez niego polecenie rusza tam, gdzie skończyło poprzednie, a pierwsze w home.
+  - `timeout_seconds`: 1..3600, domyślnie 300, przekazywany jako
+    `AGENTS_SHELL_TIMEOUT`.
+- Wynik:
+  - tekst z `exit_code`, `stdout` i `stderr`;
+  - `structuredContent` z tymi polami oraz `denied` (kod 126) i `timed_out`
+    (kod 124);
+  - `isError` przy kodzie różnym od 0.
+- Błędne argumenty i niedostępny klient to błąd narzędzia (`isError`), a nie
+  błąd protokołu. Nieznana metoda lub narzędzie daje błąd JSON-RPC.
+- Instalacja (tryb system):
+  - instalator renderuje w adapterze `{{AGENTS_SHELL_PATH}}`;
+  - zapisuje go jako `AGENTS_SHELL_MCP_PATH` (`/usr/local/bin/agents-shell-mcp`,
+    `root:root 0755`), przez dziennik i z rollbackiem;
+  - `asystem-uninstall` go usuwa.
+- `AGENTS_SHELL_CLIENT` nadpisuje ścieżkę klienta (testy, dev).
+
+Podpięcie do agenta (reguła sudoers, serwer MCP `agents-shell-<agent>` i
+polityka narzędzi) robi `agents_manager_runtime`: przy instalacji agenta albo
+komendą `asystem agents_manager apply-tools -n NAME`
+([README](../agents_manager_runtime/README.md#narzędzia-agenta-agents-shell-w-turach)).
 
 ## Jak wykonywane jest polecenie
 
@@ -176,7 +256,7 @@ class CommandPolicy(ABC):
 ## Testy
 
 ```bash
-cd src && python3 -m unittest agents_shell.tests.test_application agents_shell.tests.test_runtime agents_shell.tests.test_client
+cd src && python3 -m unittest agents_shell.tests.test_application agents_shell.tests.test_runtime agents_shell.tests.test_client agents_shell.tests.test_mcp agents_shell.tests.test_sessions
 ```
 
 Testy uruchamiają prawdziwego basha jako bieżący użytkownik, bez roota. Nie

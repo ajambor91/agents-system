@@ -4,9 +4,8 @@ import logging
 import time
 from typing import Any
 
-from docker.models.containers import Container
-
 from .constants import (
+    ACTIVE_STATES,
     DEFAULT_HEALTH_TIMEOUT_SECONDS,
     DEFAULT_STOP_TIMEOUT_SECONDS,
     HEALTH_POLL_SECONDS,
@@ -99,7 +98,7 @@ class DeployService(DeployApi):
         if unit.kind is UnitKind.CONTAINER:
             container = self._docker_units.get_container(unit.name)
             if container is not None:
-                self._stop(container, DEFAULT_STOP_TIMEOUT_SECONDS)
+                self._docker_units.stop_container(container, DEFAULT_STOP_TIMEOUT_SECONDS)
                 self._docker_units.remove_container(container)
             return self._strategies[UnitKind.CONTAINER].create(unit)
         if unit.kind is UnitKind.IMAGE:
@@ -115,13 +114,16 @@ class DeployService(DeployApi):
 
         A failed unit does not stop the others; its dependents are skipped and reported.
         """
-        timeout = health_timeout or DEFAULT_HEALTH_TIMEOUT_SECONDS
+        return self._start(plan, self._owned_containers(plan), health_timeout)
+
+    def _start(self, plan: StatePlan, units: list[UnitCheck], health_timeout: int | None) -> dict[str, Any]:
+        timeout = health_timeout if health_timeout is not None else DEFAULT_HEALTH_TIMEOUT_SECONDS
         services = self._compose.compose_state.compose_data.services
         started: list[str] = []
         failed: dict[str, str] = {}
         failed_keys: set[str] = set()
 
-        for unit in self._ordered(plan.checked(UnitKind.CONTAINER, *OWNED)):
+        for unit in units:
             try:
                 for dependency_key, dependency in services[unit.key].depends_on.items():
                     if dependency_key in failed_keys:
@@ -139,21 +141,75 @@ class DeployService(DeployApi):
         return {"started": started, "failed": failed}
 
     def stop_containers(self, plan: StatePlan, timeout: int | None = None) -> list[str]:
+        return [unit.name for unit in reversed(self._owned_containers(plan)) if self._stop_if_active(unit, timeout)]
+
+    def restart_containers(
+        self,
+        plan: StatePlan,
+        services: list[str] | None = None,
+        timeout: int | None = None,
+        health_timeout: int | None = None,
+    ) -> dict[str, Any]:
+        """Stop dependents first, then start dependencies first.
+
+        A container that cannot be stopped does not keep the others down: every
+        stopped container is started again and each failure is reported.
+        Containers that were already stopped are started as well.
+        """
+        units = self._selected_containers(plan, services)
         stopped: list[str] = []
-        for unit in reversed(self._ordered(plan.checked(UnitKind.CONTAINER, *OWNED))):
-            container = self._docker_units.get_container(unit.name)
-            if container is not None and container.status in ("running", "restarting"):
-                self._stop(container, timeout if timeout is not None else DEFAULT_STOP_TIMEOUT_SECONDS)
-                stopped.append(unit.name)
-        return stopped
+        failed: dict[str, str] = {}
+        for unit in reversed(units):
+            try:
+                if self._stop_if_active(unit, timeout):
+                    stopped.append(unit.name)
+            except Exception as exc:
+                LOGGER.warning("Cannot stop container: name=%s reason=%s", unit.name, exc)
+                failed[unit.name] = str(exc)
+        start = self._start(plan, units, health_timeout)
+        failed.update(start["failed"])
+        return {
+            "restarted": [name for name in start["started"] if name in stopped],
+            "started": [name for name in start["started"] if name not in stopped],
+            "failed": failed,
+        }
+
+    def _selected_containers(self, plan: StatePlan, services: list[str] | None) -> list[UnitCheck]:
+        """Our containers of the given compose services; an unusable name fails before anything stops."""
+        owned = self._owned_containers(plan)
+        if services is None:
+            return owned
+        for key in services:
+            unit = plan.find(UnitKind.CONTAINER, key)
+            if unit is None:
+                raise LookupError(f"Unknown compose service: '{key}'; known: {', '.join(self.service_order())}")
+            if not unit.exists:
+                raise LookupError(f"Service '{key}' has no container; create it with docker_up")
+            if unit.status not in OWNED:
+                raise PermissionError(f"Refusing to restart container '{unit.name}': not managed by this stack")
+        selected = [unit for unit in owned if unit.key in services]
+        for unit in selected:
+            self._check_other_dependencies(plan, unit, services)
+        return selected
+
+    def _check_other_dependencies(self, plan: StatePlan, unit: UnitCheck, services: list[str]) -> None:
+        """A service whose dependency is down could be stopped, but not started again."""
+        for key, dependency in self._compose.compose_state.compose_data.services[unit.key].depends_on.items():
+            if key in services or dependency.condition != "service_healthy":
+                continue
+            needed = plan.find(UnitKind.CONTAINER, key)
+            container = self._docker_units.get_container(needed.name) if needed is not None else None
+            if container is None or container.status != "running":
+                raise RuntimeError(
+                    f"Service '{unit.key}' needs '{key}', which is not running; restart both: --service {key},{unit.key}")
 
     def remove_containers(self, plan: StatePlan) -> list[str]:
         removed: list[str] = []
-        for unit in reversed(self._ordered(plan.checked(UnitKind.CONTAINER, *OWNED))):
+        for unit in reversed(self._owned_containers(plan)):
             container = self._docker_units.get_container(unit.name)
             if container is None:
                 continue
-            if container.status in ("running", "restarting"):
+            if container.status in ACTIVE_STATES:
                 raise RuntimeError(f"Container '{unit.name}' is running; stop it first")
             self._docker_units.remove_container(container)
             removed.append(unit.name)
@@ -172,8 +228,16 @@ class DeployService(DeployApi):
     # HELPERS
     # ============================
 
-    def _stop(self, container: Container, timeout: int) -> None:
-        self._docker_units.stop_container(container, timeout)
+    def _owned_containers(self, plan: StatePlan) -> list[UnitCheck]:
+        """Our containers, dependencies first."""
+        return self._ordered(plan.checked(UnitKind.CONTAINER, *OWNED))
+
+    def _stop_if_active(self, unit: UnitCheck, timeout: int | None) -> bool:
+        container = self._docker_units.get_container(unit.name)
+        if container is None or container.status not in ACTIVE_STATES:
+            return False
+        self._docker_units.stop_container(container, timeout if timeout is not None else DEFAULT_STOP_TIMEOUT_SECONDS)
+        return True
 
     def _wait_healthy(self, plan: StatePlan, key: str, timeout: int) -> None:
         unit = plan.find(UnitKind.CONTAINER, key)

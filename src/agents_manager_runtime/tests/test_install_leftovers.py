@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 import sys
 import tempfile
@@ -17,6 +16,7 @@ from agents_manager_runtime.app.exceptions import AgentDeletionIncompleteError, 
 from agents_manager_runtime.app.models import AgentDTO
 from agents_manager_runtime.app.open_claw import OpenClawFacade
 from agents_manager_runtime.app.services import (
+    ActivityService,
     AgentsService, InstallerService, RemovingService, ShellService, SystemService,
 )
 
@@ -60,7 +60,7 @@ class LeftoversTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def install(self, force: bool = False) -> AgentDTO:
-        installer = InstallerService(Configuration(), MagicMock(), self.system, self.runtime, self.data, self.shell)
+        installer = InstallerService(Configuration(), MagicMock(), self.system, self.runtime, self.data, self.shell, MagicMock())
         return installer.install("/agents/tester", force)
 
     def leave_everything(self) -> None:
@@ -78,7 +78,7 @@ class LeftoversTests(unittest.TestCase):
             self.assertIn(part, message)
         self.assertEqual(self.calls.mock_calls, [])
         self.assertTrue(self.home.is_dir())
-        cleaned = RemovingService(MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock()).cleanup(result)
+        cleaned = RemovingService(MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock()).cleanup(result)
         self.assertEqual(cleaned.clean_status, AgentStatus.CLEANING_NO_NEEDED)
 
     def test_force_moves_the_home_aside_then_clears_the_rest(self) -> None:
@@ -156,7 +156,7 @@ class BestEffortCleanupTests(unittest.TestCase):
     def test_a_failing_step_does_not_stop_the_others(self) -> None:
         system, runtime, data, shell = MagicMock(), MagicMock(), MagicMock(), MagicMock()
         system.remove_agent_user.side_effect = RuntimeError("userdel: /home/tester not owned by tester")
-        service = RemovingService(MagicMock(), system, runtime, data, shell)
+        service = RemovingService(MagicMock(), system, runtime, data, shell, MagicMock())
         agent = AgentDTO(status=AgentStatus.INSTALLING_INSTALLATION_ERROR,
                          break_status=AgentStatus.INSTALLING_AGENBT_RUNTIME_INSTALLED, name="tester",
                          temp_path=Path("/tmp/t"), target_path=Path("/tmp/d"),
@@ -170,7 +170,10 @@ class BestEffortCleanupTests(unittest.TestCase):
         details = result.to_dict()["exceptions"]
         self.assertIn("not owned", details["cleaning:installing_user_created"])
         self.assertEqual(details["installation"], "boom")
-        reported = AgentsService(MagicMock(), service, MagicMock(), MagicMock(), MagicMock())._cleanup(agent)
+        installer = MagicMock()
+        installer.install.return_value = agent
+        reported = AgentsService(installer, service, MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(),
+                                 ActivityService()).install_agent("/agents/tester", False)
         self.assertEqual(reported["status"], "Agent could not be installed; clean up failed.")
 
     def test_runtime_agent_is_removed_after_the_account(self) -> None:
@@ -178,7 +181,7 @@ class BestEffortCleanupTests(unittest.TestCase):
         system, runtime = MagicMock(), MagicMock()
         calls.attach_mock(system.remove_agent_user, "remove_agent_user")
         calls.attach_mock(runtime.remove_agent, "remove_agent")
-        service = RemovingService(MagicMock(), system, runtime, MagicMock(), MagicMock())
+        service = RemovingService(MagicMock(), system, runtime, MagicMock(), MagicMock(), MagicMock())
         agent = AgentDTO(status=AgentStatus.INSTALLING_INSTALLATION_ERROR,
                          break_status=AgentStatus.INSTALLING_REMOVED_TEMP, name="tester",
                          temp_path=Path("/tmp/t"), target_path=Path("/tmp/d"),
@@ -191,7 +194,7 @@ class BestEffortCleanupTests(unittest.TestCase):
                        AgentStatus.INSTALLING_CHECKING_AGENT_EXISTS):
             with self.subTest(status.value):
                 system = MagicMock()
-                service = RemovingService(MagicMock(), system, MagicMock(), MagicMock(), MagicMock())
+                service = RemovingService(MagicMock(), system, MagicMock(), MagicMock(), MagicMock(), MagicMock())
                 agent = AgentDTO(status=AgentStatus.INSTALLING_INSTALLATION_ERROR, break_status=status, name="tester",
                                  exceptions={"installation": RuntimeError("boom")})
                 self.assertEqual(service.cleanup(agent).clean_status, AgentStatus.CLEANING_NO_NEEDED)

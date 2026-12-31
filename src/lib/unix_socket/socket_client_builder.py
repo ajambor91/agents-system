@@ -47,7 +47,7 @@ class SocketClientBuilder:
         """Build from application settings on this builder, or a fresh default one."""
         if not isinstance(configuration, SocketConfiguration):
             raise TypeError("configuration must implement SocketConfiguration")
-        if self._socket_client is not None and (self._socket_client.is_connected or self._socket_client.is_transport_connected):
+        if self._socket_client is not None and self._socket_client.is_connected:
             raise RuntimeError("Close the client before replacing its configuration")
         codec = self._codec_factory()
         transport = self._transport_factory()

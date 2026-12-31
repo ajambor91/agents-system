@@ -1,0 +1,61 @@
+"""The test runner itself: levels, failures, and files that test nothing."""
+from __future__ import annotations
+
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+CASE = "import unittest\n{extra}class T(unittest.TestCase):\n"
+
+
+class RunnerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        (self.root / "internal_scripts").mkdir()
+        shutil.copy2(ROOT / "internal_scripts/run_tests.py", self.root / "internal_scripts")
+        self.add("tests/test_first.py", "    def test_a(self): pass\n")
+        self.add("src/module/tests/extra_second.py", "    def test_b(self): pass\n    def test_c(self): pass\n")
+
+    def add(self, name: str, body: str, extra: str = "") -> None:
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(CASE.format(extra=extra) + body)
+
+    def run_tests(self, *arguments: str) -> tuple[int, str]:
+        result = subprocess.run([sys.executable, str(self.root / "internal_scripts/run_tests.py"), *arguments],
+                                capture_output=True, text=True, timeout=60)
+        return result.returncode, result.stdout + result.stderr
+
+    def test_levels_are_told_apart_by_the_file_name(self) -> None:
+        for arguments, summary in (((), "1 files, 1 tests, 0"), (("--level", "2"), "1 files, 2 tests, 0"),
+                                   (("--level", "all"), "2 files, 3 tests, 0")):
+            code, output = self.run_tests(*arguments)
+            self.assertEqual(code, 0, output)
+            self.assertIn(summary, output)
+
+    def test_a_failure_is_shown_and_ends_with_an_error(self) -> None:
+        self.add("tests/test_bad.py", "    def test_x(self): self.fail('visible reason')\n")
+        code, output = self.run_tests()
+        self.assertEqual(code, 1)
+        self.assertIn("visible reason", output)
+
+    def test_a_file_without_tests_or_a_wrong_filter_is_not_a_success(self) -> None:
+        self.assertEqual(self.run_tests("nothing-like-this")[0], 2)
+        self.add("tests/test_empty.py", "    pass\n")
+        self.assertEqual(self.run_tests()[0], 1)
+
+    def test_a_split_file_runs_each_of_its_tests_once(self) -> None:
+        self.add("tests/test_long.py", "".join(f"    def test_{n}(self): pass\n" for n in range(5)), extra="TEST_SHARDS = 2\n")
+        code, output = self.run_tests("test_long")
+        self.assertEqual(code, 0, output)
+        self.assertIn("1 files, 5 tests, 0", output)
+
+
+if __name__ == "__main__":
+    unittest.main()

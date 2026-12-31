@@ -70,11 +70,13 @@ class LoggingTests(unittest.TestCase):
         result = subprocess.run([sys.executable, '-m', 'agents_data_backend'], env={**os.environ, 'PYTHONPATH':str(ROOT/'src'), 'AGENTS_MANAGER_LOG_LEVEL':'DEBUG'}, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         import json
-        self.assertEqual(json.loads(result.stdout)['status'], 'scaffold')
+        self.assertEqual(json.loads(result.stdout)['status'], 'implemented')
 
     def test_service_templates_set_default(self):
-        for name in ('system.template.service','agents_manager.template.service'):
-            content = (ROOT/'resources'/name).read_text()
+        templates = sorted((ROOT/'resources').glob('*.template.service'))
+        self.assertEqual(len(templates), 4)
+        for template in templates:
+            content = template.read_text()
             self.assertIn('Environment="AGENTS_MANAGER_LOG_LEVEL=INFO"', content)
             self.assertIn('StandardError=journal', content)
 
@@ -104,27 +106,17 @@ class LoggingTests(unittest.TestCase):
         self.assertEqual(adapter_stderr.getvalue(), '')
         self.assertIn('operation completed', process_stderr.getvalue())
 
-    def test_message_service_logs_acceptance_without_message_content(self):
-        from agents_data.app.services.app_comm import AppCommService
-        from unittest.mock import MagicMock
-        response = MagicMock()
-        response.__enter__.return_value.read.return_value = b'{"messageId":"message-123","status":"accepted"}'
-        with patch('urllib.request.urlopen', return_value=response), self.assertLogs('agents_data.app.services.app_comm', level='DEBUG') as captured:
-            result = AppCommService('http://localhost').send_message({'messages':[{'content':'private-message-content'}]})
-        self.assertEqual(result.message_id, 'message-123')
-        logs = '\n'.join(captured.output)
-        self.assertIn('Message accepted: message_id=message-123', logs)
-        self.assertNotIn('private-message-content', logs)
-
-    def test_manager_failure_logs_operation_and_preserves_result(self):
-        from agents_manager.app.services.agents_service import AgentsService
+    def test_manager_logs_no_message_and_reports_a_failure(self):
+        from agents_manager.app.services.app_service import AppService
         from unittest.mock import Mock
-        service = AgentsService(Mock(), **{name:Mock() for name in ('installer','executor','deleter','updater','lister','status','tools','wakeup')})
-        service._status.execute.side_effect = ValueError('operation rejected')
-        with self.assertLogs('agents_manager.app.services.agents_service', level='ERROR') as captured:
-            result = service.status({'name':'example'})
-        self.assertEqual(result, {'message':'operation rejected'})
-        self.assertIn('operation=status', captured.output[0])
+        with patch('agents_manager.app.services.app_service.Socket') as socket:
+            service = AppService(Mock())
+        socket.return_value.send.side_effect = ConnectionError('runtime is down')
+        with self.assertLogs('agents_manager', level='DEBUG') as captured:
+            result = service.exec('run', {'name': 'mimir', 'message': 'private-message-content'})
+        self.assertEqual(result, {'status': False, 'message': 'runtime is down', 'details': 'runtime is down'})
+        self.assertIn('command=run', captured.output[-1])
+        self.assertNotIn('private-message-content', '\n'.join(captured.output))
 
 
 if __name__ == '__main__':

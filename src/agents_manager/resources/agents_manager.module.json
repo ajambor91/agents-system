@@ -4,12 +4,12 @@
   "kind": "module-manifest",
   "module_name": "agents_manager",
   "menu_name": "Agents Manager",
-  "description": "Instalacja, aktualizacja, wykonanie, stan i narzędzia lokalnych agentów OpenClaw.",
+  "description": "Instalacja, logowanie, uruchamianie i narzędzia lokalnych agentów OpenClaw.",
   "commands": [
     {
       "name": "install",
       "description": "Instaluje agenta z katalogu wskazanego przez --path i przygotowuje jego runtime.",
-      "usage": "asystem agents_manager install -p PATH [-n NAME] [-u USER] [-m MODEL] [-g GATEWAY_USER] [--force] [--dry-run] [-v]",
+      "usage": "asystem agents_manager install -p PATH [-n NAME] [--force] [-v]",
       "implementation_status": "implemented",
       "timeout_seconds": 600,
       "flags": [
@@ -18,7 +18,7 @@
           "short": "-p",
           "long": "--path",
           "aliases": [],
-          "description": "Ścieżka do katalogu plików agenta: resources/shell.template.json, personality/, scripts/ i opcjonalny config.json.",
+          "description": "Katalog plików agenta: config.json, personality/ i scripts/. Ścieżka względna liczy się od bieżącego katalogu.",
           "usage": "-p /path/to/agent",
           "takes_value": true,
           "type": "path",
@@ -29,32 +29,10 @@
           "short": "-n",
           "long": "--name",
           "aliases": [],
-          "description": "Nazwa agenta; domyślnie nazwa katalogu --path. Jeśli podana, musi być z nią zgodna.",
+          "description": "Oczekiwana nazwa agenta; inna niż w config.json przerywa instalację przed jakąkolwiek zmianą.",
           "usage": "-n NAME",
           "takes_value": true,
           "type": "agent-name",
-          "required": false
-        },
-        {
-          "name": "user",
-          "short": "-u",
-          "long": "--user",
-          "aliases": [],
-          "description": "Dedykowany użytkownik Linux agenta.",
-          "usage": "-u USER",
-          "takes_value": true,
-          "type": "linux-user",
-          "required": false
-        },
-        {
-          "name": "model",
-          "short": "-m",
-          "long": "--model",
-          "aliases": [],
-          "description": "Model przypisany agentowi w OpenClaw.",
-          "usage": "-m MODEL",
-          "takes_value": true,
-          "type": "string",
           "required": false
         },
         {
@@ -62,20 +40,8 @@
           "short": null,
           "long": "--force",
           "aliases": [],
-          "description": "Odświeża zarządzane pliki bez usuwania workspace.",
+          "description": "Usuwa resztki poprzedniej instalacji; stary katalog domowy przenosi do NAZWA.stale-CZAS.",
           "usage": "--force",
-          "takes_value": false,
-          "type": "boolean",
-          "required": false,
-          "default": false
-        },
-        {
-          "name": "dry_run",
-          "short": null,
-          "long": "--dry-run",
-          "aliases": [],
-          "description": "Pokazuje plan bez zmiany stanu.",
-          "usage": "--dry-run",
           "takes_value": false,
           "type": "boolean",
           "required": false,
@@ -86,7 +52,7 @@
           "short": "-v",
           "long": "--verbose",
           "aliases": [],
-          "description": "Pokazuje wykonywane polecenia systemowe.",
+          "description": "Przyjmowana dla zgodności; dziś nie zmienia wyniku.",
           "usage": "-v",
           "takes_value": false,
           "type": "boolean",
@@ -99,7 +65,7 @@
       "name": "update",
       "description": "Odświeża pliki, narzędzia, bootstrap i konfigurację istniejącego agenta.",
       "usage": "asystem agents_manager update -n NAME [-g GATEWAY_USER] [--dry-run] [-v]",
-      "implementation_status": "implemented",
+      "implementation_status": "not-implemented",
       "flags": [
         {
           "name": "name",
@@ -194,9 +160,94 @@
       ]
     },
     {
+      "name": "apply-tools",
+      "method": "apply_tools",
+      "description": "Podpina agents-shell do tur zainstalowanego agenta: reguła sudoers dla adaptera MCP (AGENTS_SHELL_MCP_PATH), serwer MCP agents-shell-NAME i skończona polityka narzędzi w OpenClaw (shell_exec dozwolone, exec i process zabronione).",
+      "usage": "asystem agents_manager apply-tools -n NAME",
+      "implementation_status": "implemented",
+      "timeout_seconds": 120,
+      "flags": [
+        {
+          "name": "name",
+          "short": "-n",
+          "long": "--name",
+          "aliases": [],
+          "description": "Nazwa zainstalowanego agenta.",
+          "usage": "-n NAME",
+          "takes_value": true,
+          "type": "agent-name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "login",
+      "description": "Loguje agenta do dostawcy modelu kodem jednorazowym: podaje adres i kod, a OpenClaw czeka w tle na potwierdzenie (15 minut). Ponowne wywołanie zwraca ten sam kod.",
+      "usage": "asystem agents_manager login -n NAME [--provider PROVIDER] [--cancel]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 120,
+      "flags": [
+        {
+          "name": "name",
+          "short": "-n",
+          "long": "--name",
+          "aliases": [],
+          "description": "Nazwa zainstalowanego agenta.",
+          "usage": "-n NAME",
+          "takes_value": true,
+          "type": "agent-name",
+          "required": true
+        },
+        {
+          "name": "provider",
+          "short": null,
+          "long": "--provider",
+          "aliases": [],
+          "description": "Dostawca modelu; domyślnie dostawca z modelu agenta (openai/... to openai). Musi obsługiwać logowanie kodem jednorazowym.",
+          "usage": "--provider PROVIDER",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "cancel",
+          "short": null,
+          "long": "--cancel",
+          "aliases": [],
+          "description": "Przerywa logowanie, które czeka na kod.",
+          "usage": "--cancel",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "login-status",
+      "method": "login_status",
+      "description": "Pokazuje model agenta, jego logowania u dostawcy tego modelu (ważność, wstrzymanie po limicie) i logowanie czekające na kod.",
+      "usage": "asystem agents_manager login-status -n NAME",
+      "implementation_status": "implemented",
+      "timeout_seconds": 120,
+      "flags": [
+        {
+          "name": "name",
+          "short": "-n",
+          "long": "--name",
+          "aliases": [],
+          "description": "Nazwa zainstalowanego agenta.",
+          "usage": "-n NAME",
+          "takes_value": true,
+          "type": "agent-name",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "run",
       "description": "Uruchamia turę OpenClaw wskazanego agenta z podaną wiadomością.",
-      "usage": "asystem agents_manager exec -n NAME -m MESSAGE [-r REQUESTER]",
+      "usage": "asystem agents_manager run -n NAME -m MESSAGE",
       "implementation_status": "implemented",
       "timeout_seconds": 960,
       "flags": [
@@ -221,25 +272,14 @@
           "takes_value": true,
           "type": "string",
           "required": true
-        },
-        {
-          "name": "requested_by",
-          "short": "-r",
-          "long": "--requested-by",
-          "aliases": [],
-          "description": "Tożsamość żądająca wykonania.",
-          "usage": "-r REQUESTER",
-          "takes_value": true,
-          "type": "string",
-          "required": false
         }
       ]
     },
     {
       "name": "delete",
-      "description": "Usuwa agenta; operacja pozostaje placeholderem w agents_manager.",
+      "description": "Usuwa zainstalowanego agenta: narzędzia, dostęp do powłoki, konto z katalogiem domowym, agenta OpenClaw i dane. Przerwane usuwanie można powtórzyć.",
       "usage": "asystem agents_manager delete -n NAME",
-      "implementation_status": "not-implemented",
+      "implementation_status": "implemented",
       "flags": [
         {
           "name": "name",
@@ -252,13 +292,14 @@
           "type": "agent-name",
           "required": true
         }
-      ]
+      ],
+      "timeout_seconds": 300
     },
     {
       "name": "list",
       "description": "Wyświetla zsynchronizowany rejestr agentów.",
       "usage": "asystem agents_manager list [--json] [--show]",
-      "implementation_status": "implemented",
+      "implementation_status": "not-implemented",
       "flags": [
         {
           "name": "json",
@@ -290,7 +331,7 @@
       "name": "status",
       "description": "Pokazuje stan, OpenClaw i zadania jednego agenta.",
       "usage": "asystem agents_manager status -n NAME [--json]",
-      "implementation_status": "implemented",
+      "implementation_status": "not-implemented",
       "flags": [
         {
           "name": "name",
@@ -321,7 +362,7 @@
       "name": "tools",
       "description": "Pokazuje politykę narzędzi zapisaną dla agenta w OpenClaw.",
       "usage": "asystem agents_manager tools -n NAME [--json]",
-      "implementation_status": "implemented",
+      "implementation_status": "not-implemented",
       "flags": [
         {
           "name": "name",
@@ -352,7 +393,7 @@
       "name": "wakeup",
       "description": "Budzi agenta i przekazuje kopertę wiadomości z argumentu envelope API.",
       "usage": "asystem agents_manager wakeup -n NAME [-g GATEWAY_USER] [--timeout SECONDS] [-v]",
-      "implementation_status": "implemented",
+      "implementation_status": "not-implemented",
       "input": {
         "source": "flags.envelope",
         "type": "message-envelope-json",

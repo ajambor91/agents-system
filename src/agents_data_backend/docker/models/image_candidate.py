@@ -12,6 +12,3 @@ class ImageCandidate:
 
     def get_docker_image(self) -> Image:
         return self._docker_image
-
-    def get_service(self) -> Service:
-        return self._service

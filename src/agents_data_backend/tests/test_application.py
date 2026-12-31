@@ -50,6 +50,13 @@ class ApplicationTests(StackTestCase):
         self.assertEqual(self.app.execute("docker_status")["health"]["overall"], "healthy")
         self.assertEqual(self.app.execute("docker_stop", {"timeout": 3})["stopped"], ["beta", "alpha"])
 
+    def test_a_container_that_did_not_start_makes_the_command_fail(self) -> None:
+        service = self.app._app_service._docker_service
+        for failed, status in ([{"name": "beta", "reason": "unhealthy"}], "failed"), ([], "completed"):
+            with self.subTest(status), patch.object(service, "run", return_value={"started": ["alpha"], "failed": failed}):
+                result = self.app.execute("docker_up", {})
+            self.assertEqual((result["status"], result["started"], result["failed"]), (status, ["alpha"], failed))
+
     def test_remove_requires_force(self) -> None:
         self.app.execute("docker_up")
         refused = self.app.execute("docker_remove", {})

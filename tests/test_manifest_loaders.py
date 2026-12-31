@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import ast
 import copy
-import importlib
 import json
 import os
 from pathlib import Path
@@ -19,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 
 from lib.json_loader import JsonLoader
-from manifests.app.catalog import ManifestCatalog
+from lib.modules_catalog import ModulesFactory
 from manifests import ManifestsApp, ManifestValidator
 from lib.manifests_loader import ManifestsLoader
 from agents_system.app.services.installed_modules import InstalledModulesReader
@@ -67,10 +66,10 @@ class ManifestsLoaderTests(unittest.TestCase):
             path = Path(directory) / 'modules.json'
             render(package_dir=ROOT, app_dir=ROOT, modules_dir=ROOT / 'src', manifest_path=path, output=path, force=False)
             before = path.read_bytes()
-            menu = ManifestCatalog(path).load()
-            self.assertEqual(set(menu['sections']), {'agents', 'system'})
-            self.assertEqual(menu['sections']['agents']['module_name'], 'agents_manager')
-            self.assertEqual(menu['sections']['system']['commands'][0]['name'], 'modules')
+            menu = ModulesFactory.create_modules_from_dict(json.loads(before))
+            self.assertEqual(set(menu.modules_by_section), {'agents', 'system'})
+            self.assertEqual(menu.modules_by_section['agents'].module_name, 'agents_manager')
+            self.assertIn('system.modules', menu.commands)
             self.assertEqual(path.read_bytes(), before)
 
     def test_installed_module_records_are_sorted_deduplicated_and_conflicts_fail(self):
@@ -82,7 +81,7 @@ class ManifestsLoaderTests(unittest.TestCase):
             (root / 'b.json').write_text(json.dumps({'modules': [copy.deepcopy(first)]}))
             configuration = type('Settings', (), {'INSTALLED_MODULES_DIR': str(root)})()
             reader = InstalledModulesReader(configuration)
-            self.assertEqual(reader.list_modules(), [first, second])
+            self.assertEqual(list(reader.list_modules().modules), ['first', 'second'])
             (root / 'b.json').write_text(json.dumps({'modules': [{'name': 'first', 'dir': 'foreign'}]}))
             with self.assertRaisesRegex(ConfigurationError, 'sprzeczne wpisy'):
                 reader.list_modules()

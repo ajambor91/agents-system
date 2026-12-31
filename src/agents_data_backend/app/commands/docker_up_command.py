@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from ..services.docker_service import DockerService
 from .command import Command
+
+if TYPE_CHECKING:
+    from ..services.docker_service import DockerService
 
 
 class DockerUpCommand(Command):

@@ -54,7 +54,7 @@ class ArchitectureContractTests(unittest.TestCase):
     def test_agents_system_cli_uses_application_and_service_layers(self) -> None:
         root = REPOSITORY_ROOT / "src" / "agents_system_cli"
         self.assertTrue((root / "app" / "application.py").is_file())
-        for service in ("module_dispatcher.py", "module_loader.py", "runtime.py", "renderer.py"):
+        for service in ("module_dispatcher.py", "module_loader.py", "flag_parser.py", "renderer.py"):
             self.assertTrue((root / "app" / "services" / service).is_file())
         for flat_module in ("application.py", "control_plane.py", "manifests.py", "models.py", "renderer.py"):
             self.assertFalse((root / flat_module).exists())
@@ -80,7 +80,7 @@ class ArchitectureContractTests(unittest.TestCase):
             (REPOSITORY_ROOT / "src" / "agents_data" / "app" / "application.py").is_file()
         )
         self.assertTrue(
-            (REPOSITORY_ROOT / "src" / "agents_manager_runtime" / "service.py").is_file()
+            (REPOSITORY_ROOT / "src" / "agents_manager_runtime" / "app" / "application.py").is_file()
         )
 
     def test_agent_resources_migrated_and_executor_plugin_removed(self) -> None:

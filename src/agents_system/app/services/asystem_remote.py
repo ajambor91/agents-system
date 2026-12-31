@@ -7,13 +7,13 @@ if TYPE_CHECKING:
     from _runtime.app import RuntimeApiWrapper
 
 from .modules_service import ModulesService
-from ..state import AppStateRemote, State
 from ..exceptions.input_error import InputError
 from shared.models.modules_list_data import ModulesListData
 LOGGER = logging.getLogger(__name__)
 
 
 class AsystemRemote(Asystem):
+    LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
     _runtime_api_wrapper: RuntimeApiWrapper | None = None
     def __init__(self, modules_service: ModulesService, runtime_api_wrapper: RuntimeApiWrapper ):
@@ -24,10 +24,7 @@ class AsystemRemote(Asystem):
 
     def exec(self, method_name: str, flags: dict[str,Any] = {},  module_name: str | None = None):
         LOGGER.debug('Starting asystem_remote.exec method_name=%s module_name=%s agent=%s dry_run=%s', method_name, module_name, (flags or {}).get('name'), (flags or {}).get('dry_run', False))
-        module = self._runtime_api_wrapper.instance(module_name)
-        
-        if not module:
-            raise InputError("Cannot find requested module")
+        module = self._module(module_name)
         action = getattr(module, 'execute', None)
         if not callable(action):
             raise Exception("Module does not have requested method")
@@ -35,10 +32,7 @@ class AsystemRemote(Asystem):
 
     def help(self,module_name:str,method_name: str):
         LOGGER.debug('Starting asystem_remote.help module_name=%s method_name=%s', module_name, method_name)
-        module = self._runtime_api_wrapper.instance(module_name)
-        
-        if not module:
-            raise InputError("Cannot find requested module")
+        module = self._module(module_name)
         action = getattr(module, 'help', None)
         if not callable(action):
             raise Exception("Module does not have requested method")
@@ -52,10 +46,16 @@ class AsystemRemote(Asystem):
             return self._runtime_api_wrapper.get_running_modules()
         return super().modules(installed=installed, running=running)
 
-    def logging(self, level: str) -> dict[str, str]:
-        return super().logging(level)
+    def logging(self, level: Any) -> dict[str, str]:
+        """Set the log level of the main runtime until its restart; AGENTS_MANAGER_LOG_LEVEL sets it for good."""
+        name = level.strip().upper() if isinstance(level, str) else level
+        if name not in self.LOG_LEVELS:
+            raise InputError(f"Nieznany poziom logowania: {level}; wybierz: {', '.join(self.LOG_LEVELS)}")
+        logging.getLogger().setLevel(name)
+        return {"level": name, "message": f"Poziom logowania runtime: {name} (do jego restartu)"}
 
-    def run_agent(self, agent_name: str, message: str) -> dict[str, Any]:
-        return super().run_agent(agent_name, message)  
-
-    
+    def _module(self, module_name: str) -> Any:
+        try:
+            return self._runtime_api_wrapper.instance(module_name)
+        except KeyError as exc:
+            raise InputError(f"Moduł {module_name} nie działa w runtime") from exc

@@ -14,6 +14,8 @@ class RuntimeServer(socketserver.ThreadingUnixStreamServer):
 
     daemon_threads = True
     allow_reuse_address = False
+    # The default of 5 refuses clients (EAGAIN) that connect at the same moment.
+    request_queue_size = 128
 
     def __init__(self, path: str, runtime: Any, max_message_bytes: int = DEFAULT_MAX_MESSAGE_BYTES) -> None:
         self.runtime = runtime

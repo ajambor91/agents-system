@@ -12,6 +12,3 @@ class NetworkCandidate:
 
     def get_docker_network(self) -> Network:
         return self._docker_network
-
-    def get_network_definition(self) -> NetworkYAML:
-        return self._network

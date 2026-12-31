@@ -1,6 +1,7 @@
 
 import os
 import subprocess
+import tempfile
 from datetime import datetime, timezone
 import grp
 import pwd
@@ -46,7 +47,8 @@ class SystemService:
         ]
         return self._run_command(cmd)
     
-    def set_dir_privs(self, agent_home: Path,agent_name: str, user_name: str = 'adam') -> bool:
+    def set_dir_privs(self, agent_home: Path, agent_name: str, user_name: str) -> bool:
+        """Open the agent's home to user_name, the account the agent runtime works as."""
         if not agent_home.is_absolute() or ".." in agent_home.parts:
             raise ValueError("Agent home must be an absolute path without '..'")
         agent_home = agent_home.resolve(strict=True)
@@ -93,9 +95,8 @@ class SystemService:
         return self._run_command(command)
 
     def _run_command(self, command: list[str]) -> bool:
-        result = None
         try:
-            result = subprocess.run(
+            subprocess.run(
                     command,
                     check=True,
                     capture_output=True,
@@ -105,51 +106,50 @@ class SystemService:
         except subprocess.CalledProcessError as e:
             raise CommandExecutionError(e) from e
 
+    def copy_agent_files(self, source_path: Path | str, target_path: Path | str, file_extension: str) -> list[str]:
+        """Copy *.<extension> files as root-owned, read-only regular files; returns their names.
 
+        For files the agent runtime reads: OpenClaw refuses workspace files that
+        are symlinks. Each file is replaced atomically, also an old symlink, and
+        never written through one: the target directory belongs to the agent.
+        """
+        source, target = Path(source_path), Path(target_path)
+        if not source.is_dir():
+            raise FileNotFoundError(f"Source directory does not exist: {source}")
+        if not target.is_dir():
+            raise FileNotFoundError(f"Target directory does not exist: {target}")
+        copied = []
+        for file in sorted(source.glob(f"*.{file_extension.lstrip('.')}")):
+            if not file.is_file():
+                continue
+            descriptor, temporary = tempfile.mkstemp(prefix=f".{file.name}.", dir=target)
+            try:
+                with os.fdopen(descriptor, "wb") as handle:
+                    handle.write(file.read_bytes())
+                    os.fchmod(handle.fileno(), 0o644)
+                os.replace(temporary, target / file.name)
+            except BaseException:
+                Path(temporary).unlink(missing_ok=True)
+                raise
+            copied.append(file.name)
+        return copied
 
-    def link_agent_files(
-            self,
-            source_path: Path | str,
-            target_path: Path | str,
-            file_extension: str | None = None
-        ) -> bool:
-            if isinstance(source_path, str):
-                source_path = Path(source_path)
-            if isinstance(target_path, str):
-                target_path = Path(target_path)
-            absolute_source_path = source_path.absolute()
-            absolute_target_path = target_path.absolute()
-            if not absolute_source_path.exists():
-                raise Exception("Source data does not exist")
-    
-            if not absolute_target_path.exists():
-                absolute_target_path.mkdir(parents=True)
-    
-            if (
-                absolute_source_path.is_file()
-                and (
-                    not file_extension
-                    or absolute_source_path.suffix == file_extension
-                )
-            ):
-                target_file = absolute_target_path / absolute_source_path.name
-                if target_path.exists() and target_file.is_file():
-                    target_file.unlink(missing_ok=True)
-                target_file.symlink_to(absolute_source_path)
-                return True
-    
-            if not absolute_source_path.is_dir():
-                raise Exception("Cannot find any matches")
-    
-            pattern = f"*{file_extension}" if file_extension else "*"
-    
-            for file in absolute_source_path.glob(pattern):
-                if not file.is_file():
-                    continue
-    
-                target_file = absolute_target_path / file.name
-                if target_path.exists() and target_file.is_file():
-                    target_file.unlink(missing_ok=True)
-                target_file.symlink_to(file)
-    
-            return True
+    def link_agent_files(self, source_path: Path | str, target_path: Path | str, file_extension: str) -> list[str]:
+        """Link *.<extension> files into the target directory; returns their names.
+
+        An existing file or link of the same name, also a dangling one, is replaced.
+        """
+        source, target = Path(source_path).absolute(), Path(target_path).absolute()
+        if not source.is_dir():
+            raise FileNotFoundError(f"Source directory does not exist: {source}")
+        target.mkdir(parents=True, exist_ok=True)
+        linked = []
+        for file in sorted(source.glob(f"*.{file_extension.lstrip('.')}")):
+            if not file.is_file():
+                continue
+            link = target / file.name
+            if link.is_symlink() or link.is_file():
+                link.unlink()
+            link.symlink_to(file)
+            linked.append(file.name)
+        return linked

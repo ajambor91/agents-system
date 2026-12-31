@@ -1,9 +1,8 @@
 
 import logging
-import os
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from .modules_service import ModulesService
-from ..exceptions.input_error import InputError, ApiError
+from ..exceptions import ApiError, InputError
 from shared.models.modules_list_data import ModulesListData
 LOGGER = logging.getLogger(__name__)
 
@@ -30,6 +29,5 @@ class Asystem:
             raise ApiError("Nie można pobrać modułów w trybie lokalnym")
         return self._modules_service.installed_reader.list_modules()
 
-    def logging(self, level: str) -> dict[str, str]:
-        os.environ['AGENTS_MANAGER_LOG_LEVEL'] = level
-        return {'Current level': level}     
+    def logging(self, level: Any) -> dict[str, str]:
+        raise ApiError("Poziom logowania zmienia się w działającym runtime, a ten jest niedostępny")

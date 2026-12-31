@@ -109,6 +109,22 @@ class ClientRoundTripTests(unittest.TestCase):
             self.assertEqual(result.stdout.splitlines(), ["one", os.path.realpath(directory)])
         self.assertEqual(result.returncode, 1)
 
+    def test_interactive_loop_keeps_exported_variables(self) -> None:
+        result = self.shell(stdin='export FOO="a b"\ncd /tmp && true\necho "$FOO $PWD"\n')
+        self.assertEqual((result.stdout, result.stderr), ("a b /tmp\n", ""))
+
+    def test_loops_do_not_share_a_session(self) -> None:
+        self.shell(stdin="export FOO=bar\n")
+        self.assertEqual(self.shell(stdin='echo "[$FOO]"\n').stdout, "[]\n")
+
+    def test_named_session_joins_separate_commands(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            real = os.path.realpath(directory)
+            self.shell("-c", "export FOO=bar", AGENTS_SHELL_SESSION="work", AGENTS_SHELL_CWD=directory)
+            result = self.shell("-c", 'echo "$FOO $PWD"', AGENTS_SHELL_SESSION="work", cwd="/")
+            self.assertEqual(result.stdout, f"bar {real}\n")
+        self.assertEqual(self.shell("-c", 'echo "[$FOO]"').stdout, "[]\n")
+
     def test_interactive_exit(self) -> None:
         result = self.shell("-l", stdin="exit 7\necho never\n")
         self.assertEqual((result.stdout, result.returncode), ("", 7))
@@ -134,6 +150,9 @@ class DeniedRoundTripTests(ClientRoundTripTests):
     test_runs_in_the_client_working_directory = None
     test_timeout_exits_124 = None
     test_interactive_loop_keeps_cd_and_returns_the_last_status = None
+    test_interactive_loop_keeps_exported_variables = None
+    test_loops_do_not_share_a_session = None
+    test_named_session_joins_separate_commands = None
     test_interactive_exit = None
 
 

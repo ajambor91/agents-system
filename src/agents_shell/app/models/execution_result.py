@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .session_state import SessionState
+
 
 @dataclass(frozen=True, slots=True)
 class ExecutionResult:
-    """Outcome of one bash process."""
+    """Outcome of one bash process; state is set when a session command saved its state."""
 
     returncode: int
     stdout: str
@@ -14,6 +16,7 @@ class ExecutionResult:
     stderr_truncated: bool
     timed_out: bool
     duration_ms: int
+    state: SessionState | None = None
 
     def to_dict(self) -> dict[str, object]:
         return {

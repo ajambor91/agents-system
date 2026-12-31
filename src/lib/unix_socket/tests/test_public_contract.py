@@ -1,57 +1,31 @@
 """Public builder flow and real socket exchange tests."""
 import json
+from pathlib import Path
 import socket
+import sys
 import tempfile
 import threading
 import unittest
-from pathlib import Path
+from unittest.mock import Mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from lib.unix_socket import SocketClient, SocketClientBuilder, SocketConfiguration
+from lib.unix_socket.client import UnixSocketClient
+from lib.unix_socket.codec import MessageCodec
+from lib.unix_socket.exceptions import (
+    ClientNotConfiguredException, UnixSocketConnectionException, UnixSocketProtocolException,
+    UnixSocketSerializationException, UnixSocketTimeoutException,
+)
+from lib.unix_socket.models import Request
+from lib.unix_socket.transport import UnixSocketTransport
 
 
-
-
+def configuration(path, limit=1024, timeout=1.0):
+    return SocketConfiguration(Path(path), 1.0, timeout, limit)
 
 
 class PublicContractTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        # Load the actual package; missing production dependencies must fail visibly.
-        global ApplicationConfiguration
-        from lib.unix_socket.abstract.models import AbstractSocketConfiguration
-        class ApplicationConfiguration(AbstractSocketConfiguration):
-            def __init__(self, path, limit=1024):
-                self._path = Path(path)
-                self._limit = limit
-
-            @property
-            def socket_path(self):
-                return self._path
-
-            @property
-            def connect_timeout(self):
-                return 1.0
-
-            @property
-            def request_timeout(self):
-                return 1.0
-
-            @property
-            def maximum_response_bytes(self):
-                return self._limit
-
-        global SocketClient, SocketClientBuilder, Request
-        global ClientNotConfiguredException, MessageCodec, UnixSocketClient
-        global UnixSocketTransport, UnixSocketProtocolException, UnixSocketSerializationException
-        from lib.unix_socket.socket_client import SocketClient
-        from lib.unix_socket.socket_client_builder import SocketClientBuilder
-        from lib.unix_socket.models import Request
-        from lib.unix_socket.client import UnixSocketClient
-        from lib.unix_socket.codec import MessageCodec
-        from lib.unix_socket.transport import UnixSocketTransport
-        from lib.unix_socket.exceptions import (
-            ClientNotConfiguredException, UnixSocketProtocolException,
-            UnixSocketSerializationException,
-        )
-
     def test_configuration_required_and_get_requires_create(self):
         builder = SocketClientBuilder.configure()
         with self.assertRaises(ClientNotConfiguredException):
@@ -63,16 +37,19 @@ class PublicContractTests(unittest.TestCase):
             SocketClientBuilder.create()
 
     def test_defaults_and_independent_builders(self):
-        configuration = ApplicationConfiguration('/tmp/example.sock')
-        first = SocketClientBuilder.create(configuration).get()
-        second = SocketClientBuilder.create(configuration=configuration).get()
+        settings = configuration('/tmp/example.sock')
+        first = SocketClientBuilder.create(settings).get()
+        second = SocketClientBuilder.create(configuration=settings).get()
         self.assertIsInstance(first, SocketClient)
-        self.assertIsInstance(first.client, UnixSocketClient)
-        self.assertIsInstance(first.codec, MessageCodec)
-        self.assertIsInstance(first.transport, UnixSocketTransport)
+        self.assertIsInstance(first._client, UnixSocketClient)
         self.assertIsNot(first, second)
-        self.assertIsNot(first.transport, second.transport)
+        self.assertIsNot(first._client.transport, second._client.transport)
         self.assertFalse(first.is_connected)
+
+    def test_an_unconnected_client_can_be_replaced(self):
+        builder = SocketClientBuilder()
+        first = builder.create(configuration('/tmp/one.sock')).get()
+        self.assertIsNot(builder.create(configuration('/tmp/two.sock')).get(), first)
 
     def test_custom_components_and_facade_delegation(self):
         class Transport(UnixSocketTransport):
@@ -92,15 +69,17 @@ class PublicContractTests(unittest.TestCase):
         class Codec(MessageCodec):
             pass
         builder = SocketClientBuilder.configure(client=Client, codec=Codec, transport=Transport)
-        self.assertIsInstance(builder, SocketClientBuilder)
-        configuration = ApplicationConfiguration('/tmp/example.sock')
-        facade = builder.create(configuration).get()
+        settings = configuration('/tmp/example.sock')
+        facade = builder.create(settings).get()
         self.assertIs(facade.connect(), facade)
-        self.assertIs(facade.transport.configuration, configuration)
-        self.assertEqual(facade.message(Request('ping', request_id='one'), timeout=0.5).result, 42)
-        self.assertEqual(facade.transport.last_timeout, 0.5)
+        transport = facade._client.transport
+        self.assertIs(transport.configuration, settings)
+        self.assertEqual(facade.send('module', 'ping', {'a': 1}, timeout=0.5).result, 42)
+        self.assertEqual(transport.last_timeout, 0.5)
+        self.assertEqual(json.loads(transport.last_frame)['payload'],
+                         {'module_name': 'module', 'method': 'ping', 'kwargs': {'a': 1}})
         with self.assertRaises(RuntimeError):
-            builder.create(configuration)
+            builder.create(settings)
         facade.close()
         self.assertFalse(facade.is_connected)
         with self.assertRaises(TypeError):
@@ -136,11 +115,11 @@ class PublicContractTests(unittest.TestCase):
                     failures.append(exc)
             thread = threading.Thread(target=serve, daemon=True)
             thread.start()
-            facade = SocketClientBuilder.create(ApplicationConfiguration(path)).get()
+            facade = SocketClientBuilder.create(configuration(path)).get()
             try:
                 facade.connect()
                 for number in range(2):
-                    self.assertEqual(facade.message(Request('echo', {'number': number})).result, {'number': number})
+                    self.assertEqual(facade.send('echo', 'say', {'number': number}).result['kwargs'], {'number': number})
             finally:
                 facade.close()
                 server.close()
@@ -149,11 +128,34 @@ class PublicContractTests(unittest.TestCase):
             self.assertEqual(failures, [])
 
     def test_response_size_limit(self):
-        from unittest.mock import Mock
         transport = UnixSocketTransport()
         transport._socket = Mock()
         transport._socket.recv.return_value = b'12345\n'
-        transport._configuration = ApplicationConfiguration('/tmp/example.sock', limit=5)
+        transport._configuration = configuration('/tmp/example.sock', limit=5)
         with self.assertRaises(UnixSocketProtocolException):
             transport.exchange(b'ping\n')
         transport.close()
+
+    def test_a_silent_or_closed_server_is_an_error_and_drops_the_connection(self):
+        for answer, timeout, error in ((None, 0.1, UnixSocketTimeoutException), (b'', 1.0, UnixSocketProtocolException),
+                                       (b'{"half', 1.0, UnixSocketProtocolException)):
+            with self.subTest(answer=answer), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / 'test.sock'
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+                    server.bind(str(path))
+                    server.listen(1)
+                    facade = SocketClientBuilder.create(configuration(path, timeout=timeout)).get().connect()
+                    connection, _ = server.accept()
+                    if answer is not None:
+                        connection.sendall(answer)
+                        connection.shutdown(socket.SHUT_WR)
+                    with self.assertRaises(error):
+                        facade.send('module', 'ping')
+                    self.assertFalse(facade.is_connected)
+                    with self.assertRaises(UnixSocketConnectionException):
+                        facade.send('module', 'ping')
+                    connection.close()
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -27,14 +27,12 @@ class RuntimeApiWrapper:
         return ModulesListData(modules={
             item.get_class_name(): ModuleData(
                 module_name=item.get_class_name(),
-                reunning=True,
+                running=True,
                 description=modules[item.get_class_name()].description
                 if item.get_class_name() in modules else "",
             )
             for item in sorted(instances, key=lambda item: item.get_class_name())
         })
 
-    
-    
-    def request_agents_systeninitial_stateget_agents_system_state(self):
+    def get_agents_system_state(self):
         return self._state_provider.get_agents_system_state()

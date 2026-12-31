@@ -15,14 +15,16 @@
 #
 # Removed agents: every agent in the registry (INSTALLED_AGENTS_LIST_PATH), every
 # account whose login shell is agents-shell, and every --agent NAME. For each: its
-# processes, the Linux account with its home (userdel -r), its OpenClaw agent and
+# processes, its sudoers rule (/etc/sudoers.d/agents-system-NAME), the Linux account
+# with its home (userdel -r), its OpenClaw agent and agents-shell MCP server, and
 # leftover <home>.stale-* directories. The account goes first: OpenClaw then finds
 # no workspace to move and completes the deletion instead of leaving it pending.
 #
 # Also removed: agents-system*.service units, INSTALL_DIR, APP_CONFIG_DIR,
 # APP_DATA_DIR, APP_RUNTIME_DIR, SYSTEM_SHELL_RUNTIME_DIR, /dev/shm/agents-system,
 # wrappers in /usr/local/bin that point into INSTALL_DIR, the agents-shell client
-# with its /etc/shells entry and the old OpenClaw plugin directory.
+# with its /etc/shells entry, the agents-shell MCP adapter and the old OpenClaw
+# plugin directory.
 #
 # Never touched: root, the gateway user, USER_SYSTEM and its repositories, OpenClaw
 # agents that this installation did not install (huggin, sindri, ...), Docker data.
@@ -34,6 +36,8 @@ APP_ENV_PATH="/etc/agents-system/app_env.json"
 COMMANDS_DIR="/usr/local/bin"
 SHELLS_FILE="/etc/shells"
 SHELL_CLIENT_MARKER="agents-shell: login shell of agent accounts"
+MCP_ADAPTER_MARKER="agents-shell-mcp: MCP adapter of agent accounts"
+SUDOERS_DIR="/etc/sudoers.d"
 
 confirmed=false
 install_after=false
@@ -111,6 +115,7 @@ APP_RUNTIME_DIR="$(env_value APP_RUNTIME_DIR /run/agents-system)"
 SHELL_RUNTIME_DIR="$(env_value SYSTEM_SHELL_RUNTIME_DIR "${APP_RUNTIME_DIR}-shell")"
 AGENTS_LIST="$(env_value INSTALLED_AGENTS_LIST_PATH "$APP_DATA_DIR/agents_list.json")"
 AGENTS_SHELL_PATH="$(env_value AGENTS_SHELL_PATH /usr/local/bin/agents-shell)"
+AGENTS_SHELL_MCP_PATH="$(env_value AGENTS_SHELL_MCP_PATH /usr/local/bin/agents-shell-mcp)"
 USER_SYSTEM="$(env_value USER_SYSTEM user-system)"
 USER_SYSTEM_HOME="$(env_value USER_SYSTEM_HOME "/home/$USER_SYSTEM")"
 
@@ -148,11 +153,13 @@ run systemctl daemon-reload
 # 2. Agents: account (with home) before the OpenClaw agent.
 for agent in "${agents[@]}"; do
     home="$(getent passwd "$agent" | cut -d: -f6 || true)"
+    [[ -e $SUDOERS_DIR/agents-system-$agent ]] && run rm -f -- "$SUDOERS_DIR/agents-system-$agent"
     if [[ -n $home ]]; then
         run pkill -KILL -u "$agent"
         run userdel -r -- "$agent"
     fi
     run runuser -u "$GATEWAY_USER" -- /bin/bash -ilc 'exec "$@"' bash openclaw agents delete "$agent" --force --json
+    run runuser -u "$GATEWAY_USER" -- /bin/bash -ilc 'exec "$@"' bash openclaw mcp unset "agents-shell-$agent"
     for stale in "${home:-/home/$agent}".stale-*; do
         [[ -d $stale ]] && safe_path "$stale" && run rm -rf -- "$stale"
     done
@@ -174,6 +181,9 @@ for command in "$COMMANDS_DIR"/*; do
 done
 if [[ -f $AGENTS_SHELL_PATH ]] && grep -qF "$SHELL_CLIENT_MARKER" "$AGENTS_SHELL_PATH"; then
     run rm -f -- "$AGENTS_SHELL_PATH"
+fi
+if [[ -f $AGENTS_SHELL_MCP_PATH ]] && grep -qF "$MCP_ADAPTER_MARKER" "$AGENTS_SHELL_MCP_PATH"; then
+    run rm -f -- "$AGENTS_SHELL_MCP_PATH"
 fi
 if grep -qxF -- "$AGENTS_SHELL_PATH" "$SHELLS_FILE"; then
     run sed -i "\\#^${AGENTS_SHELL_PATH}\$#d" "$SHELLS_FILE"

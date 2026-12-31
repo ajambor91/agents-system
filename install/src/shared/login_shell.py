@@ -1,9 +1,12 @@
-"""Login shell of agent accounts: the agents-shell client and its /etc/shells entry.
+"""Shell access of agent accounts: the agents-shell client, its MCP adapter and /etc/shells.
 
 The client (src/agents_shell/client/agents_shell.py) is rendered with the
-shell runtime socket and installed root:root 0755 at AGENTS_SHELL_PATH, outside
-the application directory, which agent accounts cannot read. Every change goes
-through the journal, so rollback restores the previous client and /etc/shells.
+shell runtime socket and installed root:root 0755 at AGENTS_SHELL_PATH; the MCP
+adapter (src/agents_shell/mcp/agents_shell_mcp.py), through which agent turns
+run commands, is rendered with AGENTS_SHELL_PATH and installed the same way at
+AGENTS_SHELL_MCP_PATH. Both live outside the application directory, which agent
+accounts cannot read. Every change goes through the journal, so rollback
+restores the previous files and /etc/shells.
 """
 from __future__ import annotations
 
@@ -21,6 +24,8 @@ if TYPE_CHECKING:
 
 CLIENT_RELATIVE_PATH = Path("src/agents_shell/client/agents_shell.py")
 CLIENT_MARKER = "agents-shell: login shell of agent accounts"
+MCP_RELATIVE_PATH = Path("src/agents_shell/mcp/agents_shell_mcp.py")
+MCP_MARKER = "agents-shell-mcp: MCP adapter of agent accounts"
 CLIENT_MODE = 0o755
 SHELLS_FILE_MODE = 0o644
 # Journal configuration key: host paths outside the installation that rollback may restore.
@@ -28,24 +33,58 @@ JOURNAL_KEY = "login_shell_paths"
 PLACEHOLDER = re.compile(r"\{\{[^{}]+\}\}")
 
 
-def client_path(values: Mapping[str, str]) -> Path:
-    raw = values.get("AGENTS_SHELL_PATH")
+def host_path(values: Mapping[str, str], name: str) -> Path:
+    raw = values.get(name)
     if not isinstance(raw, str) or not raw:
-        raise InstallationError("Brak AGENTS_SHELL_PATH w app_env.json")
+        raise InstallationError(f"Brak {name} w app_env.json")
     path = Path(raw)
     if not path.is_absolute() or ".." in path.parts or any(character in raw for character in "\x00\n\r"):
-        raise InstallationError(f"AGENTS_SHELL_PATH musi być bezwzględną ścieżką: {raw}")
+        raise InstallationError(f"{name} musi być bezwzględną ścieżką: {raw}")
     return path
 
 
-def render_client(source: Path, values: Mapping[str, str]) -> str:
-    socket_path = values.get("SYSTEM_SHELL_RUNTIME_SOCKET")
-    if not isinstance(socket_path, str) or not socket_path.startswith("/") or '"' in socket_path or "\\" in socket_path:
-        raise InstallationError("SYSTEM_SHELL_RUNTIME_SOCKET musi być bezwzględną ścieżką")
-    content = source.read_text(encoding="utf-8").replace("{{SYSTEM_SHELL_RUNTIME_SOCKET}}", socket_path)
+def client_path(values: Mapping[str, str]) -> Path:
+    return host_path(values, "AGENTS_SHELL_PATH")
+
+
+def render(source: Path, values: Mapping[str, str], names: tuple[str, ...]) -> str:
+    """source with {{NAME}} replaced by absolute paths from values; nothing may stay unresolved."""
+    content = source.read_text(encoding="utf-8")
+    for name in names:
+        value = values.get(name)
+        if not isinstance(value, str) or not value.startswith("/") or '"' in value or "\\" in value:
+            raise InstallationError(f"{name} musi być bezwzględną ścieżką")
+        content = content.replace("{{" + name + "}}", value)
     if PLACEHOLDER.search(content):
-        raise InstallationError("Klient powłoki zawiera nierozwiązany placeholder")
+        raise InstallationError(f"{source.name} zawiera nierozwiązany placeholder")
     return content
+
+
+def render_client(source: Path, values: Mapping[str, str]) -> str:
+    return render(source, values, ("SYSTEM_SHELL_RUNTIME_SOCKET",))
+
+
+def refuse_foreign(target: Path, marker: str, name: str) -> None:
+    if target.is_symlink() or (target.exists() and not target.is_file()):
+        raise InstallationError(f"{name} nie jest zwykłym plikiem: {target}")
+    if target.is_file() and marker not in target.read_text(encoding="utf-8", errors="replace"):
+        raise InstallationError(f"Obcy plik pod {name}: {target}")
+
+
+def write_own_file(target: Path, content: str, journal: InstallJournal, owner: tuple[int, int] | None) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    index = prepare_path_change(target, journal)
+    atomic_text(target, content, mode=CLIENT_MODE, owner=owner)
+    journal.applied(index)
+
+
+def remove_own_file(target: Path, marker: str, name: str, journal: InstallJournal) -> None:
+    if target.is_file() and not target.is_symlink():
+        if marker not in target.read_text(encoding="utf-8", errors="replace"):
+            raise InstallationError(f"Obcy plik pod {name}: {target}")
+        index = prepare_path_change(target, journal)
+        os.unlink(target)
+        journal.applied(index)
 
 
 def shells_lines(shells_file: Path) -> list[str]:
@@ -68,19 +107,17 @@ def install_login_shell(
     install_dir: Path, values: Mapping[str, str], journal: InstallJournal, shells_file: Path,
     *, root: Path = Path("/"), owner: tuple[int, int] | None = (0, 0),
 ) -> Path:
-    """Install the client and list it in shells_file; return the client path."""
+    """Install the client and its MCP adapter, list the client in shells_file; return the client path."""
     shell = client_path(values)
     target = on_disk(shell, root)
-    if target.is_symlink() or (target.exists() and not target.is_file()):
-        raise InstallationError(f"AGENTS_SHELL_PATH nie jest zwykłym plikiem: {target}")
-    if target.is_file() and CLIENT_MARKER not in target.read_text(encoding="utf-8", errors="replace"):
-        raise InstallationError(f"Obcy plik pod AGENTS_SHELL_PATH: {target}")
+    adapter = on_disk(host_path(values, "AGENTS_SHELL_MCP_PATH"), root)
+    refuse_foreign(target, CLIENT_MARKER, "AGENTS_SHELL_PATH")
+    refuse_foreign(adapter, MCP_MARKER, "AGENTS_SHELL_MCP_PATH")
     content = render_client(install_dir / CLIENT_RELATIVE_PATH, values)
-    allow_rollback(journal, target, shells_file)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    index = prepare_path_change(target, journal)
-    atomic_text(target, content, mode=CLIENT_MODE, owner=owner)
-    journal.applied(index)
+    adapter_content = render(install_dir / MCP_RELATIVE_PATH, values, ("AGENTS_SHELL_PATH",))
+    allow_rollback(journal, target, adapter, shells_file)
+    write_own_file(target, content, journal, owner)
+    write_own_file(adapter, adapter_content, journal, owner)
 
     lines = shells_lines(shells_file)
     if str(shell) not in (line.strip() for line in lines):
@@ -100,7 +137,7 @@ def uninstall_login_shell(
     values: Mapping[str, str], journal: InstallJournal, shells_file: Path,
     *, root: Path = Path("/"), owner: tuple[int, int] | None = (0, 0),
 ) -> dict[str, object]:
-    """Remove the shells_file entry and the client; report accounts still using it.
+    """Remove the shells_file entry, the client and its MCP adapter; report accounts still using the shell.
 
     An installation from before agents-shell has no AGENTS_SHELL_PATH: nothing to do.
     """
@@ -108,18 +145,16 @@ def uninstall_login_shell(
         return {"login_shell": None, "login_shell_accounts": []}
     shell = client_path(values)
     target = on_disk(shell, root)
+    adapter = on_disk(host_path(values, "AGENTS_SHELL_MCP_PATH"), root) if values.get("AGENTS_SHELL_MCP_PATH") else None
     accounts = accounts_using(shell)
-    allow_rollback(journal, target, shells_file)
+    allow_rollback(journal, target, shells_file, *([adapter] if adapter else []))
     lines = shells_lines(shells_file)
     kept = [line for line in lines if line.strip() != str(shell)]
     if kept != lines:
         index = prepare_path_change(shells_file, journal)
         atomic_text(shells_file, "".join(f"{line}\n" for line in kept), mode=SHELLS_FILE_MODE, owner=owner)
         journal.applied(index)
-    if target.is_file() and not target.is_symlink():
-        if CLIENT_MARKER not in target.read_text(encoding="utf-8", errors="replace"):
-            raise InstallationError(f"Obcy plik pod AGENTS_SHELL_PATH: {target}")
-        index = prepare_path_change(target, journal)
-        os.unlink(target)
-        journal.applied(index)
+    remove_own_file(target, CLIENT_MARKER, "AGENTS_SHELL_PATH", journal)
+    if adapter is not None:
+        remove_own_file(adapter, MCP_MARKER, "AGENTS_SHELL_MCP_PATH", journal)
     return {"login_shell": str(shell), "login_shell_accounts": accounts}

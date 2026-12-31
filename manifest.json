@@ -32,6 +32,14 @@
             "--installed",
             "--running"
           ]
+        },
+        {
+          "section": "system",
+          "command": "logging",
+          "method": "logging",
+          "flags": [
+            "--level"
+          ]
         }
       ]
     },
@@ -68,7 +76,7 @@
     {
       "id": "agents_data_backend",
       "entrypoint": "src/agents_data_backend/__main__.py",
-      "status": "scaffold",
+      "status": "implemented",
       "role": "data-backend"
     },
     {

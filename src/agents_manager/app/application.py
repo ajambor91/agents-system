@@ -42,7 +42,3 @@ class AgentsApplication:
     ) -> dict[str, Any]:
         LOGGER.info('Starting application.execute method_name=%s module_name=%s agent=%s dry_run=%s', method_name, module_name, (flags or {}).get('name'), (flags or {}).get('dry_run', False))
         return self._app_service.exec(method_name, flags)
-    
-    def connect_agents_runtime(self,args: dict[str,Any] = {}) -> dict[str, Any]:
-        return self._app_service.connect_agents_runtime()
-    

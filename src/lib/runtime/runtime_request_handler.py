@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import select
 import socketserver
 
 from .exceptions import RuntimeDispatchError, RuntimeProtocolError
@@ -30,6 +31,7 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
                     return
 
                 request.bind_peer(peer)
+                request.bind_caller_check(self._caller_gone)
                 response = self._process(request)
 
             except RuntimeProtocolError as exc:
@@ -49,9 +51,19 @@ class RuntimeRequestHandler(socketserver.StreamRequestHandler):
             try:
                 self._send_response(response)
 
+            except (BrokenPipeError, ConnectionResetError):
+                LOGGER.warning("Caller disconnected before its response: request_id=%s", response.request_id)
+                return
+
             except OSError:
                 LOGGER.exception("Failed to send runtime response")
                 return
+
+    def _caller_gone(self) -> bool:
+        """A client that only stopped sending (half-closed) still waits for its response."""
+        poller = select.poll()
+        poller.register(self.connection, 0)  # hang-ups and errors are always reported
+        return any(events & (select.POLLHUP | select.POLLERR) for _, events in poller.poll(0))
 
     @staticmethod
     def _error(request: Request | None, code: str, message: str, details: object = None) -> Response:

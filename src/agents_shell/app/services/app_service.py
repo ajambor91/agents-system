@@ -7,6 +7,7 @@ from ..commands import Command, ShellExecCommand
 from ..policies import AllowAllPolicy, CommandPolicy
 from .caller_service import CallerService
 from .execution_service import ExecutionService
+from .session_service import SessionService
 
 
 LOGGER = logging.getLogger(__name__)
@@ -22,12 +23,14 @@ class AppService:
         policy: CommandPolicy | None = None,
         executor: ExecutionService | None = None,
         callers: CallerService | None = None,
+        sessions: SessionService | None = None,
     ) -> None:
         commands: list[Command] = [
             ShellExecCommand(
                 callers or CallerService(),
                 policy or AllowAllPolicy(),
                 executor or ExecutionService(),
+                sessions or SessionService(),
             ),
         ]
         self._commands = {command.name: command for command in commands}
