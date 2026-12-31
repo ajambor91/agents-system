@@ -36,6 +36,7 @@ class PersonalityService:
             status = AgentStatus.CONFIGURING_GET_AGENT_DATA
             agent = AgentOpenclaw.create(agent_path, agent_config)
             agent.update_status(AgentStatus.CONFIGURING_AGENT_CREATED)
+            self._system_service.protect_home(agent.get_agent_home(), agent.get_agent_name())
             self._system_service.copy_agent_files(
                 Path(agent_path) / type(self._configuration).AGENT_PERSONALITY_DIR_NAME, agent.get_agent_home(), "md")
             self._agents_runtime.apply_identity(agent.get_agent_name(), agent.get_agent_home())

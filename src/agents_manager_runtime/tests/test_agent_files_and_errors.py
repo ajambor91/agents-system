@@ -3,19 +3,24 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, call, patch
 
 SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC))
 
 from agents_manager_runtime.app.exceptions import AgentAuthenticationError, AgentModelError
 from agents_manager_runtime.app.open_claw import OpenClawFacade
-from agents_manager_runtime.app.services import SystemService
+from agents_manager_runtime.app.services import PersonalityService, SystemService
+
+SYSTEM = "agents_manager_runtime.app.services.system_service"
 
 
 class CopyAgentFilesTests(unittest.TestCase):
@@ -45,11 +50,94 @@ class CopyAgentFilesTests(unittest.TestCase):
         self.assertEqual(victim.read_text(), "untouched")
         self.assertEqual((self.home / "SOUL.md").read_text(), "soul")
 
+    def test_a_copied_file_does_not_inherit_the_agents_rights_from_the_home(self) -> None:
+        """A real ACL: with only the mask in the way, any later chmod g+w would let the agent write."""
+        if shutil.which("setfacl") is None or subprocess.run(
+                ["setfacl", "-d", "-m", "u:nobody:rwx", str(self.home)], capture_output=True).returncode:
+            self.skipTest("no setfacl, or a file system without ACLs")
+        (self.home / "own.md").write_text("inherits")
+        self.assertIn("system.posix_acl_access", os.listxattr(self.home / "own.md"))
+        self.system.copy_agent_files(self.source, self.home, "md")
+        self.assertNotIn("system.posix_acl_access", os.listxattr(self.home / "SOUL.md"))
+        self.assertEqual(stat.S_IMODE((self.home / "SOUL.md").stat().st_mode), 0o644)
+
     def test_missing_directories_are_errors(self) -> None:
         with self.assertRaises(FileNotFoundError):
             self.system.copy_agent_files(self.source / "none", self.home, "md")
         with self.assertRaises(FileNotFoundError):
             self.system.copy_agent_files(self.source, self.home / "none", "md")
+
+
+class ProtectedHomeTests(unittest.TestCase):
+    """The agent may write to its home, but must not replace its rules there (AGENTS.md, SOUL.md)."""
+
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.home = Path(os.path.realpath(directory.name)) / "tester"
+        self.home.mkdir()
+        self.system = SystemService(object())
+        self.commands: list[list[str]] = []
+        patcher = patch.object(self.system, "_run_command", side_effect=lambda command: self.commands.append(command) or True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_home_goes_to_root_with_the_sticky_bit_and_the_agent_keeps_its_rights(self) -> None:
+        self.system.protect_home(self.home, "tester")
+        home = str(self.home)
+        self.assertEqual(self.commands, [["setfacl", "-m", "u:tester:rwx", "--", home],
+                                         ["chown", "--no-dereference", "root", "--", home],
+                                         ["chmod", "+t", "--", home]])
+
+    def test_installation_ends_with_the_protection(self) -> None:
+        with patch(f"{SYSTEM}.pwd.getpwnam"):
+            self.system.set_dir_privs(self.home, "tester", "gateway")
+        steps = [command[:2] for command in self.commands]
+        self.assertEqual(steps[0], ["chmod", "0750"], "a later chmod would take the sticky bit away")
+        self.assertEqual(self.commands[-1][:2], ["chmod", "+t"])
+
+    def test_dangerous_paths_are_refused(self) -> None:
+        for path in (Path("/"), Path("relative"), self.home / ".." / "tester", self.home / "missing"):
+            with self.subTest(path), self.assertRaises((ValueError, FileNotFoundError)):
+                self.system.protect_home(path, "tester")
+        self.assertEqual(self.commands, [])
+
+    def test_personality_is_copied_into_an_already_protected_home(self) -> None:
+        system, data = MagicMock(), MagicMock()
+        data.get_agents_path.return_value = "/data/tester"
+        data.get_agent_data.return_value = {"schema_version": 1, "kind": "agent-config", "name": "tester",
+                                            "user": "tester", "model": "m"}
+        configuration = type("Configuration", (), {"AGENT_PERSONALITY_DIR_NAME": "personality"})()
+        PersonalityService(MagicMock(), data, system, configuration).apply_personality("tester")
+        self.assertEqual(system.mock_calls, [call.protect_home("/home/tester", "tester"),
+                                             call.copy_agent_files(Path("/data/tester/personality"), "/home/tester", "md")])
+
+    def account(self) -> SimpleNamespace:
+        return SimpleNamespace(pw_uid=1500, pw_gid=1500, pw_dir=str(self.home))
+
+    def test_protected_home_is_given_back_before_the_account_is_removed(self) -> None:
+        info = SimpleNamespace(st_mode=stat.S_IFDIR | 0o1770, st_uid=0, st_gid=1500)
+        with patch(f"{SYSTEM}.pwd.getpwnam", return_value=self.account()), patch.object(Path, "lstat", return_value=info):
+            self.system.remove_agent_user("tester")
+        self.assertEqual(self.commands, [["chown", "--no-dereference", "tester", "--", str(self.home)],
+                                         ["userdel", "--remove", "--", "tester"]])
+
+    def test_a_directory_not_marked_by_us_is_left_to_userdel(self) -> None:
+        directory = stat.S_IFDIR
+        for reason, mode, uid, gid in (("the account's own", directory | 0o1770, 1500, 1500), ("not sticky", directory | 0o770, 0, 1500),
+                                       ("like /tmp", directory | 0o1777, 0, 0), ("a link", stat.S_IFLNK | 0o1777, 0, 1500)):
+            self.commands.clear()
+            info = SimpleNamespace(st_mode=mode, st_uid=uid, st_gid=gid)
+            with self.subTest(reason), patch(f"{SYSTEM}.pwd.getpwnam", return_value=self.account()), \
+                    patch.object(Path, "lstat", return_value=info):
+                self.system.remove_agent_user("tester")
+                self.assertEqual(self.commands, [["userdel", "--remove", "--", "tester"]])
+
+    def test_a_missing_home_does_not_stop_the_removal(self) -> None:
+        self.home.rmdir()
+        with patch(f"{SYSTEM}.pwd.getpwnam", return_value=self.account()):
+            self.assertTrue(self.system.remove_agent_user("tester"))
+        self.assertEqual(self.commands, [["userdel", "--remove", "--", "tester"]])
 
 
 class CommandErrorTests(unittest.TestCase):

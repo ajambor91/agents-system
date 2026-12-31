@@ -72,6 +72,15 @@ osobnym krokiem przed `apply_identity`:
    Pliki `*.md` trafiają do home jako zwykłe pliki `root:root 0644`, nie jako
    dowiązania: OpenClaw nie czyta plików workspace, które są dowiązaniami
    (w logu gatewaya: `bootstrap file is unreadable`);
+   Agent może czytać swoje zasady, ale nie może ich zmienić, usunąć ani podmienić.
+   Sam właściciel pliku tu nie wystarcza: kto pisze w katalogu, ten może w nim
+   podmienić każdy plik. Dlatego `SystemService.protect_home` oddaje home rootowi
+   i ustawia bit „sticky”, jak w `/tmp`; agent ma pełne prawa do własnych plików
+   przez ACL. `apply-personality` robi to samo na zainstalowanym agencie. Przed
+   `userdel` tak zabezpieczony home wraca do konta, bo cudzego `userdel` nie usuwa.
+   Chronione są tylko pliki, które zawiera osobowość. Skutek uboczny
+   (`fs.protected_regular=2`): do pliku, który inne konto położy wprost w home,
+   agent nie dopisze przez `>>`; w podkatalogach to ograniczenie nie działa;
 2. `ShellService.set_login_shell`: status `installing_applied_shell`;
 3. `ShellService.set_shell_access`: status `installing_granted_shell_access`
    (sekcja [Narzędzia agenta](#narzędzia-agenta-agents-shell-w-turach));
