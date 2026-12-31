@@ -17,6 +17,9 @@ if __package__ in (None, ""):
 
 from .app import RuntimeApp, MainRuntime
 
+from lib.ipc_gate import IpcGate
+from lib.runtime import MAIN_RUNTIME
+
 from lib.logging_config import configure_logging
 
 
@@ -38,7 +41,10 @@ def main() -> int:
 
     bootstrap = RuntimeApp()
     data_class = bootstrap.get_data()
-    direct_runtime = MainRuntime(data_class.instance_manager, data_class.configuration)
+    direct_runtime = MainRuntime(
+        data_class.instance_manager, data_class.configuration,
+        gate=IpcGate.for_runtime(data_class.configuration, MAIN_RUNTIME),
+    )
     direct_runtime.run()
     del bootstrap
     del data_class

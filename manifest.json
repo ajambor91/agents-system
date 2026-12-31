@@ -84,6 +84,24 @@
       "entrypoint": "src/agents_shell/__main__.py",
       "status": "implemented",
       "role": "shell-runtime"
+    },
+    {
+      "id": "agents_ipc_office",
+      "entrypoint": "src/agents_ipc_office/__main__.py",
+      "status": "implemented",
+      "role": "ipc-authorization-office"
+    },
+    {
+      "id": "agents_data_office",
+      "entrypoint": "src/agents_data_office/__main__.py",
+      "status": "implemented",
+      "role": "data-authorization-office"
+    },
+    {
+      "id": "agents_services_runtime",
+      "entrypoint": "src/agents_services_runtime/runtime/__main__.py",
+      "status": "implemented",
+      "role": "services-runtime"
     }
   ],
   "architecture": {

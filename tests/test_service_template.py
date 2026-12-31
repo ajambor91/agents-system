@@ -95,6 +95,32 @@ class ServiceTemplateTests(unittest.TestCase):
             result = subprocess.run(['systemd-analyze', 'verify', str(unit)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_services_template_renders_to_a_valid_service_without_root(self) -> None:
+        content = (ROOT / 'resources/services.template.service').read_text()
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            values = {
+                'APP_DIR': str(ROOT), 'APP_NAME': 'agents-system-services',
+                'INSTALL_MODE': 'system', 'USER_SYSTEM': 'user-system', 'USER_GROUP': 'user-group',
+                'PYTHON_BIN': sys.executable, 'SERVICES_ACCOUNT': 'agents-services',
+                'APP_CONFIG_DIR': str(base), 'APP_DATA_DIR': str(base),
+                'APP_RUNTIME_DIR': str(base), 'APP_ENV_PATH': str(base / 'app_env.json'),
+                'SYSTEM_SERVICES_RUNTIME_DIR': str(base / 'services'),
+                'SYSTEM_SERVICES_RUNTIME_SOCKET': str(base / 'services' / 'services.sock'),
+            }
+            for name, value in values.items():
+                content = content.replace('{{' + name + '}}', value)
+            self.assertNotIn('{{', content)
+            self.assertIn('User=agents-services\nGroup=agents-services\nSupplementaryGroups=user-system\n', content)
+            self.assertIn('ExecStart=' + sys.executable + ' -u -m agents_services_runtime.runtime', content)
+            for line in ('NoNewPrivileges=true', 'CapabilityBoundingSet=', 'ProtectSystem=strict', 'IPAddressDeny=any', 'IPAddressAllow=localhost'):
+                self.assertIn(line + '\n', content)
+            self.assertIn(f'ReadWritePaths={base / "services"}\n', content)
+            unit = base / 'agents-system-services.service'
+            unit.write_text(content)
+            result = subprocess.run(['systemd-analyze', 'verify', str(unit)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_template_runs_only_the_shared_runtime(self) -> None:
         content = TEMPLATE.read_text(encoding="utf-8")
 

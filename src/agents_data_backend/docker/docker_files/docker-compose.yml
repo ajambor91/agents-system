@@ -1,6 +1,35 @@
-# Ports are published on 127.0.0.1 only: Redis has no password and Docker
-# publishes past the host firewall. Containers reach each other by service name.
+# Only the services are published, and only on 127.0.0.1: Docker publishes past the
+# host firewall. The databases have no port on the host; containers reach them by name.
+#
+# ${DATA_OFFICE_DIR} is a value of app_env.json. The data office (sudo asystem
+# data-office init --run) keeps there the rules, keys, rights and passwords; every
+# service gets only its own part.
 services:
+  app-office:
+    build:
+      context: .
+      dockerfile: app-office/Dockerfile
+    ports:
+      - "127.0.0.1:3003:3003"
+    environment:
+      - MONGO_URL_FILE=/run/office/mongo.url
+    volumes:
+      - ${DATA_OFFICE_DIR}/public:/office/public:ro
+      - ${DATA_OFFICE_DIR}/registry:/office/registry
+      - ${DATA_OFFICE_DIR}/private:/office/private:ro
+      - ${DATA_OFFICE_DIR}/secrets/app-office:/run/office:ro
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3003/health | grep -q '\"status\":\"ok\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - backend-network
+
   app-data:
     build: 
       context: .
@@ -8,12 +37,12 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     environment:
-      - REDIS_CACHE_URL=redis://redis-cache:6379
-      - MONGO_URL=mongodb://root:example@mongodb:27017/appdb?authSource=admin
-      - MESSAGE_CACHE_TTL_SECONDS=604800
+      - MONGO_URL_FILE=/run/office/mongo.url
+    volumes:
+      - ${DATA_OFFICE_DIR}/public:/office/public:ro
+      - ${DATA_OFFICE_DIR}/registry:/office/registry:ro
+      - ${DATA_OFFICE_DIR}/secrets/app-data:/run/office:ro
     depends_on:
-      redis-cache:
-        condition: service_healthy
       mongodb:
         condition: service_healthy
     healthcheck:
@@ -32,12 +61,11 @@ services:
     ports:
       - "127.0.0.1:3001:3001"
     environment:
-      - REDIS_STREAM_URL=redis://redis-streams:6380
-      - APP_DATA_URL=http://app-data:3000
+      - REDIS_STREAM_URL_FILE=/run/office/redis.url
+    volumes:
+      - ${DATA_OFFICE_DIR}/secrets/redis-streams/client:/run/office:ro
     depends_on:
       redis-streams:
-        condition: service_healthy
-      app-data:
         condition: service_healthy
     networks:
       - backend-network
@@ -50,22 +78,18 @@ services:
       - "127.0.0.1:3002:3002"
     volumes:
       - ./shared-data:/app/shared-data 
-    environment:
-      - REDIS_STREAM_URL=redis://redis-streams:6380
-      - APP_DATA_URL=http://app-data:3000
-    depends_on:
-      redis-streams:
-        condition: service_healthy
     networks:
       - backend-network
 
+  # Waits for the agents' working memory; no service uses it yet.
   redis-cache:
     image: redis:7-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "500mb", "--maxmemory-policy", "allkeys-lru"]
-    ports:
-      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "/run/office/redis.conf", "--save", "", "--appendonly", "no", "--maxmemory", "500mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - ${DATA_OFFICE_DIR}/secrets/redis-cache/server:/run/office:ro
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      # NOAUTH is a healthy answer too: the password stays out of the command line.
+      test: ["CMD-SHELL", "redis-cli ping | grep -qE 'PONG|NOAUTH'"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -75,11 +99,11 @@ services:
 
   redis-streams:
     image: redis:7-alpine
-    command: ["redis-server", "--port", "6380", "--save", "", "--appendonly", "no", "--maxmemory", "500mb", "--maxmemory-policy", "noeviction"]
-    ports:
-      - "127.0.0.1:6380:6380"
+    command: ["redis-server", "/run/office/redis.conf", "--port", "6380", "--save", "", "--appendonly", "no", "--maxmemory", "500mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - ${DATA_OFFICE_DIR}/secrets/redis-streams/server:/run/office:ro
     healthcheck:
-      test: ["CMD", "redis-cli", "-p", "6380", "ping"]
+      test: ["CMD-SHELL", "redis-cli -p 6380 ping | grep -qE 'PONG|NOAUTH'"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -89,12 +113,7 @@ services:
 
   mongodb:
     image: mongo:6
-    environment:
-      - MONGO_INITDB_ROOT_USERNAME=root
-      - MONGO_INITDB_ROOT_PASSWORD=example
-      - MONGO_INITDB_DATABASE=appdb
-    ports:
-      - "127.0.0.1:27017:27017"
+    command: ["bash", "/setup/start.sh"]
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
@@ -103,6 +122,8 @@ services:
       start_period: 10s
     volumes:
       - mongodb_data:/data/db
+      - ./mongo-db:/setup:ro
+      - ${DATA_OFFICE_DIR}/secrets/mongodb:/run/office:ro
     networks:
       - backend-network
 

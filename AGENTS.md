@@ -152,7 +152,23 @@ Pozostałe stałe katalogi aplikacji to:
   (`AGENTS_SHELL_PATH`, wpis w `/etc/shells`). Adapter MCP
   `src/agents_shell/mcp/agents_shell_mcp.py` (też stdlib, instalowany jako
   `AGENTS_SHELL_MCP_PATH`) daje turom agenta jedyne narzędzie poleceń
-  `shell_exec`; podpina go `agents_manager_runtime` (`ToolsService`).
+  `shell_exec`; podpina go `agents_manager_runtime` (`ToolsService`),
+- `src/agents_ipc_office/` — urząd IPC (`asystem office`): prawa i zakazy wywołań
+  między runtime'ami. Działa w procesie konsoli (runtime `local`), zmiany
+  przyjmuje tylko od roota. Każdy runtime ma strażnika `lib.ipc_gate.IpcGate`;
+  zasady opisuje `AUTHORIZATION_CONTRACT.md`,
+- `src/agents_data_office/` — urząd danych (`asystem data-office`): klucze agentów oraz
+  wnioski, prawa i zakazy w usługach Node.js. Klucze zmienia tylko root w procesie
+  konsoli; rejestr praw prowadzi usługa `app-office` w MongoDB, z kopiami na dysku,
+- `src/agents_services_runtime/` — runtime na koncie `SERVICES_ACCOUNT`, bez roota:
+  podpisuje polecenia agentów do usług (`agents-services`). Klient
+  `src/agents_services_runtime/client/agents_services.py` jest samodzielny (stdlib), bo
+  instalator kopiuje go poza katalog aplikacji (`AGENTS_SERVICES_PATH`).
+
+Nowa operacja usługi Node.js powstaje wyłącznie przez `createService` z
+`docker_files/shared-service/`: podaje czynność i zasób wyliczony z argumentów. Razem
+z nią powstaje zapytanie w `lib.service_client` i polecenie w manifeście
+`agents_services_runtime`. Otwartych endpointów poza `/health` nie ma.
 
 `agents_system_cli` jest zaimplementowanym adapterem interfejsu i nigdy nie wykonuje
 logiki domenowej bezpośrednio. Ładuje `asystem.app.json` oraz pliki

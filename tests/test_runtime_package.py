@@ -31,12 +31,14 @@ class RuntimePackageTests(unittest.TestCase):
         entrypoint = importlib.import_module("_runtime.__main__")
         with patch.object(entrypoint, "get_env") as get_env, \
                 patch.object(entrypoint, "RuntimeApp") as bootstrap, \
+                patch.object(entrypoint, "IpcGate") as gate, \
                 patch.object(entrypoint, "MainRuntime") as runtime:
             self.assertEqual(entrypoint.main(), 0)
             get_env.assert_called_once_with()
             bootstrap.assert_called_once_with()
             data = bootstrap.return_value.get_data.return_value
-            runtime.assert_called_once_with(data.instance_manager, data.configuration)
+            gate.for_runtime.assert_called_once_with(data.configuration, "main")
+            runtime.assert_called_once_with(data.instance_manager, data.configuration, gate=gate.for_runtime.return_value)
             runtime.return_value.run.assert_called_once_with()
 
     def test_only_python_module_entrypoint_exists(self):

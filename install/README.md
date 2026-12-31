@@ -129,6 +129,28 @@ paczki: `installer.json`, `uninstaller.json`, `reinstaller.json`,
 `reconfigure.json` albo `rollback.json`. Pomoc przedstawia użycie i opcje
 konkretnej komendy. Przykład: `asystem-reconfigure --help`.
 
+### Urzędy i konto usług
+
+W trybie system, zanim wstaną usługi, instalator:
+
+- zakłada konto systemowe `SERVICES_ACCOUNT` (domyślnie `agents-services`) bez logowania
+  i bez katalogu domowego; istniejące konto z powłoką logowania odrzuca;
+- zakłada urząd IPC w `IPC_OFFICE_DIR` i urząd danych w `DATA_OFFICE_DIR`
+  (domyślnie `/etc/agents-system-ipc` i `/etc/agents-system-data-office`, root:root).
+  Istniejących praw, zakazów, kluczy i haseł nie rusza. Dezinstalator usuwa je tylko
+  z `--purge-data`.
+
+Potrzebny jest pakiet `python3-cryptography`; jego brak instalator zgłasza przed
+pierwszą zmianą. W trybie dev urzędy zakłada się ręcznie:
+
+```bash
+sudo asystem office init --run
+```
+
+```bash
+sudo asystem data-office init --run
+```
+
 ### Czyszczenie do zera (tylko dla deweloperów)
 
 `internal_scripts/agents-system-wipe.sh` usuwa instalację bez dziennika i bez
@@ -144,9 +166,10 @@ Usuwa:
 - agentów z rejestru, konta z powłoką `agents-shell` i agentów podanych przez
   `--agent`: każdego najpierw z kontem i katalogiem domowym, potem w
   OpenClaw;
-- katalogi instalacji, konfiguracji, danych i runtime;
-- wrappery w `/usr/local/bin`, `agents-shell` z wpisem w `/etc/shells` oraz
-  adapter `agents-shell-mcp`.
+- katalogi instalacji, konfiguracji, obu urzędów (prawa, zakazy, klucze, hasła), danych i runtime;
+- konto `SERVICES_ACCOUNT`, jeśli założył je instalator;
+- wrappery w `/usr/local/bin`, `agents-shell` z wpisem w `/etc/shells`,
+  adapter `agents-shell-mcp` i `agents-services`.
 
 Konto `USER_SYSTEM`, użytkownik gatewaya, obcy agenci OpenClaw i dane Dockera
 zostają. Z `--install` skrypt od razu instaluje system z bieżącego checkoutu, a

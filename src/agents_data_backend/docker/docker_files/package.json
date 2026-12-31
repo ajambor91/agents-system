@@ -3,15 +3,20 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
+    "shared-auth",
+    "shared-service",
+    "app-office",
     "app-data",
     "app-comm",
     "app-sync"
   ],
   "scripts": {
+    "dev:office": "npm run dev -w app-office",
     "dev:data": "npm run dev -w app-data",
     "dev:comm": "npm run dev -w app-comm",
     "dev:sync": "npm run dev -w app-sync",
-    "build": "npm run build --workspaces"
+    "build": "npm run build --workspaces",
+    "check": "tsc -p tsconfig.check.json"
   },
   "devDependencies": {
     "typescript": "^5.2.2",

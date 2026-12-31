@@ -1,0 +1,23 @@
+{
+  "name": "shared-service",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node --conditions=development --test \"tests/*.test.ts\""
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "graphql": "^16.16.0",
+    "shared-auth": "1.0.0"
+  }
+}

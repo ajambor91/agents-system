@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from lib.compose_loader import Service as ServiceYAML
 from lib.compose_loader.models import Services
 
 from .enums import LabelStatus, UnitKind
-from .helpers import UnitsHelper
+from .helpers import BuildSourceHelper, UnitsHelper
 from .interfaces.docker_units_api import DockerUnitsApi
 from .interfaces.labels_api import LabelsApi
 from .models import UnitCheck
@@ -21,10 +22,12 @@ class ContainersService:
 
     _labels: LabelsApi
     _docker_units: DockerUnitsApi
+    _compose_dir: Path
 
-    def __init__(self, labels: LabelsApi, docker_units: DockerUnitsApi) -> None:
+    def __init__(self, labels: LabelsApi, docker_units: DockerUnitsApi, compose_dir: Path) -> None:
         self._labels = labels
         self._docker_units = docker_units
+        self._compose_dir = compose_dir
 
     def check_containers_state(
         self, services_state: Services, candidates: CandidatesApi
@@ -33,7 +36,7 @@ class ContainersService:
         to_check: list[UnitCheck] = []
 
         for key, service in services_state.items():
-            expected = self._labels.label_for(UnitKind.CONTAINER, key, service.to_mapping())
+            expected = self._labels.label_for(UnitKind.CONTAINER, key, {**service.to_mapping(), **self._source(service)})
             unit = UnitCheck(
                 kind=UnitKind.CONTAINER,
                 key=key,
@@ -82,9 +85,16 @@ class ContainersService:
 
         return {"to_create": to_create, "to_check": to_check}
 
-    @staticmethod
-    def image_definition(name: str, service: ServiceYAML) -> dict[str, Any]:
+    def image_definition(self, name: str, service: ServiceYAML) -> dict[str, Any]:
         return {
             "image": name,
             "build": service.build.to_mapping() if service.build is not None else None,
+            **self._source(service),
         }
+
+    def _source(self, service: ServiceYAML) -> dict[str, Any]:
+        """New code in the build context makes both the image and its container outdated."""
+        if service.build is None:
+            return {}
+        context = (self._compose_dir / (service.build.context or ".")).resolve()
+        return {"build_source": BuildSourceHelper.fingerprint(context, service.build.dockerfile)}

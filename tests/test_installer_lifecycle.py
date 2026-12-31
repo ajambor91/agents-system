@@ -25,6 +25,7 @@ from install.src.uninstaller import Uninstaller
 from install.src.errors import InstallationError
 from install.src.shared import lifecycle_parser
 from install.src.shared.lifecycle import read_environment
+from install.src.shared.offices import prepare_services_account
 from install.src.rollback import InstallationRollback
 from manifests import ManifestValidator
 from manifests.app.helpers.manifests_validator import ManifestValidationStrategy
@@ -97,7 +98,71 @@ class LifecycleTests(unittest.TestCase):
                 self.fail_restart = False
                 return subprocess.CompletedProcess(argv, 1, '', 'injected restart failure')
             return subprocess.CompletedProcess(argv, 0, '', '')
+        if argv[1:2] == ['-m'] and argv[2] in {'agents_ipc_office', 'agents_data_office'} and argv[3] == 'init':
+            # The offices themselves refuse to work without root; their own tests cover them.
+            directory = Path(argv[argv.index('--directory') + 1])
+            self.assertTrue(directory.is_relative_to(self.system_root))
+            directory.mkdir(exist_ok=True)
+            return subprocess.CompletedProcess(argv, 0, '', '')
         return subprocess.run(argv, **kwargs)
+
+    def offices(self):
+        return [self.system_root / self.environment_value(name).lstrip('/') for name in ('IPC_OFFICE_DIR', 'DATA_OFFICE_DIR')]
+
+    def test_the_offices_are_there_before_any_runtime_starts(self):
+        started = next(i for i, item in enumerate(self.calls) if item[:3] == ['systemctl', 'enable', '--now'])
+        accounts = {'agents_ipc_office': self.config.user_system, 'agents_data_office': 'agents-services'}
+        for office, (module, account) in zip(self.offices(), accounts.items()):
+            call = next(call for call in self.calls if call[1:3] == ['-m', module])
+            self.assertEqual(call[-4:], ['--directory', str(office), '--account', account])
+            self.assertLess(self.calls.index(call), started)
+            for writable in (self.config.config_dir, self.config.data_dir, self.config.install_dir):
+                self.assertFalse((Path('/') / office.relative_to(self.system_root)).is_relative_to(writable))
+
+    def test_the_services_runtime_has_its_own_account_without_a_login(self):
+        created = next(call for call in self.calls if call[0] == 'useradd')
+        self.assertEqual(created, ['useradd', '--system', '--user-group', '--home-dir', '/nonexistent', '--no-create-home',
+                                   '--shell', '/usr/sbin/nologin', 'agents-services'])
+        self.assertLess(self.calls.index(created), next(i for i, call in enumerate(self.calls) if call[1:3] == ['-m', 'agents_data_office']))
+        unit = (self.units / 'agents-system-services.service').read_text()
+        self.assertIn('User=agents-services\n', unit)
+        self.assertIn(f'SupplementaryGroups={self.config.user_system}\n', unit)
+        journal = InstallJournal.open(Path(self.journal))
+        self.assertIn({'kind': 'created_user', 'name': 'agents-services'},
+                      [{key: item.get(key) for key in ('kind', 'name')} for item in journal.state['mutations']])
+
+    def test_a_login_account_is_not_taken_for_the_services_runtime(self):
+        foreign = pwd.struct_passwd(('agents-services', 'x', 1234, 1234, '', '/home/x', '/bin/bash'))
+        journal = InstallJournal.open(Path(self.journal))
+        for account in (foreign, pwd.struct_passwd((*foreign[:2], 0, *foreign[3:6], '/usr/sbin/nologin'))):
+            with patch('install.src.shared.offices.pwd.getpwnam', return_value=account), self.assertRaisesRegex(InstallationError, 'SERVICES_ACCOUNT'):
+                prepare_services_account({'SERVICES_ACCOUNT': 'agents-services'}, journal, self.runner)
+
+    def test_uninstall_keeps_the_offices_unless_data_is_purged(self):
+        for office in self.offices():
+            (office / 'bans.json').write_text('{}')
+        # The settings that name them go with the uninstalled system.
+        offices = self.offices()
+        result = Uninstaller(installer=self.installer).execute(self.arguments(InstallerMode.UNINSTALL))
+        self.assertTrue(all((office / 'bans.json').is_file() for office in offices))
+        InstallationRollback(runner=self.runner, effective_uid=0).rollback(Path(result['journal']))
+        Uninstaller(installer=self.installer).execute(self.arguments(InstallerMode.UNINSTALL, '--purge-data'))
+        self.assertFalse(any(office.exists() for office in offices))
+
+    def test_missing_cryptography_stops_the_installation_before_it_changes_anything(self):
+        original_runner, before = self.installer.runner, (self.config.config_dir / 'app_env.json').read_bytes()
+
+        def without_cryptography(argv, **kwargs):
+            if 'cryptography' in argv[-1]:
+                return subprocess.CompletedProcess(argv, 1, '', "No module named 'cryptography'")
+            return original_runner(argv, **kwargs)
+
+        self.installer.runner = without_cryptography
+        self.calls.clear()
+        with self.assertRaisesRegex(InstallationError, 'cryptography'):
+            self.installer.install_configuration(replace(self.config, force=True))
+        self.assertFalse([call for call in self.calls if call[:2] in (['systemctl', 'stop'], ['systemctl', 'enable'])])
+        self.assertEqual((self.config.config_dir / 'app_env.json').read_bytes(), before)
 
     def test_installs_root_manager_unit_after_config_pointer(self):
         unit = self.units / 'agents-system-manager.service'
@@ -160,6 +225,18 @@ class LifecycleTests(unittest.TestCase):
         self.assertIn(f'CLIENT_PATH = "{self.environment_value("AGENTS_SHELL_PATH")}"', content)
         self.assertNotIn('{{', content)
         self.assertNotIn(str(adapter.relative_to(self.system_root)), (self.system_root / 'etc/shells').read_text())
+
+    def test_installs_the_services_client_and_uninstall_removes_it(self):
+        client = self.system_root / self.environment_value('AGENTS_SERVICES_PATH').lstrip('/')
+        self.assertEqual(client.stat().st_mode & 0o7777, 0o755)
+        content = client.read_text()
+        self.assertIn(f'SOCKET_PATH = "{self.environment_value("SYSTEM_SERVICES_RUNTIME_SOCKET")}"', content)
+        self.assertNotIn('{{', content)
+        self.assertNotIn(self.environment_value('AGENTS_SERVICES_PATH'), (self.system_root / 'etc/shells').read_text())
+        self.assertFalse(Path(self.environment_value('SYSTEM_SERVICES_RUNTIME_SOCKET')).is_relative_to(self.config.runtime_dir))
+        Uninstaller(installer=self.installer).execute(self.arguments(InstallerMode.UNINSTALL))
+        self.assertFalse(client.exists())
+        self.assertFalse((self.units / 'agents-system-services.service').exists())
 
     def test_shell_socket_lives_outside_the_application_runtime_dir(self):
         socket_path = Path(self.environment_value('SYSTEM_SHELL_RUNTIME_SOCKET'))

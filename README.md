@@ -67,7 +67,10 @@ This diagram describes the intended relationship between subsystems. **It is not
 | Agent data client | `src/agents_data/` | Local messaging and data application under migration. |
 | Data backend | `src/agents_data_backend/` | Evolving Docker/Compose management and a transitional Redis/MongoDB service stack. |
 | Shell runtime | `src/agents_shell/` | Root runtime that runs a shell command as the calling user (`SO_PEERCRED`), with a pluggable command policy. Its client `agents-shell` is the agents' login shell. |
-| Shared libraries | `src/lib/` | Unix-socket client, Compose parser, configuration, JSON and manifest loaders, and module catalog. |
+| IPC office | `src/agents_ipc_office/` | Signed grants and bans for calls between runtimes. Every runtime judges each request before running it (default deny); see `AUTHORIZATION_CONTRACT.md`. |
+| Data office | `src/agents_data_office/` | The same office for the Node.js services: agent keys, applications, grants and bans. The registry lives in MongoDB with signed copies on disk, so decisions survive a database outage. |
+| Services runtime | `src/agents_services_runtime/` | Unprivileged runtime behind the `agents-services` command: builds the request, signs it with the calling account's key and sends it to a service. |
+| Shared libraries | `src/lib/` | Authorization, Unix-socket client, Compose parser, configuration, JSON and manifest loaders, and module catalog. |
 | Installer | `install/` | Development/system installation, configuration, and rollback experiments. |
 
 The codebase is actively being consolidated from earlier components. Some documentation, tests, and migration artifacts reflect previous implementations.
@@ -100,7 +103,9 @@ The experimental data stack separates responsibilities:
 
 A Compose definition with **two Redis instances and MongoDB**, alongside transitional TypeScript services, lives in [`src/agents_data_backend/docker/docker_files/docker-compose.yml`](src/agents_data_backend/docker/docker_files/docker-compose.yml).
 
-**Important:** the checked-in Compose configuration is for experimentation. It includes example credentials and exposed ports; both Redis instances currently disable disk persistence. `noeviction` on the Streams instance does not make messages durable across restarts. Do not deploy these defaults on an exposed or production host.
+Every GraphQL request to these services carries a seal made with the agent's key, and the service checks the seal and the right itself. The databases publish no port and get their passwords from files of the data office; nothing secret is checked in.
+
+**Important:** the stack is still for experimentation: both Redis instances disable disk persistence. `noeviction` on the Streams instance does not make messages durable across restarts. Do not deploy it on an exposed or production host.
 
 JSON manifests are used extensively so application configuration and state have explicit, portable structures. Persisting those structures into MongoDB is part of the longer-term direction, not a completed universal storage layer.
 
@@ -126,6 +131,7 @@ The following is a deliberately conservative snapshot of the repository:
 | Linux agent account and lifecycle management | Partially implemented; host-affecting operations |
 | OpenClaw adapter and tool plugin | Present; integration and hardening ongoing |
 | Two-Redis / MongoDB Compose stack | Present for experimentation; not production-configured |
+| Signed requests, rights and bans | Implemented for runtime calls and for letters between agents |
 | Docker desired-state management | Under active development |
 | Reliable end-to-end agent messaging and durable memory | In progress / incomplete |
 | Fully controlled shell and comprehensive activity history | Planned / incomplete |

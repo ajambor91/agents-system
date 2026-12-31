@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from lib.configuration import Configuration
-from lib.runtime import Runtime as LibRuntime, RuntimeSettings
+from lib.runtime import AbstractRuntimeGate, Runtime as LibRuntime, RuntimeSettings
 
 from ..app import Application
 
@@ -20,7 +20,7 @@ class Runtime:
     _application: Application
     _runtime: LibRuntime
 
-    def __init__(self, configuration: Configuration, app: Application):
+    def __init__(self, configuration: Configuration, app: Application, gate: AbstractRuntimeGate | None = None):
         self._application = app
         self._configuration = configuration
         self._runtime = LibRuntime.for_application(
@@ -30,6 +30,7 @@ class Runtime:
                 "SYSTEM_AGENT_MANAGER_RUNTIME_SOCKET",
                 share_with_user_group=True,
             ),
+            gate=gate,
             thread_name="agent-manager-runtime",
             max_workers=self.MAX_WORKERS,
         )

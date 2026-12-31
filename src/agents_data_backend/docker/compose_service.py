@@ -24,6 +24,7 @@ class ComposeService(ComposeStateService, ComposeInternal):
 
     def initialize(self, **kwargs):
         path = kwargs.get('path')
+        variables = kwargs.get('variables') or {}
         candidates = kwargs.get('candidates_service')
         networks_service = kwargs.get('networks_service')
         volumes_service = kwargs.get('volumes_service')
@@ -36,7 +37,7 @@ class ComposeService(ComposeStateService, ComposeInternal):
             or not isinstance(containers_service, ContainersService)
         ):
             raise TypeError("Invalid docker_compose file path, ContainersService, NetworksService, VolumesService or CandidatesApi")
-        self._compose_state = ComposeState.createState(Path(path).resolve())
+        self._compose_state = ComposeState.createState(Path(path).resolve(), variables)
         self._candidates_service = candidates
         self._networks_service = networks_service
         self._containers_service = containers_service

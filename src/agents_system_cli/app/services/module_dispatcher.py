@@ -5,7 +5,7 @@ import logging
 from typing import Any
 from lib.modules_catalog import ModulesCatalog, Module, Command, Flag
 from lib.configuration import Configuration
-from lib.runtime import MAIN_RUNTIME, RUNTIME_SOCKET_VARIABLES
+from lib.runtime import LOCAL_RUNTIME, MAIN_RUNTIME, RUNTIME_SOCKET_VARIABLES
 from lib.unix_socket import SocketClient, SocketClientBuilder, SocketConfiguration
 from lib.unix_socket.exceptions.connection import UnixSocketConnectionException
 from ..exceptions import ApiError
@@ -46,7 +46,9 @@ class ModuleDispatcher:
         LOGGER.debug("Invoking module command: module=%s method=%s", section.module_name, method)
         try:
             runtime_name = self._module_runtime(section)
-            if runtime_name is not None:
+            if runtime_name == LOCAL_RUNTIME:
+                pass  # below: in this process, with the rights of whoever typed the command
+            elif runtime_name is not None:
                 response = self._send_to_module_runtime(runtime_name, method, arguments, timeout)
                 if response is not None:
                     if not response.successful:
@@ -74,7 +76,7 @@ class ModuleDispatcher:
 
     @staticmethod
     def _module_runtime(section: Module) -> str | None:
-        """Runtime of a module that does not run in main, e.g. agents_data_backend."""
+        """Runtime of a module that does not run in main, e.g. agents_data_backend or local."""
         runtimes = getattr(section, "runtime", None)
         if not isinstance(runtimes, list) or not runtimes or MAIN_RUNTIME in runtimes:
             return None

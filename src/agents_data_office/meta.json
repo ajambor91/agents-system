@@ -1,0 +1,9 @@
+{
+  "name": "agents_data_office",
+  "namespace": "agents_data_office",
+  "entrypoint": "__main__.py",
+  "application": {
+    "module": "app.application",
+    "class": "DataOfficeApplication"
+  }
+}

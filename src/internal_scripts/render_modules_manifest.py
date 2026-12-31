@@ -127,7 +127,8 @@ def render(
     module_paths: set[str] = set()
     menu_sections: set[str] = set()
     runtime_references: list[tuple[str, str]] = []
-    runtime_ids = {"main"}
+    # "local": the module runs in the console's own process (lib.runtime.LOCAL_RUNTIME).
+    runtime_ids = {"main", "local"}
 
     for offset, child in enumerate(rendered["children"]):
         if not isinstance(child, dict) or not REQUIRED_CHILD_FIELDS.issubset(child):

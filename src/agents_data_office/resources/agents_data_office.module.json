@@ -1,0 +1,444 @@
+{
+  "schema_version": 1,
+  "version": 1,
+  "kind": "module-manifest",
+  "module_name": "agents_data_office",
+  "menu_name": "data-office",
+  "description": "Urząd usług: klucze agentów, prawa, zakazy i wnioski w usługach Node.js.",
+  "usage": "asystem data-office <command> [flags]",
+  "commands": [
+    {
+      "name": "init",
+      "description": "Zakłada urząd: reguły, klucze i pustą listę zakazów. Istniejących plików nie nadpisuje. Wymaga sudo.",
+      "usage": "asystem data-office init --run",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "run",
+          "short": null,
+          "long": "--run",
+          "aliases": [],
+          "description": "Wykonuje polecenie.",
+          "usage": "--run",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "register",
+      "description": "Daje agentowi klucz; od tej chwili usługi go znają. Wymaga sudo.",
+      "usage": "asystem data-office register --account KONTO",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "account",
+          "short": null,
+          "long": "--account",
+          "aliases": [],
+          "description": "Konto agenta.",
+          "usage": "--account KONTO",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "unregister",
+      "description": "Unieważnia klucz agenta i wszystkie związane z nim prawa. Wymaga sudo.",
+      "usage": "asystem data-office unregister --account KONTO",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "account",
+          "short": null,
+          "long": "--account",
+          "aliases": [],
+          "description": "Konto agenta.",
+          "usage": "--account KONTO",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "applications",
+      "description": "Pokazuje wnioski agentów, które czekają na decyzję. Wymaga sudo.",
+      "usage": "asystem data-office applications --show [--all]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca listę.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        },
+        {
+          "name": "all",
+          "short": null,
+          "long": "--all",
+          "aliases": [],
+          "description": "Także wnioski już rozstrzygnięte.",
+          "usage": "--all",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "approve",
+      "description": "Zatwierdza wniosek dokładnie w tym kształcie, w jakim go złożono. Wymaga sudo.",
+      "usage": "asystem data-office approve --id NUMER [--lifts NUMERY]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer wniosku, na przykład w-1a2b3c4d.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "lifts",
+          "short": null,
+          "long": "--lifts",
+          "aliases": [],
+          "description": "Numery zakazów, które to prawo ma łamać, po przecinku.",
+          "usage": "--lifts NUMERY",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "reject",
+      "description": "Odrzuca wniosek. Wymaga sudo.",
+      "usage": "asystem data-office reject --id NUMER --reason POWÓD",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer wniosku, na przykład w-1a2b3c4d.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "short": null,
+          "long": "--reason",
+          "aliases": [],
+          "description": "Powód, który zobaczy agent.",
+          "usage": "--reason POWÓD",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "grant",
+      "description": "Nadaje kontu prawo bez wniosku. Wymaga sudo.",
+      "usage": "asystem data-office grant --account KONTO --actions CZYNNOŚCI --resource ZASÓB --days DNI [--subtree] [--lifts NUMERY]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "account",
+          "short": null,
+          "long": "--account",
+          "aliases": [],
+          "description": "Konto agenta.",
+          "usage": "--account KONTO",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "actions",
+          "short": null,
+          "long": "--actions",
+          "aliases": [],
+          "description": "Czynności po przecinku: read, append, change, delete, manage.",
+          "usage": "--actions CZYNNOŚCI",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "resource",
+          "short": null,
+          "long": "--resource",
+          "aliases": [],
+          "description": "Zasób usług, na przykład data/room/sejm.",
+          "usage": "--resource ZASÓB",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "days",
+          "short": null,
+          "long": "--days",
+          "aliases": [],
+          "description": "Liczba dni, od 1 do 365.",
+          "usage": "--days DNI",
+          "takes_value": true,
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "subtree",
+          "short": null,
+          "long": "--subtree",
+          "aliases": [],
+          "description": "Prawo obejmuje także wszystko pod zasobem.",
+          "usage": "--subtree",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "lifts",
+          "short": null,
+          "long": "--lifts",
+          "aliases": [],
+          "description": "Numery zakazów, które to prawo ma łamać, po przecinku.",
+          "usage": "--lifts NUMERY",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "revoke",
+      "description": "Cofa nadane prawo. Wymaga sudo.",
+      "usage": "asystem data-office revoke --id NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer prawa, na przykład g-1a2b3c4d.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ban",
+      "description": "Zakazuje kontu całej gałęzi zasobów. Wymaga sudo.",
+      "usage": "asystem data-office ban --account KONTO --resource ZASÓB --reason POWÓD [--actions CZYNNOŚCI]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "account",
+          "short": null,
+          "long": "--account",
+          "aliases": [],
+          "description": "Konto albo *, czyli wszyscy.",
+          "usage": "--account KONTO",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "resource",
+          "short": null,
+          "long": "--resource",
+          "aliases": [],
+          "description": "Zasób usług, na przykład data/room/sejm.",
+          "usage": "--resource ZASÓB",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "short": null,
+          "long": "--reason",
+          "aliases": [],
+          "description": "Powód, który zobaczy odprawiony.",
+          "usage": "--reason POWÓD",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "actions",
+          "short": null,
+          "long": "--actions",
+          "aliases": [],
+          "description": "Czynności po przecinku; bez tej flagi wszystkie.",
+          "usage": "--actions CZYNNOŚCI",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "unban",
+      "description": "Zdejmuje zakaz. Wymaga sudo.",
+      "usage": "asystem data-office unban --id NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer zakazu, na przykład b-1a2b3c4d.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "description": "Pokazuje twardą barierę, konta z kluczem, nadane prawa i zakazy, tak jak widzą je usługi.",
+      "usage": "asystem data-office list --show",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca listę.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "check",
+      "description": "Mówi, co usługa odpowiedziałaby teraz temu kontu.",
+      "usage": "asystem data-office check --account KONTO --action CZYNNOŚĆ --resource ZASÓB",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "account",
+          "short": null,
+          "long": "--account",
+          "aliases": [],
+          "description": "Konto agenta.",
+          "usage": "--account KONTO",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "action",
+          "short": null,
+          "long": "--action",
+          "aliases": [],
+          "description": "Czynność: read, append, change, delete albo manage.",
+          "usage": "--action CZYNNOŚĆ",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "resource",
+          "short": null,
+          "long": "--resource",
+          "aliases": [],
+          "description": "Zasób usług, na przykład data/room/sejm.",
+          "usage": "--resource ZASÓB",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "rotate-keys",
+      "description": "Wymienia klucz urzędu albo jednego konta. Wymaga sudo.",
+      "usage": "asystem data-office rotate-keys --run [--account KONTO] [--stolen]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "run",
+          "short": null,
+          "long": "--run",
+          "aliases": [],
+          "description": "Wykonuje polecenie.",
+          "usage": "--run",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        },
+        {
+          "name": "account",
+          "short": null,
+          "long": "--account",
+          "aliases": [],
+          "description": "Konto agenta albo root; bez tej flagi klucz urzędu.",
+          "usage": "--account KONTO",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "stolen",
+          "short": null,
+          "long": "--stolen",
+          "aliases": [],
+          "description": "Stary klucz wyciekł: unieważnia od razu wszystko, co od niego zależało.",
+          "usage": "--stolen",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      ],
+      "method": "rotate_keys"
+    }
+  ]
+}

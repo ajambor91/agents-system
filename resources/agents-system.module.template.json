@@ -52,6 +52,39 @@
       "manifest_path": "${MODULES_DIR}/agents_shell/resources/agents_shell.module.json"
     },
     {
+      "module_name": "agents_ipc_office",
+      "section_name": "office",
+      "absolute_module_path": "${MODULES_DIR}/agents_ipc_office",
+      "is_menu_option": true,
+      "is_runtime": false,
+      "runtime": [
+        "local"
+      ],
+      "manifest_path": "${MODULES_DIR}/agents_ipc_office/resources/agents_ipc_office.module.json"
+    },
+    {
+      "module_name": "agents_data_office",
+      "section_name": "data-office",
+      "absolute_module_path": "${MODULES_DIR}/agents_data_office",
+      "is_menu_option": true,
+      "is_runtime": false,
+      "runtime": [
+        "local"
+      ],
+      "manifest_path": "${MODULES_DIR}/agents_data_office/resources/agents_data_office.module.json"
+    },
+    {
+      "module_name": "agents_services_runtime",
+      "section_name": null,
+      "absolute_module_path": "${MODULES_DIR}/agents_services_runtime",
+      "is_menu_option": false,
+      "is_runtime": true,
+      "runtime": [
+        "agents_services_runtime"
+      ],
+      "manifest_path": "${MODULES_DIR}/agents_services_runtime/resources/agents_services_runtime.module.json"
+    },
+    {
       "module_name": "agents_system",
       "section_name": "system",
       "absolute_module_path": "${MODULES_DIR}/agents_system",

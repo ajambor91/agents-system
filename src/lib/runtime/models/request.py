@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from .caller import Caller
     from .peer_credentials import PeerCredentials
 
 
@@ -25,6 +26,7 @@ class Request:
         self._request_id = body["request_id"]
         self._metadata = body.get("metadata", {})
         self._peer: PeerCredentials | None = None
+        self._caller: Caller | None = None
         self._is_caller_gone: Callable[[], bool] | None = None
 
     @property
@@ -51,6 +53,15 @@ class Request:
     def bind_peer(self, peer: PeerCredentials | None) -> None:
         """Called by the request handler with the connection's SO_PEERCRED."""
         self._peer = peer
+
+    @property
+    def caller(self) -> Caller | None:
+        """Who asks, as the runtime's gate established; None without a gate."""
+        return self._caller
+
+    def bind_caller(self, caller: Caller) -> None:
+        """Called by the runtime once its gate has admitted the request."""
+        self._caller = caller
 
     @property
     def caller_gone(self) -> bool:

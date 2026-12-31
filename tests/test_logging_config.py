@@ -74,7 +74,7 @@ class LoggingTests(unittest.TestCase):
 
     def test_service_templates_set_default(self):
         templates = sorted((ROOT/'resources').glob('*.template.service'))
-        self.assertEqual(len(templates), 4)
+        self.assertEqual(len(templates), 5)
         for template in templates:
             content = template.read_text()
             self.assertIn('Environment="AGENTS_MANAGER_LOG_LEVEL=INFO"', content)

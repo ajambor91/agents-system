@@ -22,3 +22,9 @@ class Transport:
         if cls._configuration is None:
             raise RuntimeError("Transport configuration not set")
         return cls._configuration
+
+    @classmethod
+    def compose_variables(cls) -> dict[str, str]:
+        """Every value of the Configuration, for ${NAME} in the Compose file."""
+        settings = type(cls.get_configuration())
+        return {name: str(getattr(settings, name)) for name in settings.schema()}

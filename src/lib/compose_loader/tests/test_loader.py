@@ -22,6 +22,23 @@ class ComposeLoaderTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), before)
             return result
 
+    def test_variables_come_only_from_the_caller(self) -> None:
+        text = "services: {web: {image: 'x:${TAG}', environment: ['A=$${TAG} ${TAG}/${HOST}'], ports: [80]}}"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "compose.yml"
+            path.write_text(text, encoding="utf-8")
+            web = ComposeLoader.loadYaml(path, {"TAG": "1", "HOST": "${TAG}"}).services["web"]
+            self.assertEqual(web.image, "x:1")
+            # A value is not expanded again.
+            self.assertEqual({name: item.value for name, item in web.environment.items()}, {"A": "${TAG} 1/${TAG}"})
+            self.assertEqual(ComposeLoader.loadYaml(path).services["web"].image, "x:${TAG}")
+            for variables in ({}, {"TAG": "1"}):
+                with self.assertRaisesRegex(ValueError, "Unknown variable"):
+                    ComposeLoader.loadYaml(path, variables)
+            path.write_text("services: {web: {image: 'x:${HOME}'}}", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                ComposeLoader.loadYaml(path, {})
+
     def test_short_forms_become_nested_models(self) -> None:
         data = self.load('''
 name: przykład

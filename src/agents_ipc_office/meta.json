@@ -1,0 +1,9 @@
+{
+  "name": "agents_ipc_office",
+  "namespace": "agents_ipc_office",
+  "entrypoint": "__main__.py",
+  "application": {
+    "module": "app.application",
+    "class": "IpcOfficeApplication"
+  }
+}

@@ -16,6 +16,9 @@ FIXED_ENTRYPOINTS = {
     "agents_data": "src/agents_data/__main__.py",
     "agents_data_backend": "src/agents_data_backend/__main__.py",
     "agents_shell": "src/agents_shell/__main__.py",
+    "agents_ipc_office": "src/agents_ipc_office/__main__.py",
+    "agents_data_office": "src/agents_data_office/__main__.py",
+    "agents_services_runtime": "src/agents_services_runtime/runtime/__main__.py",
 }
 
 
@@ -46,6 +49,15 @@ class ArchitectureContractTests(unittest.TestCase):
             for application in manifest["applications"]
         }
         self.assertEqual(FIXED_ENTRYPOINTS, declared)
+
+    def test_every_runtime_process_has_a_gate(self) -> None:
+        """Without a gate whoever reaches the socket may call every method."""
+        entrypoints = [REPOSITORY_ROOT / "src/_runtime/__main__.py", REPOSITORY_ROOT / "src/agents_manager_runtime/__main__.py",
+                       *(REPOSITORY_ROOT / "src").glob("*/runtime/__main__.py")]
+        self.assertGreaterEqual(len(entrypoints), 5)
+        for entrypoint in entrypoints:
+            with self.subTest(entrypoint=entrypoint.relative_to(REPOSITORY_ROOT)):
+                self.assertRegex(entrypoint.read_text(), r"gate ?= ?IpcGate(\.for_runtime)?\(")
 
     def test_hyphenated_source_trees_do_not_exist(self) -> None:
         for name in ("agents-system", "agents-manager", "agents-data", "agents-manager-runtime", "agents-data-backend", "app" + "_api"):

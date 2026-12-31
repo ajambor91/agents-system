@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/tests
+# Not part of any image; shared-data also changes while the services run.
+.dockerignore
+.gitignore
+docker-compose.yml
+mongo-db
+redis
+shared-data

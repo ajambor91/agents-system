@@ -67,7 +67,7 @@ class ManifestsLoaderTests(unittest.TestCase):
             render(package_dir=ROOT, app_dir=ROOT, modules_dir=ROOT / 'src', manifest_path=path, output=path, force=False)
             before = path.read_bytes()
             menu = ModulesFactory.create_modules_from_dict(json.loads(before))
-            self.assertEqual(set(menu.modules_by_section), {'agents', 'system'})
+            self.assertEqual(set(menu.modules_by_section), {'agents', 'office', 'data-office', 'system'})
             self.assertEqual(menu.modules_by_section['agents'].module_name, 'agents_manager')
             self.assertIn('system.modules', menu.commands)
             self.assertEqual(path.read_bytes(), before)

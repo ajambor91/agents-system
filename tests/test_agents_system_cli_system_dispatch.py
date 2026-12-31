@@ -55,6 +55,14 @@ class SystemDispatchTests(unittest.TestCase):
         self.assertFalse(options.help_requested)
         self.assertEqual(options.remaining[-1], '--help')
 
+    def test_a_local_module_never_leaves_the_console_process(self):
+        """The IPC office judges by the uid of whoever typed the command, so no runtime may run it for them."""
+        self.module.runtime = ['local']
+        self.dispatcher.loader = Mock()
+        self.dispatcher.loader.load.return_value.execute.return_value = {'here': True}
+        self.assertEqual(self.dispatcher.dispatch(self.module, self.command, []), {'here': True})
+        self.socket.send.assert_not_called()
+
     def test_local_loads_selected_module(self):
         self.socket.is_connected = False
         self.dispatcher.loader = Mock()

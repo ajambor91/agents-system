@@ -21,9 +21,12 @@
 # no workspace to move and completes the deletion instead of leaving it pending.
 #
 # Also removed: agents-system*.service units, INSTALL_DIR, APP_CONFIG_DIR,
-# APP_DATA_DIR, APP_RUNTIME_DIR, SYSTEM_SHELL_RUNTIME_DIR, /dev/shm/agents-system,
+# IPC_OFFICE_DIR and DATA_OFFICE_DIR (rights, bans, keys and passwords of both
+# offices), APP_DATA_DIR, APP_RUNTIME_DIR, SYSTEM_SHELL_RUNTIME_DIR,
+# SYSTEM_SERVICES_RUNTIME_DIR, /dev/shm/agents-system, the SERVICES_ACCOUNT account,
 # wrappers in /usr/local/bin that point into INSTALL_DIR, the agents-shell client
-# with its /etc/shells entry, the agents-shell MCP adapter and the old OpenClaw
+# with its /etc/shells entry, the agents-shell MCP adapter, the agents-services
+# client and the old OpenClaw
 # plugin directory.
 #
 # Never touched: root, the gateway user, USER_SYSTEM and its repositories, OpenClaw
@@ -37,6 +40,7 @@ COMMANDS_DIR="/usr/local/bin"
 SHELLS_FILE="/etc/shells"
 SHELL_CLIENT_MARKER="agents-shell: login shell of agent accounts"
 MCP_ADAPTER_MARKER="agents-shell-mcp: MCP adapter of agent accounts"
+SERVICES_CLIENT_MARKER="agents-services: the services of the house for agent accounts"
 SUDOERS_DIR="/etc/sudoers.d"
 
 confirmed=false
@@ -46,7 +50,7 @@ verbose=false
 requested_agents=()
 
 usage() {
-    sed -n '2,29p' "$SCRIPT_PATH" | sed 's/^# \{0,1\}//'
+    sed -n '2,31p' "$SCRIPT_PATH" | sed 's/^# \{0,1\}//'
 }
 
 while (($#)); do
@@ -113,6 +117,11 @@ APP_CONFIG_DIR="$(env_value APP_CONFIG_DIR /etc/agents-system)"
 APP_DATA_DIR="$(env_value APP_DATA_DIR /var/lib/agents-system)"
 APP_RUNTIME_DIR="$(env_value APP_RUNTIME_DIR /run/agents-system)"
 SHELL_RUNTIME_DIR="$(env_value SYSTEM_SHELL_RUNTIME_DIR "${APP_RUNTIME_DIR}-shell")"
+SERVICES_RUNTIME_DIR="$(env_value SYSTEM_SERVICES_RUNTIME_DIR "${APP_RUNTIME_DIR}-services")"
+IPC_OFFICE_DIR="$(env_value IPC_OFFICE_DIR "${APP_CONFIG_DIR}-ipc")"
+DATA_OFFICE_DIR="$(env_value DATA_OFFICE_DIR "${APP_CONFIG_DIR}-data-office")"
+SERVICES_ACCOUNT="$(env_value SERVICES_ACCOUNT agents-services)"
+AGENTS_SERVICES_PATH="$(env_value AGENTS_SERVICES_PATH /usr/local/bin/agents-services)"
 AGENTS_LIST="$(env_value INSTALLED_AGENTS_LIST_PATH "$APP_DATA_DIR/agents_list.json")"
 AGENTS_SHELL_PATH="$(env_value AGENTS_SHELL_PATH /usr/local/bin/agents-shell)"
 AGENTS_SHELL_MCP_PATH="$(env_value AGENTS_SHELL_MCP_PATH /usr/local/bin/agents-shell-mcp)"
@@ -129,7 +138,7 @@ mapfile -t shell_accounts < <(getent passwd | awk -F: -v shell="$AGENTS_SHELL_PA
 agents+=("${shell_accounts[@]}" "${requested_agents[@]}")
 mapfile -t agents < <(printf '%s\n' "${agents[@]}" | sed '/^$/d' | sort -u)
 
-protected=(root "$GATEWAY_USER" "$USER_SYSTEM")
+protected=(root "$GATEWAY_USER" "$USER_SYSTEM" "$SERVICES_ACCOUNT")
 for agent in "${agents[@]}"; do
     if [[ ! $agent =~ ^[a-z_][a-z0-9_-]*$ ]] || printf '%s\n' "${protected[@]}" | grep -qxF -- "$agent"; then
         echo "Odmawiam usunięcia konta: $agent" >&2
@@ -166,7 +175,8 @@ for agent in "${agents[@]}"; do
 done
 
 # 3. Application directories.
-for directory in "$INSTALL_DIR" "$APP_CONFIG_DIR" "$APP_DATA_DIR" "$APP_RUNTIME_DIR" "$SHELL_RUNTIME_DIR" \
+for directory in "$INSTALL_DIR" "$APP_CONFIG_DIR" "$IPC_OFFICE_DIR" "$DATA_OFFICE_DIR" "$APP_DATA_DIR" "$APP_RUNTIME_DIR" \
+                 "$SHELL_RUNTIME_DIR" "$SERVICES_RUNTIME_DIR" \
                  /dev/shm/agents-system "$USER_SYSTEM_HOME/.agents/openclaw_plugins"; do
     if [[ -e $directory ]] && safe_path "$directory"; then
         run rm -rf -- "$directory"
@@ -184,6 +194,13 @@ if [[ -f $AGENTS_SHELL_PATH ]] && grep -qF "$SHELL_CLIENT_MARKER" "$AGENTS_SHELL
 fi
 if [[ -f $AGENTS_SHELL_MCP_PATH ]] && grep -qF "$MCP_ADAPTER_MARKER" "$AGENTS_SHELL_MCP_PATH"; then
     run rm -f -- "$AGENTS_SHELL_MCP_PATH"
+fi
+if [[ -f $AGENTS_SERVICES_PATH ]] && grep -qF "$SERVICES_CLIENT_MARKER" "$AGENTS_SERVICES_PATH"; then
+    run rm -f -- "$AGENTS_SERVICES_PATH"
+fi
+# Only the account the installer makes: a system one nobody logs in to.
+if [[ $(getent passwd "$SERVICES_ACCOUNT" | cut -d: -f6,7) == /nonexistent:/usr/sbin/nologin ]]; then
+    run userdel -- "$SERVICES_ACCOUNT"
 fi
 if grep -qxF -- "$AGENTS_SHELL_PATH" "$SHELLS_FILE"; then
     run sed -i "\\#^${AGENTS_SHELL_PATH}\$#d" "$SHELLS_FILE"

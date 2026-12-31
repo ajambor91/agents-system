@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from .interfaces import (
     ComposeApi,
     CandidatesApi,
@@ -16,6 +18,7 @@ from .volumes_service import VolumesService
 from .networks_service import NetworksService
 from .containers_service import ContainersService
 from .deploy_service import DeployService
+from .transport import Transport
 from .monitor_service import MonitorService
 from .strategies import (
     VolumeDeployStrategy,
@@ -66,10 +69,11 @@ class ClassBuilder:
 
         compose.initialize(
             path=stack.docker_compose_file,
+            variables=Transport.compose_variables(),
             candidates_service=candidates,
             volumes_service=VolumesService(labels, docker_units),
             networks_service=NetworksService(labels, docker_units),
-            containers_service=ContainersService(labels, docker_units),
+            containers_service=ContainersService(labels, docker_units, Path(stack.docker_compose_file).resolve().parent),
         )
 
         candidates.initialize(

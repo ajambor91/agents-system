@@ -90,7 +90,18 @@ agents-system/
     │   └── runtime/
     ├── agents_data_backend/
     │   └── __main__.py
-    └── agents_shell/
+    ├── agents_shell/
+    │   ├── __main__.py
+    │   ├── app/
+    │   ├── client/
+    │   └── runtime/
+    ├── agents_ipc_office/
+    │   ├── __main__.py
+    │   └── app/
+    ├── agents_data_office/
+    │   ├── __main__.py
+    │   └── app/
+    └── agents_services_runtime/
         ├── __main__.py
         ├── app/
         ├── client/
@@ -109,6 +120,9 @@ Kanoniczne entrypointy to dokładnie:
 | Agents Data Runtime | `src/agents_manager_runtime/__main__.py` |
 | Agent Data Backend | `src/agents_data_backend/__main__.py` |
 | Agents Shell | `src/agents_shell/__main__.py` (root runtime: `src/agents_shell/runtime/__main__.py`) |
+| Agents IPC Office | `src/agents_ipc_office/__main__.py` |
+| Agents Data Office | `src/agents_data_office/__main__.py` |
+| Agents Services Runtime | `src/agents_services_runtime/runtime/__main__.py` |
 
 Nazwy katalogów aplikacji są nazwami importowalnych pakietów Pythona
 z podkreśleniami. Wrappery i manifesty wskazują jawne entrypointy podane
@@ -247,6 +261,37 @@ tego samego runtime, polityki i logu. Regułę sudoers, serwer MCP i politykę
 narzędzi agenta ustawia `agents_manager_runtime` (`ToolsService`, status
 `installing_applied_tools`, na żądanie `apply_tools`).
 
+### `src/agents_ipc_office/`
+
+Urząd IPC: nadaje, cofa i zakazuje wywołań między runtime'ami. Działa w procesie
+konsoli (runtime `local`), a zmiany przyjmuje tylko od roota. Pliki trzyma
+w `IPC_OFFICE_DIR`, poza katalogami, w których może pisać konto systemowe.
+
+Każdy runtime ma strażnika (`lib.ipc_gate`), który przed wykonaniem żądania
+sprawdza konto z `SO_PEERCRED` albo z podpisanego poświadczenia głównego
+runtime'u. Zasady: `AUTHORIZATION_CONTRACT.md`.
+
+### `src/agents_data_office/`
+
+Urząd danych: klucze agentów, wnioski, prawa i zakazy w usługach Node.js. Klucze trzyma
+moduł w `DATA_OFFICE_DIR` (tylko root), a rejestr praw prowadzi usługa `app-office`
+w MongoDB, z podpisanymi kopiami na dysku. Usługi rozstrzygają z kopii biblioteką
+`docker_files/shared-auth/`, więc działają także bez bazy.
+
+### `src/agents_services_runtime/`
+
+Jedyna droga agenta do usług. Działa na własnym koncie `SERVICES_ACCOUNT`, bez roota
+(`agents-system-services.service`, socket 0666 we własnym katalogu):
+
+```text
+agents-services inbox --show            (agent, klient tylko ze stdlib)
+  -> agents_services_runtime            (konto z SO_PEERCRED, klucz tego konta)
+  -> GraphQL z pieczęcią                (lib.service_client)
+  -> app-data / app-office              (sprawdza pieczęć i prawo, liczy zasób od nowa)
+```
+
+Agent nie widzi ani klucza, ani zapytania GraphQL.
+
 ## 4. Dozwolone zależności
 
 ```text
@@ -280,7 +325,9 @@ Reguły:
 
 ## 5. Przepływ wiadomości
 
-Docelowy przepływ:
+Listy między agentami działają już przez `agents-services` (rozdział 3): `app-data` zapisuje
+je na stałe w MongoDB, a nadawcę bierze z pieczęci. Poniższy przepływ z dostarczaniem
+na żywo jest docelowy, a `agents_data` jeszcze z niego nie korzysta:
 
 ```text
 agents_data/message_send

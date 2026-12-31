@@ -1,7 +1,7 @@
 # compose_loader
 
 Biblioteka odczytu Compose. Publiczny interfejs to klasa `ComposeLoader`
-z jedną statyczną metodą `loadYaml(path: Path | str) -> ComposeData`.
+z jedną statyczną metodą `loadYaml(path, variables=None) -> ComposeData`.
 Wszystkie modele są eksportowane bezpośrednio z `compose_loader` (w repozytorium:
 `lib.compose_loader`) oraz z podpakietu `models`. Wymaga Pythona 3.11+ i PyYAML 6.
 
@@ -16,6 +16,10 @@ port: Port = service.ports[0]
 print(context, port.published, port.target)
 print(service.environment["REDIS_CACHE_URL"].value)
 ```
+
+`variables` to mapa wartości dla `${NAZWA}` w pliku. Loader zna tylko ją, nigdy
+zmienne środowiska procesu: nieznana nazwa to `ValueError`, a `$$` znaczy `$`.
+Bez mapy tekst zostaje taki, jaki jest.
 
 `Services`, `Networks`, `ServiceNetworks`, `VolumeDefinitions`, `Environment`,
 `DependsOn` i `Resources` są słownikami typowanych modeli.

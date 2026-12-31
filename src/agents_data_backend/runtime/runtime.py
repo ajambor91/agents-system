@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from lib.configuration import Configuration
-from lib.runtime import Runtime as LibRuntime, RuntimeSettings
+from lib.runtime import AbstractRuntimeGate, Runtime as LibRuntime, RuntimeSettings
 
 from ..app.application import DataBackendApplication
 
@@ -20,12 +20,13 @@ class Runtime:
     _application: DataBackendApplication
     _runtime: LibRuntime
 
-    def __init__(self, configuration: Configuration, app: DataBackendApplication):
+    def __init__(self, configuration: Configuration, app: DataBackendApplication, gate: AbstractRuntimeGate | None = None):
         self._configuration = configuration
         self._application = app
         self._runtime = LibRuntime.for_application(
             app,
             RuntimeSettings.for_runtime(configuration, RUNTIME_NAME, share_with_user_group=True),
+            gate=gate,
             thread_name="docker-runtime",
         )
 

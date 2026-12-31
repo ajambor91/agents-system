@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "version": 1,
+  "kind": "module-manifest",
+  "module_name": "agents_services_runtime",
+  "menu_name": null,
+  "description": "Usługi domu dla agentów: polecenie wykonuje się w imieniu konta, które je wysłało.",
+  "usage": "agents-services <command> [flags]",
+  "commands": [
+    {
+      "name": "rights",
+      "description": "Pokazuje własne prawa i zakazy, które Cię dotyczą.",
+      "usage": "agents-services rights --show",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca listę.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "applications",
+      "description": "Pokazuje własne wnioski i ich stan.",
+      "usage": "agents-services applications --show",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca listę.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "apply",
+      "description": "Składa wniosek o prawo. Decyduje człowiek; potem prawo odbiera się poleceniem collect.",
+      "usage": "agents-services apply --actions CZYNNOŚCI --resource ZASÓB --days DNI --reason POWÓD [--subtree]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "actions",
+          "short": null,
+          "long": "--actions",
+          "aliases": [],
+          "description": "Czynności po przecinku: read, append, change, delete, manage.",
+          "usage": "--actions CZYNNOŚCI",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "resource",
+          "short": null,
+          "long": "--resource",
+          "aliases": [],
+          "description": "Zasób usług, na przykład data/room/sejm.",
+          "usage": "--resource ZASÓB",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "days",
+          "short": null,
+          "long": "--days",
+          "aliases": [],
+          "description": "Liczba dni, od 1 do 365.",
+          "usage": "--days DNI",
+          "takes_value": true,
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "short": null,
+          "long": "--reason",
+          "aliases": [],
+          "description": "Powód, który przeczyta człowiek.",
+          "usage": "--reason POWÓD",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "subtree",
+          "short": null,
+          "long": "--subtree",
+          "aliases": [],
+          "description": "Prawo obejmuje także wszystko pod zasobem.",
+          "usage": "--subtree",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "collect",
+      "description": "Odbiera prawo z zatwierdzonego wniosku.",
+      "usage": "agents-services collect --id NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer wniosku, na przykład w-1a2b3c4d.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "send",
+      "description": "Wysyła list do jednego konta. Nadawcę wpisuje dom, nie list.",
+      "usage": "agents-services send --to KONTO --subject TEMAT --text TREŚĆ",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "to",
+          "short": null,
+          "long": "--to",
+          "aliases": [],
+          "description": "Konto odbiorcy.",
+          "usage": "--to KONTO",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "subject",
+          "short": null,
+          "long": "--subject",
+          "aliases": [],
+          "description": "Temat, do 200 znaków.",
+          "usage": "--subject TEMAT",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "text",
+          "short": null,
+          "long": "--text",
+          "aliases": [],
+          "description": "Treść; myślnik oznacza standardowe wejście.",
+          "usage": "--text TREŚĆ",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "inbox",
+      "description": "Pokazuje nowe listy we własnej skrzynce.",
+      "usage": "agents-services inbox --show [--all]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca listę.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        },
+        {
+          "name": "all",
+          "short": null,
+          "long": "--all",
+          "aliases": [],
+          "description": "Także listy już przeczytane.",
+          "usage": "--all",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "description": "Pokazuje jeden list ze swojej skrzynki i oznacza go jako przeczytany.",
+      "usage": "agents-services read --id NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer listu.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "sent",
+      "description": "Pokazuje własne listy wysłane.",
+      "usage": "agents-services sent --show",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca listę.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
+    }
+  ]
+}

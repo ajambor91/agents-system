@@ -7,6 +7,7 @@ from collections.abc import Callable
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 from typing import Any
 
+from .current_caller import calling
 from .exceptions import RuntimeDispatchError
 from .models import Request
 
@@ -59,7 +60,8 @@ class RequestExecutor:
     def _start(request: Request, action: Callable[..., Any], kwargs: dict[str, Any]) -> Any:
         if request.caller_gone:
             raise _CallerGone()
-        return action(**kwargs)
+        with calling(request.caller):
+            return action(**kwargs)
 
     @staticmethod
     def _stopping(name: str) -> RuntimeDispatchError:

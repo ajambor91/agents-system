@@ -31,6 +31,7 @@ from .shared import (
     install_parser,
 )
 from .shared.operations import atomic_copy, atomic_link, atomic_json, atomic_text, replace_path, prepare_path_change, run_command, copy_payload_tree
+from .shared.offices import install_offices, prepare_services_account, require_cryptography
 from .shared.login_shell import install_login_shell
 from .shared.lifecycle import validate_environment, validate_environment_identity, transaction, renderer_process_environment
 from .consts import  (
@@ -92,6 +93,7 @@ class Installer(InstallerParent):
         def apply(journal: InstallJournal) -> dict[str, Any]:
             self._log(f"journal: {journal.root}")
             self._preflight(configuration)
+            require_cryptography(self._run, sys.executable)
             self._log("preflight: ok")
             self._quiesce_service(configuration, journal)
             uid, primary_gid = self._prepare_account(configuration, journal)
@@ -118,6 +120,11 @@ class Installer(InstallerParent):
             if configuration.mode == "system":
                 shell = self._install_login_shell(configuration, journal)
                 self._log(f"login shell: {shell}")
+                values = self._installed_values(configuration)
+                self._log(f"services account: {prepare_services_account(values, journal, self._run)}")
+                offices = install_offices(configuration.install_dir, values, journal, self._run, sys.executable,
+                                          root=self.system_root)
+                self._log(f"offices: {', '.join(map(str, offices))}")
             if configuration.mode == "system":
                 self._install_unit(configuration, journal)
                 self._log("systemd: active")
@@ -455,7 +462,7 @@ class Installer(InstallerParent):
         return run_command(self.runner, arguments, allowed=allowed, environment=environment)
 
     def _unit_paths(self, configuration: InstallConfiguration) -> tuple[Path, ...]:
-        """Unit paths in RUNTIME_UNITS order: [0] shared runtime, [1] manager, [2] Docker, [3] shell."""
+        """Unit paths in RUNTIME_UNITS order: [0] shared runtime, [1] manager, [2] Docker, [3] shell, [4] services."""
         return tuple(self.unit_root / f"{configuration.app_name}{suffix}.service" for suffix, _, _ in RUNTIME_UNITS)
 
     def _quiesce_service(self, configuration: InstallConfiguration, journal: InstallJournal) -> None:
@@ -871,12 +878,15 @@ class Installer(InstallerParent):
         # Production always runs as root; tests fake effective_uid only.
         return (0, 0) if os.geteuid() == 0 else None
 
-    def _install_login_shell(self, configuration: InstallConfiguration, journal: InstallJournal) -> Path:
-        """Install agents-shell (root:root 0755) and list it in /etc/shells."""
+    @staticmethod
+    def _installed_values(configuration: InstallConfiguration) -> dict[str, str]:
         document = json.loads((configuration.config_dir / "app_env.json").read_text(encoding="utf-8"))
-        values = {item["name"]: item["value"] for item in document["variables"]}
+        return {item["name"]: item["value"] for item in document["variables"]}
+
+    def _install_login_shell(self, configuration: InstallConfiguration, journal: InstallJournal) -> Path:
+        """Install the programs of agent accounts (root:root 0755) and list agents-shell in /etc/shells."""
         return install_login_shell(
-            configuration.install_dir, values, journal, self.shells_file,
+            configuration.install_dir, self._installed_values(configuration), journal, self.shells_file,
             root=self.system_root, owner=self._login_shell_owner(),
         )
 

@@ -105,8 +105,12 @@ class ContainerDeployStrategy(UnitDeployStrategy):
                 source = Path(volume.source or "")
                 if not source.is_absolute():
                     source = (self._compose_dir / source).resolve()
-                # Compose creates a missing bind source directory; keep that behavior.
-                source.mkdir(parents=True, exist_ok=True)
+                    # Compose creates a missing bind source directory; keep that behavior.
+                    if not source.exists():
+                        source.mkdir(parents=True)
+                elif not source.exists():
+                    # Elsewhere on the host an empty directory would only hide that something was not set up.
+                    raise ValueError(f"Missing on this host: {source}, which {service.name} needs")
                 mounts.append(Mount(target=volume.target, source=str(source), type="bind", read_only=volume.read_only))
             elif volume.type == "volume":
                 source = volume.source

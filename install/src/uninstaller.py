@@ -20,6 +20,7 @@ from .shared.lifecycle import (
     validate_environment_identity, validate_owned_installation, validate_managed_unit, validate_owned_directory,
 )
 from .shared.operations import delete_path
+from .shared.offices import purge_offices
 from .shared.login_shell import uninstall_login_shell
 
 
@@ -104,6 +105,11 @@ class Uninstaller(InstallerParent):
             delete_path(configuration.install_dir, journal)
             if arguments.purge_data:
                 delete_path(configuration.data_dir, journal)
+                if configuration.mode == 'system':
+                    purge_offices(
+                        {item['name']: item['value'] for item in document['variables']}, journal,
+                        root=self.installer.system_root,
+                    )
             return {
                 'status': 'uninstalled', 'mode': configuration.mode,
                 'install_dir': str(configuration.install_dir),

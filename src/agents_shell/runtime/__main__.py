@@ -7,18 +7,19 @@ agents_shell application.
 """
 from __future__ import annotations
 
+from lib.ipc_gate import IpcGate
 from lib.logging_config import configure_logging
 from shared.get_config import get_config
 
 from ..__main__ import get_main_app
-from .runtime import Runtime
+from .runtime import RUNTIME_NAME, Runtime
 
 
 def run() -> int:
     configure_logging("agents-system-shell-runtime")
     config = get_config()
     app = get_main_app(config)
-    runtime = Runtime(configuration=config, app=app)
+    runtime = Runtime(configuration=config, app=app, gate=IpcGate.for_runtime(config, RUNTIME_NAME))
     runtime.run()
     return 0
 

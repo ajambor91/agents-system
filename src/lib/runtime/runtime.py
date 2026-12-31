@@ -11,7 +11,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-from .abstract import AbstractRuntimeDispatcher
+from .abstract import AbstractRuntimeDispatcher, AbstractRuntimeGate
 from .application_dispatcher import ApplicationDispatcher
 from .models import Request, RuntimeSettings
 from .runtime_server import RuntimeServer
@@ -25,6 +25,9 @@ class Runtime:
     on_started runs once the socket is bound and has its group and mode, before
     requests are served: a runtime can announce itself to another process
     there. If it raises, the runtime stops and removes its socket.
+
+    gate judges every request before the dispatcher sees it. Without one the
+    socket's permissions are the only protection.
     """
 
     def __init__(
@@ -33,10 +36,12 @@ class Runtime:
         dispatcher: AbstractRuntimeDispatcher,
         *,
         on_started: Callable[[], None] | None = None,
+        gate: AbstractRuntimeGate | None = None,
     ) -> None:
         self._settings = settings
         self._dispatcher = dispatcher
         self._on_started = on_started
+        self._gate = gate
         self._lock = threading.RLock()
         self._server: RuntimeServer | None = None
         self._running = False
@@ -51,6 +56,7 @@ class Runtime:
         thread_name: str = "runtime-application",
         max_workers: int = 1,
         runtime_context: bool = False,
+        gate: AbstractRuntimeGate | None = None,
     ) -> Runtime:
         """Runtime serving the public methods of one application object.
 
@@ -63,7 +69,7 @@ class Runtime:
             max_workers=max_workers,
             runtime_context=runtime_context,
         )
-        return cls(settings, dispatcher, on_started=on_started)
+        return cls(settings, dispatcher, on_started=on_started, gate=gate)
 
     @property
     def settings(self) -> RuntimeSettings:
@@ -74,11 +80,15 @@ class Runtime:
         return self._dispatcher
 
     def dispatch(self, request: Request) -> Any:
+        if self._gate is not None:
+            request.bind_caller(self._gate.admit(request))
         return self._dispatcher.dispatch(request)
 
     def run(self) -> None:
         socket_path = self._settings.socket_path
         LOGGER.info("Starting runtime: socket=%s maximum_message_bytes=%s", socket_path, self._settings.max_message_bytes)
+        if self._gate is None:
+            LOGGER.warning("Runtime has no gate: whoever reaches the socket may call every method: socket=%s", socket_path)
         with self._lock:
             if self._running:
                 raise RuntimeError("Runtime server is already running")

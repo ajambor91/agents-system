@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "version": 1,
+  "kind": "module-manifest",
+  "module_name": "agents_ipc_office",
+  "menu_name": "office",
+  "description": "Urząd IPC: prawa i zakazy wywołań między runtime'ami.",
+  "usage": "asystem office <command> [flags]",
+  "commands": [
+    {
+      "name": "init",
+      "description": "Zakłada urząd: reguły, klucze i pustą listę zakazów. Istniejących plików nie nadpisuje. Wymaga sudo.",
+      "usage": "asystem office init --run",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "run",
+          "short": null,
+          "long": "--run",
+          "aliases": [],
+          "description": "Wykonuje polecenie.",
+          "usage": "--run",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "grant",
+      "description": "Nadaje kontu prawo do jednego zasobu na podaną liczbę dni. Wymaga sudo.",
+      "usage": "asystem office grant --account KONTO --resource ZASÓB --days DNI [--subtree] [--lifts NUMERY]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "account",
+          "short": null,
+          "long": "--account",
+          "aliases": [],
+          "description": "Konto, którego dotyczy prawo.",
+          "usage": "--account KONTO",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "resource",
+          "short": null,
+          "long": "--resource",
+          "aliases": [],
+          "description": "Zasób IPC, na przykład ipc/main/agents_manager/run/mimir.",
+          "usage": "--resource ZASÓB",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "days",
+          "short": null,
+          "long": "--days",
+          "aliases": [],
+          "description": "Liczba dni, od 1 do 365.",
+          "usage": "--days DNI",
+          "takes_value": true,
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "subtree",
+          "short": null,
+          "long": "--subtree",
+          "aliases": [],
+          "description": "Prawo obejmuje także wszystko pod zasobem.",
+          "usage": "--subtree",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "lifts",
+          "short": null,
+          "long": "--lifts",
+          "aliases": [],
+          "description": "Numery zakazów, które to prawo ma łamać, po przecinku.",
+          "usage": "--lifts NUMERY",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "revoke",
+      "description": "Cofa nadane prawo. Wymaga sudo.",
+      "usage": "asystem office revoke --id NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer prawa, na przykład g-1a2b3c4d.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ban",
+      "description": "Zakazuje kontu całej gałęzi zasobów. Wymaga sudo.",
+      "usage": "asystem office ban --account KONTO --resource ZASÓB --reason POWÓD",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "account",
+          "short": null,
+          "long": "--account",
+          "aliases": [],
+          "description": "Konto albo *, czyli wszyscy.",
+          "usage": "--account KONTO",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "resource",
+          "short": null,
+          "long": "--resource",
+          "aliases": [],
+          "description": "Zasób IPC, na przykład ipc/main/agents_manager/run/mimir.",
+          "usage": "--resource ZASÓB",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "short": null,
+          "long": "--reason",
+          "aliases": [],
+          "description": "Powód, który zobaczy odprawiony.",
+          "usage": "--reason POWÓD",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "unban",
+      "description": "Zdejmuje zakaz. Wymaga sudo.",
+      "usage": "asystem office unban --id NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer zakazu, na przykład b-1a2b3c4d.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "description": "Pokazuje twardą barierę, nadane prawa i zakazy.",
+      "usage": "asystem office list --show",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca listę.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "check",
+      "description": "Mówi, czy konto może teraz wywołać zasób i na jakiej podstawie.",
+      "usage": "asystem office check --account KONTO --resource ZASÓB",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "account",
+          "short": null,
+          "long": "--account",
+          "aliases": [],
+          "description": "Konto, którego dotyczy prawo.",
+          "usage": "--account KONTO",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "resource",
+          "short": null,
+          "long": "--resource",
+          "aliases": [],
+          "description": "Zasób IPC, na przykład ipc/main/agents_manager/run/mimir.",
+          "usage": "--resource ZASÓB",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "rotate-keys",
+      "description": "Wymienia klucze urzędu i głównego runtime'u. Wymaga sudo.",
+      "usage": "asystem office rotate-keys --run [--stolen]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "run",
+          "short": null,
+          "long": "--run",
+          "aliases": [],
+          "description": "Wykonuje polecenie.",
+          "usage": "--run",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        },
+        {
+          "name": "stolen",
+          "short": null,
+          "long": "--stolen",
+          "aliases": [],
+          "description": "Stare klucze skradziono: od razu unieważnia je i wszystkie prawa nimi nadane.",
+          "usage": "--stolen",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      ],
+      "method": "rotate_keys"
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from lib.configuration import Configuration
-from lib.runtime import Runtime, RuntimeSettings
+from lib.runtime import AbstractRuntimeGate, Runtime, RuntimeSettings
 
 from . import InstanceManager
 from . import RuntimeDispatcher
@@ -16,10 +16,16 @@ class MainRuntime:
     lib.runtime.Runtime.
     """
 
-    def __init__(self, instance_manager: InstanceManager, configuration: Configuration) -> None:
+    def __init__(
+        self,
+        instance_manager: InstanceManager,
+        configuration: Configuration,
+        gate: AbstractRuntimeGate | None = None,
+    ) -> None:
         self._runtime = Runtime(
             RuntimeSettings.from_configuration(configuration, "SYSTEM_AGENT_RUNTIME_SOCKET"),
             RuntimeDispatcher(instance_manager),
+            gate=gate,
         )
 
     def run(self) -> None:

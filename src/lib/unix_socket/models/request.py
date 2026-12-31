@@ -5,7 +5,7 @@ from typing import Any
 from uuid import uuid4
 
 class Request:
-    def __init__(self, operation: str, payload: Mapping[str, Any] | None = None, *, request_id: str | None = None, metadata: Mapping[str, str] | None = None) -> None:
+    def __init__(self, operation: str, payload: Mapping[str, Any] | None = None, *, request_id: str | None = None, metadata: Mapping[str, Any] | None = None) -> None:
         self._operation = operation
         self._payload = dict(payload or {})
         self._request_id = request_id or str(uuid4())
@@ -24,7 +24,7 @@ class Request:
         return self._request_id
 
     @property
-    def metadata(self) -> Mapping[str, str]:
+    def metadata(self) -> Mapping[str, Any]:
         return self._metadata
 
     def to_mapping(self) -> Mapping[str, Any]:

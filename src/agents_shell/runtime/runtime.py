@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from lib.configuration import Configuration
-from lib.runtime import Runtime as LibRuntime, RuntimeSettings
+from lib.runtime import AbstractRuntimeGate, Runtime as LibRuntime, RuntimeSettings
 
 from ..app.application import ShellApplication
 
@@ -25,12 +25,13 @@ class Runtime:
     _application: ShellApplication
     _runtime: LibRuntime
 
-    def __init__(self, configuration: Configuration, app: ShellApplication):
+    def __init__(self, configuration: Configuration, app: ShellApplication, gate: AbstractRuntimeGate | None = None):
         self._configuration = configuration
         self._application = app
         self._runtime = LibRuntime.for_application(
             app,
             RuntimeSettings.for_runtime(configuration, RUNTIME_NAME, socket_mode=self.SOCKET_MODE),
+            gate=gate,
             thread_name="shell-runtime",
             max_workers=self.MAX_WORKERS,
             runtime_context=True,

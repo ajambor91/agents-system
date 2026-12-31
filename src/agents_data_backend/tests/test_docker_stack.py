@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import textwrap
@@ -22,6 +23,7 @@ from agents_data_backend.docker.labels_service import LabelsService
 from agents_data_backend.docker.stack_manager import StackManager
 from agents_data_backend.docker.strategies import ContainerDeployStrategy
 from agents_data_backend.tests.fake_docker import FakeDockerClient
+from agents_data_office.app.services.service_secrets import ServiceSecrets
 
 COMPOSE = textwrap.dedent("""
     services:
@@ -56,6 +58,14 @@ COMPOSE = textwrap.dedent("""
 """)
 
 
+class FakeConfiguration:
+    DATA_OFFICE_DIR = "/srv/office"
+
+    @staticmethod
+    def schema() -> dict[str, type]:
+        return {"DATA_OFFICE_DIR": str}
+
+
 def reset_singletons() -> None:
     ComposeState._instance = None
     CandidatesState._instance = None
@@ -74,6 +84,8 @@ class StackTestCase(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.compose_path = Path(self.tmp.name) / "docker-compose.yml"
         self.compose_path.write_text(self.compose_text)
+        # As in docker_files: the compose file is no part of the images.
+        (self.compose_path.parent / ".dockerignore").write_text("docker-compose.yml\n")
         self.client = FakeDockerClient()
         for patcher in (
             patch("docker.from_env", return_value=self.client),
@@ -82,11 +94,47 @@ class StackTestCase(unittest.TestCase):
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
-        Transport.set_configuration(object())
+        Transport.set_configuration(FakeConfiguration())
         self.manager = DockerManager()
 
     def container(self, name: str):
         return self.client.containers.items[name]
+
+
+class ShippedStackTests(StackTestCase):
+    """docker-compose.yml of this repository through the real deploying code."""
+
+    compose_text = (SRC / "agents_data_backend/docker/docker_files/docker-compose.yml").read_text(encoding="utf-8")
+
+    def setUp(self) -> None:
+        self.office = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.office)
+        with patch.object(FakeConfiguration, "DATA_OFFICE_DIR", str(self.office)):
+            super().setUp()
+
+    def test_nothing_starts_before_the_office_is_founded(self) -> None:
+        with self.assertRaisesRegex(Exception, f"Missing on this host: {self.office}/"):
+            self.manager.run()
+        self.assertEqual(list(self.office.iterdir()), [])
+
+    def test_every_container_gets_only_its_own_part_of_the_office(self) -> None:
+        for name in ("public", "registry", "private"):
+            (self.office / name).mkdir()
+        ServiceSecrets(self.office).create_missing()
+        self.manager.run()
+        seen = {name: {(mount["Target"], str(Path(mount["Source"]).relative_to(self.office)), mount["ReadOnly"])
+                       for mount in container.kwargs["mounts"] if mount["Type"] == "bind" and mount["Source"].startswith(str(self.office))}
+                for name, container in self.client.containers.items.items()}
+        self.assertEqual(seen, {
+            "app-office": {("/office/public", "public", True), ("/office/registry", "registry", False), ("/office/private", "private", True),
+                           ("/run/office", "secrets/app-office", True)},
+            "app-data": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/app-data", True)},
+            "app-comm": {("/run/office", "secrets/redis-streams/client", True)},
+            "app-sync": set(),
+            "redis-streams": {("/run/office", "secrets/redis-streams/server", True)},
+            "redis-cache": {("/run/office", "secrets/redis-cache/server", True)},
+            "mongodb": {("/run/office", "secrets/mongodb", True)},
+        })
 
 
 class LabelsTests(unittest.TestCase):
@@ -148,6 +196,23 @@ class StackLifecycleTests(StackTestCase):
         self.assertEqual(again["created"], {kind.value: [] for kind in UnitKind})
         self.assertEqual(again["started"], [])
 
+    def test_new_code_of_a_service_rebuilds_its_image_and_container(self) -> None:
+        source = self.compose_path.parent / "beta" / "index.js"
+        source.parent.mkdir()
+        source.write_text("old")
+        (self.compose_path.parent / ".dockerignore").write_text("# not in the image\ndocker-compose.yml\n**/dist\n")
+        self.manager.run()
+        (source.parent / "dist").mkdir()
+        (source.parent / "dist" / "index.js").write_text("built")
+        self.assertEqual(self.manager.run(recreate=True)["recreated"], [])
+
+        source.write_text("new")
+        self.assertEqual({(unit["kind"], unit["key"]) for unit in self.manager.run()["drifted"]}, {("image", "beta"), ("container", "beta")})
+        self.assertEqual(len(self.client.images.builds), 1)
+        self.assertEqual(len(self.manager.run(recreate=True)["recreated"]), 2)
+        self.assertEqual(len(self.client.images.builds), 2)
+        self.assertEqual(self.manager.run(recreate=True)["recreated"], [])
+
     def test_run_restarts_stopped_managed_container(self) -> None:
         self.manager.run()
         self.container("beta").set_state("exited", exit_code=1)
@@ -180,6 +245,19 @@ class StackLifecycleTests(StackTestCase):
         self.assertEqual(result["recreated"], ["beta"])
         self.assertEqual(self.container("beta").kwargs["environment"], {"MODE": "two"})
         self.assertEqual(result["drifted"], [])
+
+    def test_a_bind_source_elsewhere_on_the_host_has_to_exist(self) -> None:
+        office = Path(self.tmp.name) / "office"
+        text = COMPOSE.replace("- data:/data", f"- data:/data\n      - ./here:/here\n      - {office}:/office:ro")
+        self.compose_path.write_text(text)
+        self.manager.refresh()
+        with self.assertRaisesRegex(Exception, f"Missing on this host: {office}"):
+            self.manager.run()
+        self.assertFalse(office.exists())
+        office.write_text("a file is fine too")
+        self.manager.run()
+        self.assertTrue((self.compose_path.parent / "here").is_dir())
+        self.assertEqual(self.container("alpha").status, "running")
 
     def test_remove_keeps_volumes_and_images(self) -> None:
         self.manager.run()

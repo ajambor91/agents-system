@@ -53,7 +53,7 @@ class InternalRendererTests(unittest.TestCase):
                     for item in rendered["children"]
                     if item["is_menu_option"]
                 },
-                {"agents_manager", "agents_system"},
+                {"agents_manager", "agents_ipc_office", "agents_data_office", "agents_system"},
             )
             self.assertEqual(
                 {
@@ -61,7 +61,7 @@ class InternalRendererTests(unittest.TestCase):
                     for item in rendered["children"]
                     if item["is_runtime"]
                 },
-                {"runtime", "agents_manager_runtime", "agents_data_backend", "agents_shell"},
+                {"runtime", "agents_manager_runtime", "agents_data_backend", "agents_shell", "agents_services_runtime"},
             )
             for item in rendered["children"]:
                 self.assertEqual(

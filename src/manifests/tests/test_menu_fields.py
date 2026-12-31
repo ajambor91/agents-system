@@ -60,6 +60,6 @@ class MenuFieldsTests(unittest.TestCase):
         self.assertEqual(set(catalog.modules), {
             module["module_name"] for module in self.document["children"]
         })
-        self.assertEqual(set(catalog.modules_by_section), {"agents", "system"})
+        self.assertEqual(set(catalog.modules_by_section), {"agents", "office", "data-office", "system"})
         self.assertNotIn(None, catalog.modules_by_section)
         self.assertIs(catalog.modules_by_section["system"], catalog.modules["agents_system"])

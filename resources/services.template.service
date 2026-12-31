@@ -1,0 +1,69 @@
+# Managed by agents-system installer. Do not edit the installed unit directly.
+# Services runtime: signs the agents' requests to the Node.js services with the
+# key of the account that asked (SO_PEERCRED). It runs on its own account
+# without root, the only one that reads those keys. Its socket lives in its own
+# world-traversable directory {{SYSTEM_SERVICES_RUNTIME_DIR}} (0755) with mode
+# 0666: any local account may connect and acts only in its own name.
+#
+# The code and the configuration are readable for {{USER_SYSTEM}}: this process
+# gets that group, the account itself does not, and all is read-only here.
+[Unit]
+Description=Agents System services runtime
+Documentation=file://{{APP_DIR}}/src/agents_services_runtime/README.md
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists={{APP_DIR}}/src/agents_services_runtime/runtime/__main__.py
+
+[Service]
+Type=simple
+User={{SERVICES_ACCOUNT}}
+Group={{SERVICES_ACCOUNT}}
+SupplementaryGroups={{USER_SYSTEM}}
+WorkingDirectory={{APP_DIR}}
+UMask=0077
+Environment="INSTALL_MODE={{INSTALL_MODE}}"
+Environment="APP_NAME={{APP_NAME}}"
+Environment="APP_DIR={{APP_DIR}}"
+Environment="USER_SYSTEM={{USER_SYSTEM}}"
+Environment="USER_GROUP={{USER_GROUP}}"
+Environment="APP_CONFIG_DIR={{APP_CONFIG_DIR}}"
+Environment="APP_DATA_DIR={{APP_DATA_DIR}}"
+Environment="APP_RUNTIME_DIR={{APP_RUNTIME_DIR}}"
+Environment="SYSTEM_SERVICES_RUNTIME_DIR={{SYSTEM_SERVICES_RUNTIME_DIR}}"
+Environment="SYSTEM_SERVICES_RUNTIME_SOCKET={{SYSTEM_SERVICES_RUNTIME_SOCKET}}"
+Environment="PYTHONPATH={{APP_DIR}}/src"
+Environment="APP_ENV_PATH={{APP_ENV_PATH}}"
+Environment="AGENTS_MANAGER_LOG_LEVEL=INFO"
+Environment="PYTHONUNBUFFERED=1"
+Environment="PYTHONDONTWRITEBYTECODE=1"
+# "+": as root, outside this unit's sandbox.
+ExecStartPre=+/usr/bin/install -d -m 0755 -o {{SERVICES_ACCOUNT}} -g {{SERVICES_ACCOUNT}} {{SYSTEM_SERVICES_RUNTIME_DIR}}
+ExecStart={{PYTHON_BIN}} -u -m agents_services_runtime.runtime
+Restart=on-failure
+RestartSec=2s
+TimeoutStartSec=30s
+TimeoutStopSec=60s
+KillSignal=SIGTERM
+KillMode=control-group
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier={{APP_NAME}}
+NoNewPrivileges=true
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{SYSTEM_SERVICES_RUNTIME_DIR}}
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+# It talks to nobody but the services on this machine.
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

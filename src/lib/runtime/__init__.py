@@ -6,11 +6,12 @@ dispatcher differs. A Runtime serves newline-terminated JSON requests on a
 Unix socket and answers each with a Response carrying the request_id.
 """
 
-from .abstract import AbstractRuntimeDispatcher
+from .abstract import AbstractRuntimeDispatcher, AbstractRuntimeGate
 from .application_dispatcher import ApplicationDispatcher
-from .consts import MAIN_RUNTIME, RUNTIME_SOCKET_VARIABLES
+from .consts import LOCAL_RUNTIME, MAIN_RUNTIME, RUNTIME_SOCKET_VARIABLES
+from .current_caller import calling, current_caller
 from .exceptions import RuntimeDispatchError, RuntimeProtocolError
-from .models import PeerCredentials, Request, Response, RuntimeSettings
+from .models import CallForwarder, Caller, PeerCredentials, Request, Response, RuntimeSettings
 from .request_executor import RequestExecutor
 from .runtime import Runtime
 from .runtime_request_handler import RuntimeRequestHandler
@@ -18,7 +19,11 @@ from .runtime_server import RuntimeServer
 
 __all__ = [
     "AbstractRuntimeDispatcher",
+    "AbstractRuntimeGate",
     "ApplicationDispatcher",
+    "CallForwarder",
+    "Caller",
+    "LOCAL_RUNTIME",
     "MAIN_RUNTIME",
     "PeerCredentials",
     "RUNTIME_SOCKET_VARIABLES",
@@ -31,4 +36,6 @@ __all__ = [
     "RuntimeRequestHandler",
     "RuntimeServer",
     "RuntimeSettings",
+    "calling",
+    "current_caller",
 ]

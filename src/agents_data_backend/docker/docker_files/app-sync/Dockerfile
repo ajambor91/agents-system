@@ -3,6 +3,9 @@ FROM node:20-alpine
 WORKDIR /usr/src/app
 
 COPY package.json package-lock.json ./
+COPY shared-auth/package.json ./shared-auth/
+COPY shared-service/package.json ./shared-service/
+COPY app-office/package.json ./app-office/
 COPY app-data/package.json ./app-data/
 COPY app-comm/package.json ./app-comm/
 COPY app-sync/package.json ./app-sync/

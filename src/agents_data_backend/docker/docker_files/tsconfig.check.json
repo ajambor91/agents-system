@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "types": ["node"],
+    "paths": {
+      "shared-auth": ["./shared-auth/src/index.ts"],
+      "shared-service": ["./shared-service/src/index.ts"]
+    }
+  },
+  "include": ["shared-*/src/**/*", "app-*/src/**/*", "shared-*/tests/**/*", "app-*/tests/**/*"]
+}

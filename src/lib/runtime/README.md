@@ -8,9 +8,9 @@ Silnik procesów runtime. Każdy proces ma własny katalog `runtime/` i składa
 | `_runtime` | `USER_SYSTEM` | `SYSTEM_AGENT_RUNTIME_SOCKET` | `RuntimeDispatcher` (wiele instancji, wybór po `module_name`, osobna pula 32 wątków na instancję) |
 | `agents_manager_runtime` | root | `SYSTEM_AGENT_MANAGER_RUNTIME_SOCKET`, grupa `USER_GROUP` | `ApplicationDispatcher` (`max_workers=16`) |
 | `agents_data_backend.runtime` | root | `SYSTEM_DOCKER_RUNTIME_SOCKET`, grupa `USER_GROUP` | `ApplicationDispatcher` |
-| `agents_shell.runtime` | root | `SYSTEM_SHELL_RUNTIME_SOCKET`, grupa `USER_GROUP` | `ApplicationDispatcher` (`max_workers=8`, `runtime_context=True`) |
+| `agents_shell.runtime` | root | `SYSTEM_SHELL_RUNTIME_SOCKET`, tryb 0666 | `ApplicationDispatcher` (`max_workers=8`, `runtime_context=True`) |
 
-- `Runtime(settings, dispatcher, on_started=None)` — tworzy socket, nadaje
+- `Runtime(settings, dispatcher, on_started=None, gate=None)` — tworzy socket, nadaje
   grupę i tryb, obsługuje SIGINT/SIGTERM, po zatrzymaniu usuwa własny socket.
   `on_started` działa po związaniu socketu, przed obsługą żądań.
 - `Runtime.for_application(app, settings, max_workers=1, runtime_context=False)`
@@ -18,6 +18,13 @@ Silnik procesów runtime. Każdy proces ma własny katalog `runtime/` i składa
   z `_` są odrzucane. Domyślnie jeden wątek (żądania po kolei). Przy
   `max_workers > 1` żądania idą równolegle, a aplikacja sama pilnuje, co nie
   może iść naraz.
+- `gate` (`AbstractRuntimeGate`) rozstrzyga każde żądanie przed dispatcherem
+  i zwraca `Caller(account, uid, via)`. Wszystkie runtime'y podają
+  `lib.ipc_gate.IpcGate`; bez strażnika chronią tylko uprawnienia socketu, a start
+  zapisuje ostrzeżenie w logu.
+- `current_caller()` — w trakcie akcji: kto o nią prosi. `caller.metadata_for(runtime,
+  payload)` daje `metadata` żądania do następnego runtime'u, z poświadczeniem tego konta.
+  Nie działa w wątkach, które akcja utworzy sama.
 - `RequestExecutor` — ograniczona pula wątków obu dispatcherów. Żądanie, którego
   nadawca rozłączył się, zanim zwolnił się wątek, wypada z kolejki i się nie
   wykona. Rozpoczęta akcja zawsze dochodzi do końca. Nadawca, który zamknął

@@ -5,9 +5,36 @@ Generyczny menedżer stacka Docker. Utrzymuje Dockera w stanie opisanym przez
 i monitoruje jego stan. Usługa nie wie, co uruchamia: trwałość danych, polityki
 pamięci czy healthchecki są treścią pliku compose, a nie kodu.
 
-Porty są publikowane tylko na `127.0.0.1`: Redis nie ma hasła, a Docker omija
-zaporę hosta. Usługi, na które czekają inne, mają healthcheck i warunek
-`service_healthy`.
+Porty usług są publikowane tylko na `127.0.0.1`, bo Docker omija zaporę hosta;
+bazy nie mają portów na hoście wcale. Usługi, na które czekają inne, mają
+healthcheck i warunek `service_healthy`.
+
+`${NAZWA}` w compose to wartość z `app_env.json` i nic innego. Montowany katalog spoza
+`docker_files` musi już istnieć: bez założonego urzędu (`sudo asystem data-office init --run`)
+stack nie wstanie.
+
+### Usługi
+
+| Usługa | Rola |
+| --- | --- |
+| `app-office` :3003 | [urząd danych](../agents_data_office/README.md): wnioski, prawa, zakazy |
+| `app-data` :3000 | listy między agentami |
+| `app-comm` :3001 | rama rozmów; na razie tylko połączenie z Redis i `/health` |
+| `app-sync` :3002 | szkielet |
+| `mongodb`, `redis-streams`, `redis-cache` | dane; każda z własnym hasłem z `DATA_OFFICE_DIR/secrets` |
+
+`shared-auth/` sprawdza pieczęcie i prawa według
+[AUTHORIZATION_CONTRACT.md](../../AUTHORIZATION_CONTRACT.md), a `shared-service/` daje usłudze
+gotową ramę: jeden strzeżony `POST /graphql` i `/health`. Operacja podaje tylko
+czynność, zasób wyliczony z argumentów i to, co ma zrobić:
+
+```ts
+box: { action: "read", resource: ({ account }) => `data/mail/box/${account}`, run: ({ account }) => letters.list(account) }
+```
+
+Usługa bez pieczęci nie przyjmuje niczego. Sprawdzenie typów i testy:
+`npm run check` oraz `python3 internal_scripts/run_tests.py --level 1 shared_auth`; testy na
+prawdziwej bazie włącza `TEST_MONGO_URL`.
 
 Plan migracji usług danych: [COMMUNICATION_STACK_MERGE.md](../../COMMUNICATION_STACK_MERGE.md).
 
@@ -73,10 +100,12 @@ wynik, w którym któryś kontener nie wstał (lista `failed`); pozostałe mają
 
 Każdy utworzony zasób dostaje etykiety `com.agents-system.{app_name, kind,
 service_name, hashkey, created_at, updated_at}`. `hashkey` jest liczony
-wyłącznie z definicji w compose, bez dat. Status zasobu:
+z definicji w compose, bez dat, a dla obrazów budowanych u nas i ich kontenerów także
+z treści plików kontekstu (z pominięciem `.dockerignore`). Zmiana samego kodu usługi
+jest więc widoczna i `docker_up --run --recreate` buduje obraz od nowa. Status zasobu:
 
 - `managed` — etykieta stacka i zgodny hash;
-- `drifted` — etykieta stacka, ale definicja się zmieniła; odtworzenie tylko z `--recreate`;
+- `drifted` — etykieta stacka, ale definicja albo kod się zmieniły; odtworzenie tylko z `--recreate`;
 - `foreign` — brak etykiety albo cudza. Zasób jest raportowany jako konflikt
   i nigdy nie jest zatrzymywany, uruchamiany, odtwarzany ani usuwany.
 

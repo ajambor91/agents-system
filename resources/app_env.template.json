@@ -345,6 +345,12 @@
       "example": "/run/agents-system/agents-system_docker_runtime.sock"
     },
     {
+      "name": "IPC_OFFICE_DIR",
+      "value": "${APP_CONFIG_DIR}-ipc",
+      "description": "Directory of the IPC office: rules, keys, bans and grants of calls between runtimes. Owned by root and outside APP_CONFIG_DIR, where the system user may write.",
+      "example": "/etc/agents-system-ipc"
+    },
+    {
       "name": "SYSTEM_SHELL_RUNTIME_DIR",
       "value": "${APP_RUNTIME_DIR}-shell",
       "description": "World-traversable directory (0755) of the shell runtime socket, outside APP_RUNTIME_DIR, so agent accounts can reach it.",
@@ -367,6 +373,48 @@
       "value": "/usr/local/bin/agents-shell-mcp",
       "description": "MCP adapter of agent accounts: standalone server exposing shell_exec, which runs commands through the agents-shell client; installed root:root 0755 and started by OpenClaw as `sudo -n -u <agent>`.",
       "example": "/usr/local/bin/agents-shell-mcp"
+    },
+    {
+      "name": "DATA_OFFICE_DIR",
+      "value": "${APP_CONFIG_DIR}-data-office",
+      "description": "Directory of the data office: rules, keys, rights, bans and passwords of the Node.js services. Owned by root and outside APP_CONFIG_DIR, where the system user may write.",
+      "example": "/etc/agents-system-data-office"
+    },
+    {
+      "name": "DATA_OFFICE_URL",
+      "value": "http://127.0.0.1:3003",
+      "description": "Local HTTP endpoint of the data office (app-office).",
+      "example": "http://127.0.0.1:3003"
+    },
+    {
+      "name": "DATA_SERVICE_URL",
+      "value": "http://127.0.0.1:3000",
+      "description": "Local HTTP endpoint of the agents' lasting data (app-data).",
+      "example": "http://127.0.0.1:3000"
+    },
+    {
+      "name": "SERVICES_ACCOUNT",
+      "value": "agents-services",
+      "description": "System account of the services runtime, the only one that reads the agents' signing keys.",
+      "example": "agents-services"
+    },
+    {
+      "name": "SYSTEM_SERVICES_RUNTIME_DIR",
+      "value": "${APP_RUNTIME_DIR}-services",
+      "description": "World-traversable directory (0755) of the services runtime socket, outside APP_RUNTIME_DIR, so agent accounts can reach it.",
+      "example": "/run/agents-system-services"
+    },
+    {
+      "name": "SYSTEM_SERVICES_RUNTIME_SOCKET",
+      "value": "${SYSTEM_SERVICES_RUNTIME_DIR}/services.sock",
+      "description": "Socket (0666) of the services runtime, which signs requests in the name of the calling account, identified by SO_PEERCRED.",
+      "example": "/run/agents-system-services/services.sock"
+    },
+    {
+      "name": "AGENTS_SERVICES_PATH",
+      "value": "/usr/local/bin/agents-services",
+      "description": "Program of agent accounts for the services: standalone client of the services runtime, installed root:root 0755.",
+      "example": "/usr/local/bin/agents-services"
     },
     {
       "name": "COMMUNICATION_AGENT_RUNTIME_SOCKET",
