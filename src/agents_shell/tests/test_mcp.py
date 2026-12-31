@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC))
@@ -113,11 +114,28 @@ class McpRoundTripTests(ClientRoundTripTests):
         self.assertEqual(result["structuredContent"]["exit_code"], 124)
         self.assertTrue(result["structuredContent"]["timed_out"])
 
+    def test_busy_session_is_a_tool_error_with_its_reason(self) -> None:
+        environment = {"AGENTS_SHELL_SOCKET": str(self.socket_path), "AGENTS_SHELL_CLIENT": str(CLIENT)}
+        with patch.dict(os.environ, environment), patch.object(mcp, "SESSION", mcp.Session()):
+            with self.occupied(mcp.SESSION.id):
+                result = mcp.shell_exec({"command": "echo never"})
+                self.assertTrue(result["isError"])
+                self.assertIs(result["structuredContent"]["session_busy"], True)
+                self.assertIn("was not started", result["content"][0]["text"])
+                self.assertNotIn("denied", result["structuredContent"])
+                fresh = mcp.shell_exec({"command": "echo fresh", "new_session": True})
+                self.assertEqual(fresh["structuredContent"]["stdout"], "fresh\n")
+
+    def test_command_that_exits_75_itself_is_not_a_busy_session(self) -> None:
+        result = self.call({"command": "echo 'session_busy' >&2; exit 75"})
+        self.assertEqual(result["structuredContent"], {"exit_code": 75, "stdout": "", "stderr": "session_busy\n"})
+
     def test_missing_client_is_a_tool_error(self) -> None:
         result = self.call({"command": "true"}, AGENTS_SHELL_CLIENT=str(Path(self.tmp.name) / "missing"))
         self.assertTrue(result["isError"])
         self.assertIn("could not be started", result["content"][0]["text"])
 
+    test_busy_session_exits_75_and_runs_nothing = None
     test_login_flags_and_positional_arguments = None
     test_runs_in_the_client_working_directory = None
     test_timeout_exits_124 = None
@@ -139,6 +157,8 @@ class DeniedMcpRoundTripTests(McpRoundTripTests):
         self.assertTrue(result["structuredContent"]["denied"])
         self.assertIn("deny-all", result["structuredContent"]["stderr"])
 
+    test_busy_session_is_a_tool_error_with_its_reason = None
+    test_command_that_exits_75_itself_is_not_a_busy_session = None
     test_runs_in_the_requested_directory = None
     test_calls_share_a_session_until_a_new_one_is_asked_for = None
     test_timeout_is_reported = None

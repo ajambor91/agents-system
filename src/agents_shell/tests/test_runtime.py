@@ -21,6 +21,7 @@ from lib.unix_socket import SocketClientBuilder, SocketConfiguration
 from agents_shell.app.application import ShellApplication
 from agents_shell.runtime.runtime import RUNTIME_NAME, Runtime
 from agents_system_cli.app.services.module_dispatcher import ModuleDispatcher
+from agents_system_cli.app.services.renderer import Renderer
 
 MANIFEST = json.loads((SRC / "agents_shell/resources/agents_shell.module.json").read_text())
 
@@ -66,6 +67,9 @@ class ShellRuntimeTests(unittest.TestCase):
         self.assertEqual(RUNTIME_SOCKET_VARIABLES[RUNTIME_NAME], "SYSTEM_SHELL_RUNTIME_SOCKET")
 
     def test_socket_is_open_to_every_local_account(self) -> None:
+        deadline = time.monotonic() + 5  # the socket appears a moment before its mode is set
+        while stat.S_IMODE(self.socket_path.stat().st_mode) != 0o666 and time.monotonic() < deadline:
+            time.sleep(0.02)
         self.assertEqual(stat.S_IMODE(self.socket_path.stat().st_mode), 0o666)
 
     def test_command_runs_as_the_connected_process_user(self) -> None:
@@ -92,6 +96,28 @@ class ShellRuntimeTests(unittest.TestCase):
         self.assertEqual(fast.result["stdout"], "fast\n")
         slow.join(10)
         self.assertEqual(results[0].result["stdout"], "slow\n")
+
+    def test_busy_session_is_an_answer_at_once_and_a_failure_of_the_console(self) -> None:
+        started = Path(self.tmp.name) / "started"
+        slow = threading.Thread(target=self.send, args=("execute",), kwargs={
+            "module_name": "agents_shell", "method_name": "shell_exec",
+            "flags": {"command": f"touch {started}; sleep 2", "session": "one"}})
+        slow.start()
+        deadline = time.monotonic() + 5
+        while not started.exists():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.02)
+        asked = time.monotonic()
+        response = self.send("execute", module_name="agents_shell", method_name="shell_exec",
+                             flags={"command": "echo no", "session": "one"})
+        self.assertLess(time.monotonic() - asked, 1)
+        slow.join(10)
+        self.assertTrue(response.successful, "a refusal is an answer of the module, not an error of the runtime")
+        self.assertEqual(response.result["status"], "session_busy")
+        for mode, stream in (("human", "stderr"), ("json", "stdout")):
+            shown = Renderer(self.configuration, mode).command_result(response.result)
+            self.assertEqual(shown.exit_code, 1)
+            self.assertIn("one", getattr(shown, stream))
 
     def test_help_runs_in_the_runtime(self) -> None:
         response = self.send("help", module_name="agents_shell", method_name="shell_exec", flags={})

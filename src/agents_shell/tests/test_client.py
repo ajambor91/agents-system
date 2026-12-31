@@ -10,6 +10,8 @@ import tempfile
 import threading
 import time
 import unittest
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC))
@@ -85,6 +87,34 @@ class ClientRoundTripTests(unittest.TestCase):
         command = [sys.executable, "-I", str(CLIENT), *argv]
         return subprocess.run(command, input=stdin, capture_output=True, text=True, env=env, cwd=cwd, timeout=60)
 
+    @contextmanager
+    def occupied(self, session: str) -> Iterator[None]:
+        """A command of another process holds the session until the end of the block."""
+        started, release = Path(self.tmp.name) / "started", Path(self.tmp.name) / "release"
+        holder = threading.Thread(target=self.shell, args=(
+            "-c", f"touch {started}; while [ ! -e {release} ]; do sleep 0.02; done; export HELD=1"),
+            kwargs={"AGENTS_SHELL_SESSION": session, "AGENTS_SHELL_TIMEOUT": "20"})
+        holder.start()
+        try:
+            deadline = time.monotonic() + 10
+            while not started.exists():
+                self.assertLess(time.monotonic(), deadline, "the holding command did not start")
+                time.sleep(0.02)
+            yield
+        finally:
+            release.touch()
+            holder.join(20)
+
+    def test_busy_session_exits_75_and_runs_nothing(self) -> None:
+        ran = Path(self.tmp.name) / "ran"
+        with self.occupied("work"):
+            busy = self.shell("-c", f"touch {ran}", AGENTS_SHELL_SESSION="work")
+            self.assertEqual((busy.returncode, busy.stdout), (75, ""))
+            self.assertIn("session_busy", busy.stderr)
+            self.assertEqual(self.shell("-c", "echo free", AGENTS_SHELL_SESSION="other").stdout, "free\n")
+        self.assertFalse(ran.exists())
+        self.assertEqual(self.shell("-c", "echo $HELD", AGENTS_SHELL_SESSION="work").stdout, "1\n")
+
     def test_command_output_and_exit_status(self) -> None:
         result = self.shell("-c", "echo out; echo err >&2; exit 3")
         self.assertEqual((result.stdout, result.stderr, result.returncode), ("out\n", "err\n", 3))
@@ -146,6 +176,7 @@ class DeniedRoundTripTests(ClientRoundTripTests):
         self.assertEqual((result.stdout, result.returncode), ("", 126))
         self.assertIn("deny-all", result.stderr)
 
+    test_busy_session_exits_75_and_runs_nothing = None
     test_login_flags_and_positional_arguments = None
     test_runs_in_the_client_working_directory = None
     test_timeout_exits_124 = None

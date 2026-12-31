@@ -66,6 +66,9 @@ class DockerRuntimeTests(StackTestCase):
 
     def test_socket_is_shared_with_the_configured_group(self) -> None:
         self.start_runtime()
+        deadline = time.monotonic() + 5  # the socket appears a moment before its mode is set
+        while stat.S_IMODE(self.socket_path.stat().st_mode) != 0o660 and time.monotonic() < deadline:
+            time.sleep(0.02)
         info = self.socket_path.stat()
         self.assertEqual(stat.S_IMODE(info.st_mode), 0o660)
         self.assertEqual(info.st_gid, os.getgid())

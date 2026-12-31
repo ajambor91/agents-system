@@ -52,7 +52,7 @@
           "short": null,
           "long": "--session",
           "aliases": [],
-          "description": "Identyfikator sesji (1–64 znaki: litery, cyfry, „.”, „_”, „-”). Polecenia z tym samym identyfikatorem i tym samym kontem zachowują katalog i zmienne eksportowane. Wymaga działającego runtime powłoki.",
+          "description": "Identyfikator sesji (1–64 znaki: litery, cyfry, „.”, „_”, „-”). Polecenia z tym samym identyfikatorem i tym samym kontem zachowują katalog i zmienne eksportowane. Sesja wykonuje jedno polecenie naraz: drugie od razu dostaje status session_busy i nie jest uruchamiane. Wymaga działającego runtime powłoki.",
           "usage": "--session ID",
           "takes_value": true,
           "type": "string",

@@ -37,6 +37,9 @@ MAX_COMMAND_LENGTH = 64 * 1024
 # The client exits 124 on timeout and 126 when the policy denies the command.
 EXIT_TIMEOUT = 124
 EXIT_DENIED = 126
+# It exits 75 when the session is busy; the line on stderr tells that from a command that exits 75 itself.
+EXIT_BUSY = 75
+BUSY_MARK = "agents-shell: session_busy: "
 
 PARSE_ERROR = -32700
 INVALID_REQUEST = -32600
@@ -51,7 +54,9 @@ TOOL = {
         "The working directory and exported variables are kept between calls; other shell state "
         "(functions, unexported variables, options) is not. Redirect the output of background jobs. "
         "stdin is empty; stdout and stderr are capped at 256 KiB each. The command may be "
-        "denied by the shell policy (exit code 126); a timeout gives exit code 124."
+        "denied by the shell policy (exit code 126); a timeout gives exit code 124. One command runs at a "
+        "time: session_busy (exit code 75) means the previous one is still running and this one was not "
+        "started; call again later, or with new_session."
     ),
     "inputSchema": {
         "type": "object",
@@ -154,6 +159,8 @@ def shell_exec(arguments: Any) -> dict[str, Any]:
         outcome["denied"] = True
     if completed.returncode == EXIT_TIMEOUT:
         outcome["timed_out"] = True
+    if completed.returncode == EXIT_BUSY and not completed.stdout and completed.stderr.startswith(BUSY_MARK):
+        outcome["session_busy"] = True
     text = f"exit_code: {completed.returncode}\n--- stdout ---\n{completed.stdout}--- stderr ---\n{completed.stderr}"
     return tool_result(text, is_error=completed.returncode != 0, structured=outcome)
 

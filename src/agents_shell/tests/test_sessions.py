@@ -5,14 +5,18 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 
 SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC))
 
 from agents_shell.app.application import ShellApplication
-from agents_shell.app.models import Caller, SessionState
+from agents_shell.app.models import Caller, PolicyDecision, SessionState, ShellRequest
+from agents_shell.app.policies import CommandPolicy
 from agents_shell.app.services import ExecutionService, SessionService
 
 
@@ -134,7 +138,141 @@ class SessionStateTests(SessionCase):
         self.assertIn("needs the shell runtime", local["details"])
 
 
+class SessionBusyTests(SessionCase):
+    """One session runs one command at a time; another one is refused at once, not queued."""
+
+    def test_busy_rejects_before_execution_and_releases_after_save(self) -> None:
+        entered, release, rejected_started = threading.Event(), threading.Event(), threading.Event()
+        original = ExecutionService.run
+
+        def controlled_run(executor, request):
+            if request.command == "export AA=1":
+                entered.set()
+                if not release.wait(10):
+                    raise TimeoutError("Test did not release command A")
+            elif request.command == "export BB=2":
+                rejected_started.set()
+            return original(executor, request)
+
+        with patch.object(ExecutionService, "run", controlled_run), ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(self.shell, "export AA=1")
+            try:
+                self.assertTrue(entered.wait(3))
+                result = pool.submit(self.shell, "export BB=2").result(timeout=3)
+                self.assertEqual((result["status"], result["session"]), ("session_busy", {"id": "one"}), result)
+                self.assertFalse(rejected_started.is_set())
+                third = pool.submit(self.shell, "echo busy").result(timeout=3)
+                self.assertEqual(third["status"], "session_busy", "a refusal must not free the session")
+                for free in ("two", None):
+                    other = pool.submit(self.shell, "echo free", session=free).result(timeout=3)
+                    self.assertEqual(other["stdout"], "free\n")
+            finally:
+                release.set()
+            done = first.result(timeout=3)
+            self.assertEqual((done["status"], done["session"]["saved"]), ("completed", True), done)
+
+        self.assertEqual(self.output('echo "$AA:$BB"'), "1:\n")
+        self.shell("export BB=2")
+        self.assertEqual(self.output('echo "$AA:$BB"'), "1:2\n")
+
+    def test_session_is_busy_until_the_state_is_saved(self) -> None:
+        saving, release = threading.Event(), threading.Event()
+        original = SessionService.save
+
+        def slow_save(store, *arguments):
+            saving.set()
+            release.wait(10)
+            original(store, *arguments)
+
+        with patch.object(SessionService, "save", slow_save), ThreadPoolExecutor(max_workers=1) as pool:
+            first = pool.submit(self.shell, "export AA=1")
+            try:
+                self.assertTrue(saving.wait(3))
+                self.assertEqual(self.shell("export AA=2")["status"], "session_busy")
+            finally:
+                release.set()
+            self.assertEqual(first.result(timeout=3)["status"], "completed")
+        self.assertEqual(self.output("echo $AA"), "1\n")
+
+    def test_session_is_free_after_every_way_a_command_ends(self) -> None:
+        self.assertEqual(self.shell("sleep 20", timeout=1)["status"], "timeout")
+        self.assertEqual(self.output("echo free"), "free\n")
+        self.assertFalse(self.shell("exec true")["session"]["saved"])
+        self.assertEqual(self.output("echo free"), "free\n")
+        with patch.object(ExecutionService, "run", side_effect=OSError("no more processes")):
+            self.assertEqual(self.shell("true")["status"], "failed")
+        self.assertEqual(self.output("echo free"), "free\n")
+
+    def test_denied_command_frees_the_session(self) -> None:
+        class DenyRm(CommandPolicy):
+            def check(self, request: ShellRequest) -> PolicyDecision:
+                return PolicyDecision.deny("no-rm", "rm") if "rm" in request.command else PolicyDecision.allow("rest")
+
+        self.app = ShellApplication(object(), {}, policy=DenyRm())
+        self.assertEqual(self.shell("rm x")["status"], "denied")
+        self.assertEqual(self.output("echo free"), "free\n")
+
+    def test_background_job_does_not_keep_the_session_busy(self) -> None:
+        job = int(self.output("sleep 15 >/dev/null 2>&1 & echo $!"))
+        try:
+            self.assertEqual(self.output("echo free"), "free\n")
+        finally:
+            os.kill(job, 15)
+
+
 class SessionStoreTests(unittest.TestCase):
+    def test_accounts_reserve_the_same_id_separately(self) -> None:
+        store = SessionService()
+        self.assertTrue(store.reserve(caller(1001), "same"))
+        self.assertTrue(store.reserve(caller(1002), "same"))
+        self.assertFalse(store.reserve(caller(1001), "same"))
+        store.release(caller(1002), "same")
+        self.assertFalse(store.reserve(caller(1001), "same"), "released by the other account only")
+        store.release(caller(1001), "same")
+        self.assertTrue(store.reserve(caller(1001), "same"))
+
+    def test_only_one_of_many_gets_the_reservation(self) -> None:
+        store, start = SessionService(), threading.Barrier(16)
+
+        def take(_: int) -> bool:
+            start.wait(5)
+            return store.reserve(caller(1001), "new")
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            self.assertEqual(sum(pool.map(take, range(16))), 1)
+
+    def test_reserved_session_outlives_the_limits(self) -> None:
+        store = SessionService()
+        store.save(caller(1001), "used", SessionState("/used"))
+        store.reserve(caller(1001), "used")
+        for number in range(store.MAX_PER_USER + 1):
+            store.save(caller(1001), f"s{number}", SessionState("/"))
+        store.IDLE_SECONDS = -1
+        self.assertEqual(store.get(caller(1001), "used"), SessionState("/used"))
+        store.release(caller(1001), "used")
+        self.assertIsNone(store.get(caller(1001), "used"), "free again, so it may end")
+
+    def test_limit_waits_when_every_session_is_reserved(self) -> None:
+        store = SessionService()
+        names = [f"s{number}" for number in range(store.MAX_PER_USER + 1)]
+        for name in names:
+            store.reserve(caller(1001), name)
+            store.save(caller(1001), name, SessionState("/"))
+        for name in names:
+            self.assertIsNotNone(store.get(caller(1001), name), name)
+            store.release(caller(1001), name)
+        store.save(caller(1001), "next", SessionState("/"))
+        kept = [name for name in names if store.get(caller(1001), name)]
+        self.assertEqual(kept, names[2:], "back to the limit: the least recently used ones went")
+
+    def test_reading_the_state_counts_as_use(self) -> None:
+        store = SessionService()
+        for number in range(store.MAX_PER_USER):
+            store.save(caller(1001), f"s{number}", SessionState("/"))
+        store.get(caller(1001), "s0")
+        store.save(caller(1001), "next", SessionState("/"))
+        self.assertIsNotNone(store.get(caller(1001), "s0"))
+        self.assertIsNone(store.get(caller(1001), "s1"))
+
     def test_accounts_never_share_a_session(self) -> None:
         store = SessionService()
         store.save(caller(1001), "same", SessionState("/a"))

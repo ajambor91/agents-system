@@ -70,6 +70,8 @@ Możliwe statusy:
 - `status: "timeout"`: przekroczony limit czasu;
 - `status: "denied"`: odmowa polityki (polecenie nie zostało uruchomione), z
   `decision.rule` i `decision.reason`;
+- `status: "session_busy"`: sesja wykonuje inne polecenie; tego nie uruchomiono
+  ([Sesje](#sesje)). Ma `session.id` i `message`;
 - `{"status": "failed", "action", "error", "details"}`: błędne flagi albo
   nieznany wywołujący.
 
@@ -97,8 +99,17 @@ Każde polecenie to osobny bash, ale polecenia jednej sesji dzielą stan.
 - `HOME`, `USER`, `LOGNAME` i `SHELL` są ustawiane zawsze od nowa, a `BASH_ENV`
   i `ENV` odrzucane: uruchamiałyby plik, którego polityka nie widzi.
 - Usunięty katalog sesji: polecenie rusza w home, z komunikatem na stderr.
-- Równoległe polecenia tej samej sesji startują z tego samego stanu; zostaje stan
-  tego, które skończy ostatnie.
+- **Sesja wykonuje jedno polecenie naraz.** Drugie od razu dostaje `session_busy`:
+  nie czeka w kolejce, nie trafia do polityki ani do basha i nie jest ponawiane.
+  Inaczej oba ruszyłyby z tego samego stanu, a jeden wynik by przepadł.
+  - Rezerwacja dotyczy pary uid i ID, więc inne sesje i inne konta pracują dalej.
+  - Trwa od odczytu do zapisu stanu. Zwalnia ją każdy koniec polecenia: sukces,
+    błąd, przekroczony czas, odmowa polityki. Zadanie w tle jej nie trzyma.
+  - Rozłączenie klienta jej nie zwalnia, bo polecenie dalej pracuje.
+  - Zajęta sesja nie wygasa i nie jest wypierana. Gdy zajęte są wszystkie, konto
+    ma chwilowo więcej niż 32; nadmiar znika przy następnym zapisie.
+  - Runtime ma 8 wątków. Gdy wszystkie pracują, żądanie czeka na wolny wątek i
+    dopiero wtedy dostaje odpowiedź, także `session_busy`.
 
 Wynik polecenia z sesją ma dodatkowo
 `"session": {"id": "...", "cwd": "...", "saved": true}`.
@@ -146,6 +157,7 @@ agents-shell                         # pętla: każda linia ze stdin to osobne p
   to żadnych uprawnień, bo tożsamość pochodzi z `SO_PEERCRED`.
 - Kod wyjścia:
   - kod polecenia;
+  - `75`: sesja zajęta, polecenia nie uruchomiono (na stderr `session_busy`);
   - `124`: przekroczony czas;
   - `126`: odmowa polityki;
   - `2`: błąd użycia;
@@ -175,8 +187,9 @@ model (tura, proces gatewaya OpenClaw jako jego użytkownik)
     `AGENTS_SHELL_TIMEOUT`.
 - Wynik:
   - tekst z `exit_code`, `stdout` i `stderr`;
-  - `structuredContent` z tymi polami oraz `denied` (kod 126) i `timed_out`
-    (kod 124);
+  - `structuredContent` z tymi polami oraz `denied` (kod 126), `timed_out`
+    (kod 124) i `session_busy` (kod 75 razem z komunikatem klienta, więc
+    polecenie, które samo kończy się kodem 75, nie udaje zajętej sesji);
   - `isError` przy kodzie różnym od 0.
 - Błędne argumenty i niedostępny klient to błąd narzędzia (`isError`), a nie
   błąd protokołu. Nieznana metoda lub narzędzie daje błąd JSON-RPC.

@@ -27,7 +27,8 @@ Environment:
                           session's directory instead of the current one
     AGENTS_SHELL_CWD      with a session: move it to this directory first
 Exit status: the command's status; 124 on timeout, 126 when the policy denies
-the command, 2 on bad usage, 1 when the runtime is unreachable or fails.
+the command, 75 when the session is busy with another command (this one did not
+run), 2 on bad usage, 1 when the runtime is unreachable or fails.
 """
 from __future__ import annotations
 
@@ -47,6 +48,7 @@ MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
 EXIT_FAILURE = 1
 EXIT_USAGE = 2
+EXIT_BUSY = 75  # EX_TEMPFAIL of sysexits.h: try again later
 EXIT_DENIED = 126
 EXIT_TIMEOUT = 124
 
@@ -223,6 +225,10 @@ def report(result: dict) -> int:
         reason = decision.get("reason") or "not allowed"
         sys.stderr.write(f"agents-shell: denied by policy {decision.get('rule')}: {reason}\n")
         return EXIT_DENIED
+    if status == "session_busy":
+        # agents-shell-mcp recognises this line; a command that itself exits 75 does not write it.
+        sys.stderr.write("agents-shell: session_busy: the session is running another command; this one was not started\n")
+        return EXIT_BUSY
     sys.stderr.write(f"agents-shell: {result.get('error') or 'failed'}: {result.get('details') or status}\n")
     return EXIT_FAILURE
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 import logging
 from typing import Any, ClassVar
 
@@ -19,7 +20,8 @@ class ShellExecCommand(Command):
 
     Every request is logged (journal in the runtime): caller, decision and,
     when it ran, exit code and duration. With --session the command starts from
-    the state (directory, exported variables) the session's last command left.
+    the state (directory, exported variables) the session's last command left;
+    while that one is still running, the answer is session_busy.
     """
 
     name: ClassVar[str] = "shell_exec"
@@ -39,19 +41,31 @@ class ShellExecCommand(Command):
     def execute(self, flags: dict[str, Any], runtime_context: dict[str, Any] | None) -> dict[str, Any]:
         caller = self._callers.resolve(runtime_context)
         session = self._session(flags, runtime_context)
-        state = self._sessions.get(caller, session) if session else None
         cwd = self._cwd(flags)
         request = ShellRequest(
             caller=caller,
             command=self._command(flags),
-            cwd=cwd or (state.cwd if state else caller.home),
+            cwd=cwd or caller.home,
             timeout_seconds=self._timeout(flags),
             session=session,
-            state=state,
-            cwd_from_session=cwd is None and state is not None,
         )
+        if session is None:
+            return self._run(request)
+        if not self._sessions.reserve(caller, session):
+            return self._busy(request)
+        try:
+            state = self._sessions.get(caller, session)
+            if state is not None:
+                request = replace(request, state=state, cwd=cwd or state.cwd, cwd_from_session=cwd is None)
+            return self._run(request)
+        finally:
+            self._sessions.release(caller, session)
+
+    def _run(self, request: ShellRequest) -> dict[str, Any]:
+        """Ask the policy, run, keep the state; a session is already reserved for this request."""
+        caller = request.caller
         decision = self._decide(request)
-        summary = request.command[: self.LOG_COMMAND_CHARS]
+        summary = self._summary(request)
         if not decision.allowed:
             LOGGER.warning("Shell command denied: user=%s uid=%s pid=%s rule=%s command=%r",
                            caller.user, caller.uid, caller.pid, decision.rule, summary)
@@ -61,7 +75,7 @@ class ShellExecCommand(Command):
                 "decision": decision.to_dict(),
             }
         LOGGER.info("Shell command started: user=%s uid=%s pid=%s session=%s cwd=%s rule=%s command=%r",
-                    caller.user, caller.uid, caller.pid, session or "-", request.cwd, decision.rule, summary)
+                    caller.user, caller.uid, caller.pid, request.session or "-", request.cwd, decision.rule, summary)
         result = self._executor.run(request)
         LOGGER.info("Shell command finished: user=%s uid=%s returncode=%s timed_out=%s duration_ms=%s",
                     caller.user, caller.uid, result.returncode, result.timed_out, result.duration_ms)
@@ -72,16 +86,32 @@ class ShellExecCommand(Command):
             "decision": decision.to_dict(),
             **result.to_dict(),
         }
-        if session:
+        if request.session:
             if result.state is not None:
-                self._sessions.save(caller, session, result.state)
-            kept = result.state or state
+                self._sessions.save(caller, request.session, result.state)
+            kept = result.state or request.state
             response["session"] = {
-                "id": session,
+                "id": request.session,
                 "cwd": kept.cwd if kept else caller.home,
                 "saved": result.state is not None,
             }
         return response
+
+    def _busy(self, request: ShellRequest) -> dict[str, Any]:
+        """Refused before the policy and bash: the command has not run and may be sent again."""
+        caller = request.caller
+        LOGGER.warning("Shell session busy: user=%s uid=%s pid=%s session=%s command=%r",
+                       caller.user, caller.uid, caller.pid, request.session, self._summary(request))
+        return {
+            "status": "session_busy",
+            "user": caller.user,
+            "session": {"id": request.session},
+            "message": f"Sesja {request.session} wykonuje inne polecenie, więc tego nie uruchomiono. "
+                       "Ponów je, gdy tamto się skończy, albo użyj innej sesji.",
+        }
+
+    def _summary(self, request: ShellRequest) -> str:
+        return request.command[: self.LOG_COMMAND_CHARS]
 
     def _decide(self, request: ShellRequest) -> PolicyDecision:
         try:

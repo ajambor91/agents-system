@@ -85,7 +85,7 @@ class AnswerTests(ConsoleCase):
         self.assertNotIn("\n ", self.console.run(["--agent", "demo"]).stdout)
 
     def test_an_answer_that_reports_a_failure_ends_with_an_error_code(self) -> None:
-        for status in (False, "failed", "denied", "timeout"):
+        for status in (False, "failed", "denied", "timeout", "session_busy"):
             self.connect_runtime(result={"status": status, "message": "Agent jest zajęty"})
             with self.subTest(status=status):
                 result = self.console.run(["demo", "start", "--run"])

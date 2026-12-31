@@ -126,7 +126,7 @@ class Renderer:
         return lines
 
     # "status" of a result that is an answer, but not the work the user asked for.
-    FAILED_STATUSES = ("failed", "denied", "timeout")
+    FAILED_STATUSES = ("failed", "denied", "timeout", "session_busy")
 
     @classmethod
     def _exit_code(cls, response: Any) -> int:
