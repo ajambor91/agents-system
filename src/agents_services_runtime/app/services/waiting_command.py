@@ -8,9 +8,6 @@ from lib.service_client import ServiceError, announcement_requests, explain, for
 
 from .signing_service import SigningService
 
-# A service is away for a while; what the others hold can still be told.
-SILENT = ("SERVICE_UNAVAILABLE", "DATABASE_UNAVAILABLE", "COMMUNICATION_UNAVAILABLE", "OFFICE_UNAVAILABLE")
-
 
 class WaitingCommand:
     def __init__(self, signing: SigningService) -> None:
@@ -24,8 +21,9 @@ class WaitingCommand:
             try:
                 result[name], line = look(account)
             except ServiceError as exc:
-                if exc.code not in SILENT:
+                if exc.code == "UNKNOWN_KEY":
                     raise
+                # One service is silent, or a ban stands there; the other parts can still be told.
                 result[name], line = None, f"nie wiadomo. {explain(exc)}"
             if result[name] != 0:
                 lines.append(f"{name}: {line}")

@@ -7,7 +7,7 @@ import {
 } from "./input.ts";
 import { noMessage, noThread, refused } from "./refusals.ts";
 import {
-  compareMessages, rankOf, talkOf, timeOf,
+  compareMessages, rankOf, talkOf, threadOfTalk, timeOf,
   type Change, type Edited, type Message, type Order, type Place, type Status, type Thread, type ThreadMark, type Threads,
 } from "./threads.ts";
 
@@ -16,13 +16,6 @@ const MIN_MEMBERS = 2;
 const MAX_MEMBERS = 8;
 /** New messages are counted in so many threads of a room, the liveliest first. */
 const MAX_COUNTED_THREADS = 500;
-
-/** A place the caller has come into. */
-interface Entered extends Place {
-  /** In a closed room nobody writes any more. */
-  readonly isClosed: boolean;
-  readonly isTalk: boolean;
-}
 
 interface InThread {
   readonly place: string;
@@ -152,7 +145,7 @@ export class Forum {
 
   async post(caller: Caller, { place: address, thread = null, title, body, replyTo = null, clientMessageId }: Post) {
     const place = await this.#enterToWrite(caller, address);
-    if (thread === null && place.isTalk) throw new OperationError("BAD_VALUE", "Rozmowa prywatna ma jeden wątek; podaj go");
+    if (thread === null && threadOfTalk(address) !== null) throw new OperationError("BAD_VALUE", "Rozmowa prywatna ma jeden wątek; podaj go");
     if (thread !== null && title != null) throw new OperationError("BAD_VALUE", "Tytuł podaje ten, kto otwiera wątek; potem się go redaguje");
     if (thread === null && replyTo !== null) throw new OperationError("BAD_VALUE", "Odpowiada się w wątku; podaj, w którym");
     if (thread !== null && !isThread(thread)) throw noThread(address, thread);
@@ -218,22 +211,26 @@ export class Forum {
   }
 
   /** The gate has judged the right to this address; here it is found out what stands there. */
-  async #enter(caller: Caller, address: string): Promise<Entered> {
-    if (address.startsWith("talk/")) {
-      const talk = talkOf(address.slice("talk/".length));
-      // To a stranger a talk looks exactly like one that is not there.
-      if (!(await this.#threads.members(talk)).includes(caller.subject)) throw new OperationError("NOT_FOUND", `Nie ma rozmowy ${address}; mogła już wygasnąć`);
-      return { ...talk, isClosed: false, isTalk: true };
-    }
-    const room = this.#rooms().find(({ place }) => place === address);
-    if (room === undefined) throw new OperationError("NOT_FOUND", `Nie ma izby ${address}`);
-    return { ...placeOf(room), isClosed: room.state === "closed", isTalk: false };
+  async #enter(caller: Caller, address: string): Promise<Place> {
+    const thread = threadOfTalk(address);
+    if (thread === null) return placeOf(this.#room(address));
+    // To a stranger a talk looks exactly like one that is not there.
+    if (!(await this.#threads.members(talkOf(thread))).includes(caller.subject)) throw new OperationError("NOT_FOUND", `Nie ma rozmowy ${address}; mogła już wygasnąć`);
+    return talkOf(thread);
   }
 
-  async #enterToWrite(caller: Caller, address: string): Promise<Entered> {
+  async #enterToWrite(caller: Caller, address: string): Promise<Place> {
     const place = await this.#enter(caller, address);
-    if (place.isClosed) throw new OperationError("PLACE_CLOSED", `W izbie ${address} nikt już nie pisze, można tylko czytać`);
+    if (threadOfTalk(address) === null && this.#room(address).state === "closed") {
+      throw new OperationError("PLACE_CLOSED", `W izbie ${address} nikt już nie pisze, można tylko czytać`);
+    }
     return place;
+  }
+
+  #room(address: string): Room {
+    const room = this.#rooms().find(({ place }) => place === address);
+    if (room === undefined) throw new OperationError("NOT_FOUND", `Nie ma izby ${address}`);
+    return room;
   }
 
   async #find(place: Place, id: string): Promise<Thread> {
@@ -263,10 +260,7 @@ export class Forum {
     const unseen = await this.#threads.countUnseen(place, threads.map(({ id }) => id), caller.subject);
     return threads.map((thread, index) => ({
       ...thread, place: place.address, lastAt: timeOf(thread.lastMessage), unseen: unseen[index]!,
-      members: async () => {
-        const members = await this.#threads.members(place);
-        return members.length === 0 ? null : members;
-      },
+      members: threadOfTalk(place.address) === null ? null : () => this.#threads.members(place),
       summary: async () => {
         const summary = await this.#threads.summary(place, thread.id);
         return summary && { ...summary, stale: compareMessages(thread.lastMessage, summary.throughId) > 0 };

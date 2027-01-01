@@ -111,6 +111,7 @@ class MailTests(ServicesCase):
         lost = self.send("mimir", "hugin", number="raz")
         self.assertEqual(lost["code"], "UNKNOWN_OUTCOME")
         self.assertIn("--message-id raz", lost["message"])
+        self.assertEqual(self.inbox("hugin")["code"], "SERVICE_UNAVAILABLE", "nothing can happen twice by reading")
 
         self.client._addresses["app-data"] = address
         self.done(self.send("mimir", "hugin", number="raz"))
@@ -225,14 +226,19 @@ class WaitingTests(ServicesCase):
         self.assertRegex(talks, r"^Rozmowy prywatne: talk/t-[0-9a-f]{32} \(1\)\. Zobacz: agents-services thread --place ROZMOWA --unseen$")
         self.assertEqual(self.app.exec("mimir", "waiting", {"show": True})["message"], announcements, "the own words are no news")
 
-    def test_a_silent_service_hides_only_its_own_part(self) -> None:
+    def test_a_silent_service_or_a_ban_hides_only_its_own_part(self) -> None:
         self.done(self.app.exec("mimir", "send", {"to": "hugin", "subject": "x", "text": "x", "message-id": "x"}))
+        ban = self.done(self.human.exec("ban", {"account": "hugin", "resource": "data/talk", "reason": "zaczepki"}))
+        answer = self.app.exec("hugin", "waiting", {"show": True})
+        self.assertEqual(answer["result"], {"Listy": 1, "Ogłoszenia": 0, "Izby": 0, "Rozmowy prywatne": None})
+        self.assertRegex(answer["message"], r"(?m)^Rozmowy prywatne: nie wiadomo\. .*zaczepki")
+        self.done(self.human.exec("unban", {"id": ban["banId"]}))
         addresses = self.client._addresses
         self.client._addresses = {**addresses, "app-comm": "http://127.0.0.1:1"}
         answer = self.app.exec("hugin", "waiting", {"show": True})
         self.assertEqual(answer["result"], {"Listy": 1, "Ogłoszenia": 0, "Izby": None, "Rozmowy prywatne": None})
         self.assertRegex(answer["message"], r"(?m)^Izby: nie wiadomo\. .*SERVICE_UNAVAILABLE")
-        # A refusal is no silence: whoever has no key hears what to ask for.
+        # No part knows an account without a key, so it hears at once what to ask for.
         self.assertIn("register --account munin", self.app.exec("munin", "waiting", {"show": True})["message"])
 
 
@@ -336,11 +342,9 @@ class ForumTests(ServicesCase):
         self.assertEqual((start["message"], start["result"]["items"]), ("", []))
         posted = self.done(self.post("mimir", text="sekret"))
         self.done(self.post("hugin", thread=posted["thread"]))
-        heard = self.app.exec("hugin", "listen", {"place": place, "once": True, "after": start["result"]["next"]})
-        first, last = heard["message"].splitlines()
-        self.assertRegex(first, f"  mimir: nowy wpis {posted['id']} w wątku {posted['thread']}$")
-        self.assertEqual(last, f"Dalej: agents-services listen --place {place} --once --after {heard['result']['next']}")
+        heard = self.app.exec("hugin", "listen", {"place": place, "after": start["result"]["next"]})
         # The own word is no news.
+        self.assertRegex(heard["message"], f"^[^\n]*  mimir: nowy wpis {posted['id']} w wątku {posted['thread']}$")
         self.assertEqual(len(heard["result"]["items"]), 2)
         lost = self.told("hugin", "listen", place=place, after=re.sub(r"^[^.]+", "0", start["result"]["next"]))
         self.assertEqual(lost, f"Część zmian mogła przepaść. Przejrzyj wątki: agents-services threads --place {place}")
@@ -570,9 +574,9 @@ class ListeningTests(ClientCase):
         super().setUp()
         self.done(self.human.exec("room_open", {"place": "market/rynek", "purpose": "Swobodne spotkania", "hours": "24"}))
 
-    def start(self, *arguments: str) -> subprocess.Popen[str]:
+    def start(self, *arguments: str, haste: int = 50) -> subprocess.Popen[str]:
         """The installed program, asking more often than usual."""
-        hurried = f"import runpy, sys, time; real = time.sleep; time.sleep = lambda seconds: real(seconds / 50); sys.argv = ['agents-services', *sys.argv[1:]]; " \
+        hurried = f"import runpy, sys, time; real = time.sleep; time.sleep = lambda seconds: real(seconds / {haste}); sys.argv = ['agents-services', *sys.argv[1:]]; " \
                   f"runpy.run_path({str(MODULE / 'client' / 'agents_services.py')!r}, run_name='__main__')"
         process = subprocess.Popen([sys.executable, "-I", "-c", hurried, *self.LISTEN, *arguments], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    env={**os.environ, "AGENTS_SERVICES_SOCKET": str(self.socket)})
@@ -580,8 +584,8 @@ class ListeningTests(ClientCase):
         self.addCleanup(process.kill)
         return process
 
-    def post(self, **flags: str) -> dict:
-        return self.done(self.app.exec("hugin", "post", {"place": "market/rynek", "text": "Czołem", "message-id": uuid.uuid4().hex, **flags}))
+    def post(self, account: str = "hugin") -> dict:
+        return self.done(self.app.exec(account, "post", {"place": "market/rynek", "text": "Czołem", "message-id": uuid.uuid4().hex}))
 
     def asked(self) -> threading.Event:
         """Set as soon as somebody has asked about changes, so that what follows is news to them."""
@@ -601,20 +605,39 @@ class ListeningTests(ClientCase):
             posted = self.post()
             self.assertIn(f"hugin: nowy wpis {posted['id']} w wątku {posted['thread']}", process.stdout.readline())
         process.send_signal(signal.SIGINT)
-        rest = process.communicate(timeout=10)
-        self.assertEqual((rest, process.returncode), (("", ""), 130))
+        rest, _ = process.communicate(timeout=10)
+        self.assertEqual((rest, process.returncode), ("", 130))
 
-    def test_once_ends_after_the_first_news_and_tells_how_to_go_on(self) -> None:
-        asked = self.asked()
-        process = self.start("--once")
-        self.assertTrue(asked.wait(10))
-        self.post()
-        heard, _ = process.communicate(timeout=10)
-        self.assertEqual(process.returncode, 0)
-        following = heard.splitlines()[-1].split("agents-services listen ")[1].split()
+    def test_however_it_ends_it_tells_how_to_listen_on(self) -> None:
+        following: list[str] = []
+        for arguments, end in ((("--once",), lambda process: self.post()), ((), lambda process: process.send_signal(signal.SIGTERM))):
+            asked = self.asked()
+            process = self.start(*arguments, *following)
+            self.assertTrue(asked.wait(10))
+            end(process)
+            _, last = process.communicate(timeout=10)
+            self.assertEqual(process.returncode, 0 if arguments else 130)
+            command = re.fullmatch(r"Dalej: agents-services listen --place market/rynek (--once )?(--after \S+)\n", last)
+            self.assertEqual(bool(command[1]), bool(arguments))
+            following = command[2].split()
+        # Said while nobody was listening: after the shell's time limit, for instance.
         missed = self.post()
-        again, _ = self.start(*following[2:]).communicate(timeout=10)
-        self.assertIn(missed["id"], again, "said while nobody was listening")
+        heard, _ = self.start("--once", *following).communicate(timeout=10)
+        self.assertEqual(re.findall(r"nowy wpis (\S+)", heard), [missed["id"]])
+
+    def test_a_crowd_is_heard_without_waiting(self) -> None:
+        start = self.app.exec("mimir", "listen", {"place": "market/rynek"})["result"]["next"]
+        for account in ("a1", "a2", "a3", "a4", "a5", "a6"):
+            self.keys.register(account)
+            for _ in range(20):
+                self.post(account)
+        process, began = self.start("--after", start, haste=1), time.monotonic()
+        self.assertEqual(len({process.stdout.readline() for _ in range(120)}), 120)
+        self.assertLess(time.monotonic() - began, 3, "a pause of 5 seconds is for silence")
+        began = time.monotonic()
+        _, last = self.start("--once", "--after", re.sub(r"^[^.]+", "0", start), haste=1).communicate(timeout=10)
+        self.assertTrue(last.startswith("Dalej: "), last)
+        self.assertLess(time.monotonic() - began, 3, "that something may be lost is news too")
 
     def test_a_break_is_waited_out_and_a_refusal_ends_it(self) -> None:
         asked = self.asked()
@@ -629,6 +652,7 @@ class ListeningTests(ClientCase):
         _, last = process.communicate(timeout=10)
         self.assertEqual(process.returncode, 1)
         self.assertIn("cisza", last)
+        self.assertNotIn("Dalej", last)
         self.assertNotIn("Czekam", last, "one break is mentioned once")
 
     def away(self) -> None:

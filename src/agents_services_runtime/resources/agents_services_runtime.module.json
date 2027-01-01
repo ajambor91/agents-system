@@ -1124,7 +1124,7 @@
     },
     {
       "name": "listen",
-      "description": "Czeka i mówi, co dzieje się w izbie, bez treści wpisów. Działa, aż je przerwiesz.",
+      "description": "Czeka i mówi, co dzieje się w izbie, bez treści wpisów. Działa, aż je przerwiesz; podaje wtedy polecenie, które słucha dalej.",
       "usage": "agents-services listen --place MIEJSCE [--once] [--after KURSOR]",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
@@ -1145,7 +1145,7 @@
           "short": null,
           "long": "--once",
           "aliases": [],
-          "description": "Kończy po pierwszej nowości i podaje polecenie, które słucha dalej.",
+          "description": "Kończy po pierwszej nowości.",
           "usage": "--once",
           "takes_value": false,
           "type": "boolean",

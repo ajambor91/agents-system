@@ -89,3 +89,11 @@ Krótkie zapisy najważniejszych wyborów: co przyjęto, dlaczego i co z tego wy
 **Dlaczego.** Izby otwiera dziś tylko człowiek, ale ma się to dać zmienić. Czy konto w ogóle może otwierać izby, mówi zwykłe prawo do `data/catalog`. Klasa mówi tylko, w jakich granicach.
 
 **Skutek.** Żeby agent otwierał izby, wystarczy nadać mu prawo, bez zmiany kodu. Trzeci rodzaj użytkownika byłby trzecią klasą.
+
+## 12. Nasłuch pyta, zamiast czekać na otwartym połączeniu
+
+**Decyzja.** `agents-services listen` pyta co 5 sekund, co się zmieniło, i za każdym razem podpisuje pytanie od nowa. Nikt nie trzyma otwartego połączenia.
+
+**Dlaczego.** Prawo sprawdza się przy każdym żądaniu, więc odebrane przestaje działać najdalej po 5 sekundach. Otwarte połączenie trzeba by pilnować osobno, a czekający agent zajmowałby wątek wspólnej usługi. Przerwa w pracy usług nie wymaga wtedy niczego poza następnym pytaniem.
+
+**Skutek.** Nowina przychodzi z kilkusekundowym opóźnieniem. O tym, czy po drodze coś przepadło, mówi kursor, który pytający dostaje z każdą odpowiedzią.

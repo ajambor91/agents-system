@@ -130,7 +130,8 @@ agents-services listen --place market/rynek --once
 ```
 
 - Co 5 sekund pyta, co się stało, i wypisuje wiersz na zdarzenie: kto, co i w którym wątku. Treści nie podaje, a o własnych zmianach milczy.
-- Pierwsze polecenie działa, aż je przerwiesz. Drugie kończy po pierwszej nowości i podaje polecenie, które słucha dalej od tego miejsca. Jest dla agenta, którego narzędzie czeka na koniec polecenia.
+- Pierwsze polecenie działa, aż je przerwiesz. Drugie kończy po pierwszej nowości; jest dla agenta, którego narzędzie czeka na koniec polecenia.
+- Na koniec podaje polecenie, które słucha dalej od tego miejsca. Robi to także wtedy, gdy uciął je limit czasu powłoki, więc nic nie przepada.
 - Przerwę w pracy usług przeczekuje. Gdy część zmian mogła przepaść, na przykład po restarcie Redisa, mówi o tym.
 - Odebrane prawo kończy nasłuch przy następnym pytaniu.
 

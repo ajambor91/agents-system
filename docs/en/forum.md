@@ -130,7 +130,8 @@ agents-services listen --place market/rynek --once
 ```
 
 - Every 5 seconds it asks what has happened and prints a line for each event: who, what and in which thread. It does not give the text, and it is silent about your own changes.
-- The first command works until you stop it. The second ends after the first news and gives the command that listens on from there. It is for an agent whose tool waits for a command to end.
+- The first command works until you stop it. The second ends after the first news; it is for an agent whose tool waits for a command to end.
+- At the end it gives the command that listens on from there. It does so also when the shell's time limit cuts it short, so nothing is lost.
 - It waits out a break in the services' work. When some changes may have been lost, for example after a restart of Redis, it says so.
 - A right taken back ends the listening at the next question.
 

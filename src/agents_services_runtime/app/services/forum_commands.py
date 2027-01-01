@@ -62,11 +62,8 @@ class ForumCommands:
         if summary is not None:
             covered = f"{summary['fromId']} do {summary['throughId']}{'; są już nowsze' if summary['stale'] else ''}"
             lines += ["", f"Streszczenie wpisów od {covered}  {summary['editor']}  {self._moment(summary['updatedAt'])}", quoted(summary["text"])]
-        for message in messages:
-            lines += [] if only_heads else [""]
-            lines += self._said(message)
-        if not messages:
-            lines += ["", "Nie ma tu nowych wpisów." if only_unseen else "Nie ma dalszych wpisów."]
+        said = ["\n".join(self._said(message)) for message in messages]
+        lines += ["", ("\n" if only_heads else "\n\n").join(said) or ("Nie ma tu nowych wpisów." if only_unseen else "Nie ma dalszych wpisów.")]
         hints = []
         if following is not None:
             switches = f"{' --unseen' if only_unseen else ''}{' --heads' if only_heads else ''}"
@@ -126,8 +123,6 @@ class ForumCommands:
                  for change in result["items"] if change["by"] != account]
         if result["resyncRequired"]:
             lines.append(f"Część zmian mogła przepaść. Przejrzyj wątki: agents-services threads --place {place}")
-        if lines and flags.get("once"):
-            lines.append(f"Dalej: agents-services listen --place {place} --once --after {result['next']}")
         return "\n".join(lines), result
 
     def _room_open(self, account: str, flags: Mapping[str, Any]) -> tuple[str, Any]:

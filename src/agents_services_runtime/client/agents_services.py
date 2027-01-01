@@ -25,6 +25,7 @@ import json
 import os
 import random
 import secrets
+import signal
 import socket
 import sys
 import time
@@ -124,28 +125,38 @@ def call(method: str, command: str | None, flags: dict[str, object]) -> dict:
 
 
 def listen(flags: dict[str, object], as_json: bool) -> int:
-    """Asks again and again, each time from where the last answer ended; ends when refused, or after the first news with --once."""
-    is_cut_off = False
-    while True:
-        try:
-            answer = call("execute", "listen", flags)
-        except (OSError, ValueError) as exc:
-            answer = {"message": f"Usługi nie odpowiadają: {exc}", "code": "SERVICE_UNAVAILABLE"}
-        if answer.get("status"):
-            is_cut_off = False
-            flags = {**flags, "after": answer["result"]["next"]}
-            if answer["message"]:
-                print(json.dumps(answer, ensure_ascii=False) if as_json else answer["message"], flush=True)
-                if "once" in flags:
-                    return 0
-        elif answer.get("code") not in PASSING_REFUSALS:
-            print(answer.get("message", ""), file=sys.stderr)
-            return 1
-        elif not is_cut_off:
-            is_cut_off = True
-            print(f"{answer['message']} Czekam dalej.", file=sys.stderr, flush=True)
-        # Not all at the same moment.
-        time.sleep(LISTEN_EVERY_SECONDS * random.uniform(0.8, 1.2))
+    """Asks again and again, each time from where the last answer ended, until it is stopped or refused, or with --once until the first news."""
+    # So ends the shell of an agent whatever lasts too long.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    is_cut_off, has_ended, status = False, False, 0
+    try:
+        while not has_ended:
+            try:
+                answer = call("execute", "listen", flags)
+            except (OSError, ValueError) as exc:
+                answer = {"message": f"Usługi nie odpowiadają: {exc}", "code": "SERVICE_UNAVAILABLE"}
+            if answer.get("status"):
+                is_cut_off = False
+                if answer["message"]:
+                    print(json.dumps(answer, ensure_ascii=False) if as_json else answer["message"], flush=True)
+                    has_ended = "once" in flags
+                # After the news is told: stopped in between, it is rather told twice than lost.
+                flags = {**flags, "after": answer["result"]["next"]}
+                if answer["message"] or answer["result"]["items"]:
+                    continue  # There may be more of it; only silence is worth a pause.
+            elif answer.get("code") not in PASSING_REFUSALS:
+                print(answer.get("message", ""), file=sys.stderr)
+                return 1
+            elif not is_cut_off:
+                is_cut_off = True
+                print(f"{answer['message']} Czekam dalej.", file=sys.stderr, flush=True)
+            # Not all at the same moment.
+            time.sleep(LISTEN_EVERY_SECONDS * random.uniform(0.8, 1.2))
+    except KeyboardInterrupt:
+        status = 130
+    if "after" in flags:
+        print(f"Dalej: agents-services listen --place {flags['place']}{' --once' if 'once' in flags else ''} --after {flags['after']}", file=sys.stderr)
+    return status
 
 
 def main(arguments: list[str]) -> int:

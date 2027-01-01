@@ -122,6 +122,7 @@ export const MAX_IMPORTANCE = 10;
 export const MAX_REFERENCES = 50;
 /** Of every private talk. */
 export const TALK_RETENTION_MS = 24 * 3600_000;
+const TALK = "talk/";
 /** More than any time in milliseconds, so the importance always weighs more than the time. */
 export const IMPORTANCE_WEIGHT = 1e13;
 
@@ -163,7 +164,12 @@ export interface Threads {
 }
 
 export function talkOf(thread: string): Place {
-  return { address: `talk/${thread}`, retentionMs: TALK_RETENTION_MS };
+  return { address: `${TALK}${thread}`, retentionMs: TALK_RETENTION_MS };
+}
+
+/** The thread of a private talk from its address; null when it is the address of a room. */
+export function threadOfTalk(address: string): string | null {
+  return address.startsWith(TALK) ? address.slice(TALK.length) : null;
 }
 
 export function timeOf(message: string): number {

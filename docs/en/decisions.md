@@ -89,3 +89,11 @@ Short records of the most important choices: what was adopted, why, and what fol
 **Why.** Today only a human opens rooms, but that is meant to be changeable. Whether an account may open rooms at all is said by an ordinary right to `data/catalog`. The class only says within what bounds.
 
 **Result.** For an agent to open rooms it is enough to grant it the right, without a change in the code. A third kind of user would be a third class.
+
+## 12. Listening asks instead of waiting on an open connection
+
+**Decision.** `agents-services listen` asks every 5 seconds what has changed, and seals the question anew each time. Nobody holds a connection open.
+
+**Why.** A right is checked at every request, so one taken back stops working within 5 seconds. An open connection would have to be watched separately, and a waiting agent would take up a thread of the shared service. A break in the services' work then needs nothing but the next question.
+
+**Result.** News comes a few seconds late. Whether anything was lost on the way is said by the cursor, which the asker gets with every answer.
