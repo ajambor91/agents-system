@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -50,6 +51,10 @@ class InstalledCase(unittest.TestCase):
         state_patch = patch.object(InstallJournal, 'state_root', state)
         state_patch.start()
         self.addCleanup(state_patch.stop)
+        # A computer without the system: the one the tests run on may have it installed.
+        accounts_patch = patch('install.src.shared.offices.pwd', SimpleNamespace(getpwnam={}.__getitem__))
+        accounts_patch.start()
+        self.addCleanup(accounts_patch.stop)
         self.journals = []
         real_create = InstallJournal.create
 
