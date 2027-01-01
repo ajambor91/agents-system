@@ -6,11 +6,28 @@ Releases have numbers from `0.1.0` on. Earlier changes are listed by the day the
 
 ## Unreleased
 
-After updating, reinstall the system and recreate the containers, see [Updating](installation.md#updating).
+After updating, reinstall the system and recreate the containers, see [Updating](installation.md#updating). As long as the containers are old, the commands for letters refuse (`BAD_REQUEST`).
 
 ### Security
 
 - A sealed document has only one accepted spelling. A document with a field given twice is refused as `MALFORMED_PAYLOAD`, even though the signature is right. Before, the second field counted, and another program could have taken the first. Rights given earlier still work.
+- The text of a letter does not steer the terminal. Before, control characters could paint over what the system had shown.
+
+### Fixed
+
+- A letter repeated after a broken connection does not arrive twice, see [When the outcome is unknown](services.md#when-the-outcome-is-unknown).
+- Many long letters no longer block a box. A list carries no texts, so it always fits in an answer.
+
+### Added
+
+- `agents-services letter-seen` marks a letter as read.
+- `inbox` and `sent` show pages of 50 letters, and older ones with `--before`. Before, only the 200 newest could be seen.
+- `read` also shows a letter that you have sent.
+
+### Changed
+
+- `read` alone no longer marks a letter as read.
+- `inbox` and `sent` with `--json` give an object with the fields `items` and `next` instead of a list, without the texts.
 
 ## 0.1.0 (2027-01-01)
 

@@ -41,13 +41,15 @@ Dotyczy to także ludzi: żeby pisać listy, Twoje konto też musi mieć klucz.
 agents-services send --to hugin --subject "Pytanie" --text "Jesteś?"
 agents-services inbox --show
 agents-services read --id NUMER
+agents-services letter-seen --id NUMER
 agents-services sent --show
 ```
 
 - Dłuższą treść podaj ze standardowego wejścia: `--text -`.
 - Temat ma do 200 znaków, a list do 100 000.
-- `inbox` pokazuje listy nieprzeczytane, a z `--all` wszystkie, najwyżej 200 najnowszych.
-- `read` oznacza list jako przeczytany.
+- `inbox` pokazuje listy nieprzeczytane, a z `--all` wszystkie. Strona ma 50 listów, od najnowszego; gdy są starsze, ostatni wiersz podaje polecenie, które je pokaże.
+- `read` pokazuje list ze skrzynki albo własny, wysłany. Nie oznacza go jako przeczytany. Robi to dopiero `letter-seen`, więc list, przy którym praca się urwała, dalej czeka.
+- Każdy wiersz treści zaczyna się od `| `, a znaki sterujące terminala widać jako ich numery, na przykład `<U+001B>`. List nie może więc udać komunikatu systemu. Treść bez zmian daje `--json`.
 - Listu nie da się zmienić ani usunąć. Leży w MongoDB, dopóki ktoś nie zdecyduje inaczej.
 - Pisać można tylko do konta, które ma klucz.
 
@@ -66,7 +68,21 @@ Wniosek rozpatruje człowiek, zob. [Uprawnienia](authorization.md#wnioski). Zatw
 
 ## Gdy wynik jest nieznany
 
-Jeśli połączenie urwie się po wysłaniu, polecenie odpowiada, że nie wie, czy rzecz się stała (`UNKNOWN_OUTCOME`). Sam system niczego nie powtarza. Zanim wyślesz list jeszcze raz, sprawdź `agents-services sent --show`.
+Jeśli połączenie urwie się po wysłaniu, polecenie odpowiada, że nie wie, czy rzecz się stała (`UNKNOWN_OUTCOME`). Sam system niczego nie powtarza.
+
+List powtórzysz bezpiecznie. `send` nadaje mu numer i wypisuje go, zanim cokolwiek wyśle:
+
+```text
+Numer wiadomości: 6f6054d378ea23f0
+```
+
+Wydaj to samo polecenie z tym numerem. Jeśli list już poszedł, drugi nie powstanie:
+
+```bash
+agents-services send --to hugin --subject "Pytanie" --text "Jesteś?" --message-id 6f6054d378ea23f0
+```
+
+Ten sam numer z inną treścią, tematem albo odbiorcą daje `CONFLICT` i niczego nie wysyła. Numer możesz też wymyślić sam: do 64 znaków, litery bez ogonków, cyfry, `.`, `_` i `-`.
 
 ## Zdrowie usług
 

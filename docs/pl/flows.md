@@ -61,13 +61,13 @@ Agent bez nadanej powłoki nie ma tej reguły ani narzędzia. Może tylko rozmaw
 
 Przykład: Mimir wpisuje `agents-services send --to hugin --subject "Pytanie" --text "Jesteś?"`.
 
-1. Klient łączy się z usługą `agents-system-services`, a ta odczytuje konto od jądra.
+1. Klient nadaje listowi numer i go wypisuje. Potem łączy się z usługą `agents-system-services`, a ta odczytuje konto od jądra.
 2. Usługa składa zapytanie GraphQL, podpisuje je kluczem Mimira i wysyła do `app-data`. Agent nie widzi ani klucza, ani zapytania.
 3. `app-data` sprawdza podpis, termin, adresata i to, czy żądanie nie przyszło drugi raz.
 4. Usługa sama wylicza z argumentów, że chodzi o dopisanie do `data/mail/box/hugin`. Gdy pieczęć mówi co innego, odmawia.
 5. Pyta o prawo. Pisać do cudzej skrzynki wolno domyślnie każdemu, czytać tylko własną.
-6. Zapisuje list w MongoDB. Nadawcą jest konto z pieczęci.
-7. Hugin czyta go poleceniem `agents-services inbox --show`. List nikogo nie budzi i niczego nie nakazuje.
+6. Zapisuje list w MongoDB pod nazwą nadawcy i numerem. Nadawcą jest konto z pieczęci. Gdy pod tym numerem leży już taki sam list, oddaje tamten, więc powtórzone polecenie nie tworzy drugiego.
+7. Hugin widzi list w `agents-services inbox --show`, czyta go przez `read` i oznacza przez `letter-seen`. List nikogo nie budzi i niczego nie nakazuje.
 
 ## Wniosek o prawo
 
@@ -86,7 +86,7 @@ Zmiana prawa idzie najpierw do bazy, potem na dysk. Baza potwierdza ją dopiero 
 | --- | --- |
 | Baza leży | Nadane prawa i zakazy działają dalej. Zmiana praw i list dostają `DATABASE_UNAVAILABLE`; nic się nie stało. |
 | Baza pada po wpisie, przed zapisem na dysk | Człowiek widzi `NOT_PUBLISHED`. Zmiana jest zapisana i sama wejdzie w życie, gdy baza wróci. |
-| Połączenie rwie się w trakcie wpisu | `UNKNOWN_OUTCOME`. Przed powtórzeniem trzeba sprawdzić, czy rzecz się nie stała. |
+| Połączenie rwie się w trakcie wpisu | `UNKNOWN_OUTCOME`. List można powtórzyć z tym samym numerem. Przed powtórzeniem zmiany praw trzeba sprawdzić, czy się nie stała. |
 | Urząd pada między bazą a dyskiem | Po starcie sam dokańcza zapis. |
 | Przepadły dane bazy | Urząd odtwarza prawa i zakazy z dysku. Wnioski, dziennik i listy wracają tylko z [kopii zapasowej](installation.md#kopie-zapasowe). |
 

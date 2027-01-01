@@ -25,7 +25,6 @@ Projekt jest eksperymentem. Ta strona mówi, na co można liczyć dziś, a na co
 
 - **Konto bramy OpenClaw jest wpisane w kod** (`src/agents_manager_runtime/app/open_claw/facade.py`). Na innym komputerze trzeba je tam zmienić przed instalacją.
 - **Kopie zapasowe nie robią się same** i nie obejmują ustawień ani katalogów domowych agentów, zob. [Kopie zapasowe](installation.md#kopie-zapasowe).
-- **List wysłany ponownie po zerwanym połączeniu może przyjść dwa razy.** Polecenie mówi wtedy, że wynik jest nieznany; sprawdź `agents-services sent --show`, zanim powtórzysz.
 - **Domyślna polityka powłoki przepuszcza każde polecenie.** Chronią tylko prawa konta i zabezpieczenia jednostki.
 - **Kontenery nie wstają same po rozruchu komputera.**
 - **Komunikaty konsoli są tylko po polsku.**

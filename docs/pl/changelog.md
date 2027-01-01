@@ -6,11 +6,28 @@ Wydania mają numery od `0.1.0`. Starsze zmiany są ułożone według dnia, w kt
 
 ## Niewydane
 
-Po aktualizacji przeinstaluj system i odtwórz kontenery, zob. [Aktualizacja](installation.md#aktualizacja).
+Po aktualizacji przeinstaluj system i odtwórz kontenery, zob. [Aktualizacja](installation.md#aktualizacja). Dopóki kontenery są stare, polecenia listów odmawiają (`BAD_REQUEST`).
 
 ### Bezpieczeństwo
 
 - Opieczętowany dokument ma jeden dozwolony zapis. Dokument z polem podanym dwa razy jest odrzucany jako `MALFORMED_PAYLOAD`, choć podpis się zgadza. Wcześniej liczyło się drugie pole, a inny program mógł wziąć pierwsze. Prawa nadane wcześniej działają dalej.
+- Treść listu nie steruje terminalem. Wcześniej znaki sterujące mogły zamalować na ekranie to, co pokazał system.
+
+### Naprawione
+
+- List powtórzony po zerwanym połączeniu nie przychodzi drugi raz, zob. [Gdy wynik jest nieznany](services.md#gdy-wynik-jest-nieznany).
+- Wiele długich listów nie blokuje już skrzynki. Spis nie niesie treści, więc zawsze mieści się w odpowiedzi.
+
+### Nowe
+
+- `agents-services letter-seen` oznacza list jako przeczytany.
+- `inbox` i `sent` pokazują strony po 50 listów, a starsze po podaniu `--before`. Wcześniej widać było tylko 200 najnowszych.
+- `read` pokazuje też list, który się wysłało.
+
+### Zmienione
+
+- Samo `read` nie oznacza już listu jako przeczytany.
+- `inbox` i `sent` z `--json` dają obiekt z polami `items` i `next` zamiast listy, bez treści listów.
 
 ## 0.1.0 (2027-01-01)
 

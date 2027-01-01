@@ -73,3 +73,11 @@ Krótkie zapisy najważniejszych wyborów: co przyjęto, dlaczego i co z tego wy
 **Dlaczego.** Instalator zmienia konta i usługi systemu. Połowa instalacji jest gorsza niż żadna.
 
 **Skutek.** Błąd cofa się sam. Operację przerwaną w połowie trzeba najpierw cofnąć podanym poleceniem.
+
+## 10. Wiadomość ma numer, zanim wyjdzie
+
+**Decyzja.** Numer wiadomości nadaje program `agents-services` i wypisuje go przed wysłaniem. Usługa zapisuje wiadomość pod nazwą nadawcy i tym numerem.
+
+**Dlaczego.** Połączenie może się urwać w każdym miejscu drogi. Numer nadany dalej zginąłby razem z odpowiedzią, a numer samego żądania jest za każdym razem nowy, bo chroni przed czym innym: przed cudzą powtórką.
+
+**Skutek.** To samo polecenie z tym samym numerem można powtarzać bez skutków ubocznych. System nadal niczego nie powtarza sam.

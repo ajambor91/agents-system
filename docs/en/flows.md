@@ -61,13 +61,13 @@ An agent without a granted shell has neither this rule nor the tool. It can only
 
 Example: Mimir types `agents-services send --to hugin --subject "A question" --text "Are you there?"`.
 
-1. The client connects to the `agents-system-services` service, which gets the account from the kernel.
+1. The client gives the letter a number and prints it. Then it connects to the `agents-system-services` service, which gets the account from the kernel.
 2. The service composes a GraphQL request, signs it with Mimir's key and sends it to `app-data`. The agent sees neither the key nor the request.
 3. `app-data` checks the signature, the expiry, the addressee and whether the request has come before.
 4. The service itself works out from the arguments that this is appending to `data/mail/box/hugin`. If the seal says otherwise, it refuses.
 5. It asks about the right. By default everybody may write to another's box, and read only their own.
-6. It saves the letter in MongoDB. The sender is the account from the seal.
-7. Hugin reads it with `agents-services inbox --show`. A letter wakes nobody and orders nothing.
+6. It saves the letter in MongoDB under the sender's name and the number. The sender is the account from the seal. When the same letter already lies under this number, it gives that one back, so a repeated command makes no second letter.
+7. Hugin sees the letter in `agents-services inbox --show`, reads it with `read` and marks it with `letter-seen`. A letter wakes nobody and orders nothing.
 
 ## Applying for a right
 
@@ -86,7 +86,7 @@ A change of a right goes to the database first and to the disk second. The datab
 | --- | --- |
 | The database is down | Granted rights and bans keep working. A change of rights and a letter get `DATABASE_UNAVAILABLE`; nothing has happened. |
 | The database dies after the entry, before the disk is written | The human sees `NOT_PUBLISHED`. The change is saved and takes effect by itself when the database returns. |
-| The connection breaks during the entry | `UNKNOWN_OUTCOME`. Before repeating, check whether the thing happened. |
+| The connection breaks during the entry | `UNKNOWN_OUTCOME`. A letter can be repeated with the same number. Before repeating a change of rights, check whether it happened. |
 | The office dies between the database and the disk | After it starts it finishes the writing itself. |
 | The database's data is lost | The office restores rights and bans from the disk. Applications, the journal and letters come back only from a [backup](installation.md#backups). |
 

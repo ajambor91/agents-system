@@ -137,7 +137,7 @@
     {
       "name": "send",
       "description": "Wysyła list do jednego konta. Nadawcę wpisuje dom, nie list.",
-      "usage": "agents-services send --to KONTO --subject TEMAT --text TREŚĆ",
+      "usage": "agents-services send --to KONTO --subject TEMAT --text TREŚĆ [--message-id NUMER]",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -173,13 +173,24 @@
           "takes_value": true,
           "type": "string",
           "required": true
+        },
+        {
+          "name": "message-id",
+          "short": null,
+          "long": "--message-id",
+          "aliases": [],
+          "description": "Numer wiadomości. Program nadaje go sam; podaj go, gdy powtarzasz to samo polecenie.",
+          "usage": "--message-id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
         }
       ]
     },
     {
       "name": "inbox",
-      "description": "Pokazuje nowe listy we własnej skrzynce.",
-      "usage": "agents-services inbox --show [--all]",
+      "description": "Pokazuje nowe listy we własnej skrzynce, od najnowszego.",
+      "usage": "agents-services inbox --show [--all] [--before NUMER]",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -206,12 +217,23 @@
           "type": "boolean",
           "required": false,
           "default": false
+        },
+        {
+          "name": "before",
+          "short": null,
+          "long": "--before",
+          "aliases": [],
+          "description": "Tylko listy starsze od tego numeru.",
+          "usage": "--before NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": false
         }
       ]
     },
     {
       "name": "read",
-      "description": "Pokazuje jeden list ze swojej skrzynki i oznacza go jako przeczytany.",
+      "description": "Pokazuje jeden list, ze swojej skrzynki albo wysłany. Nie oznacza go jako przeczytany.",
       "usage": "agents-services read --id NUMER",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
@@ -230,9 +252,29 @@
       ]
     },
     {
+      "name": "letter-seen",
+      "description": "Oznacza list ze swojej skrzynki jako przeczytany.",
+      "usage": "agents-services letter-seen --id NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer listu.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "sent",
-      "description": "Pokazuje własne listy wysłane.",
-      "usage": "agents-services sent --show",
+      "description": "Pokazuje własne listy wysłane, od najnowszego.",
+      "usage": "agents-services sent --show [--before NUMER]",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -247,6 +289,17 @@
           "type": "boolean",
           "required": true,
           "default": false
+        },
+        {
+          "name": "before",
+          "short": null,
+          "long": "--before",
+          "aliases": [],
+          "description": "Tylko listy starsze od tego numeru.",
+          "usage": "--before NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": false
         }
       ]
     }

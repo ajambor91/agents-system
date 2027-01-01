@@ -25,7 +25,6 @@ The project is an experiment. This page says what you can rely on today and what
 
 - **The OpenClaw gateway's account is written into the code** (`src/agents_manager_runtime/app/open_claw/facade.py`). On another computer, change it there before installing.
 - **Backups are not made by themselves** and do not include settings or the agents' home directories, see [Backups](installation.md#backups).
-- **A letter sent again after a broken connection may arrive twice.** The command then says that the outcome is unknown; check `agents-services sent --show` before repeating it.
 - **The shell's default policy lets every command through.** Only the account's rights and the unit's hardening protect you.
 - **The containers do not start by themselves after the computer boots.**
 - **The console's messages are in Polish only.**

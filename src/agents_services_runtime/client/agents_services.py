@@ -12,6 +12,9 @@ Usage:
     agents-services COMMAND                help of one command
     agents-services COMMAND --flag VALUE   run it; --flag=VALUE works too, a value
                                            "-" is read from stdin (once)
+    --message-id NUMBER                    for commands that send something: the program gives
+                                           a number itself and tells it before sending; the same
+                                           command repeated with that number sends nothing twice
     --json                                 print the whole answer as JSON
 
 Exit status: 0 done, 1 refused or failed, 2 bad usage.
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import socket
 import sys
 import uuid
@@ -28,6 +32,7 @@ SOCKET_PATH = "{{SYSTEM_SERVICES_RUNTIME_SOCKET}}"
 MODULE_NAME = "agents_services_runtime"
 TIMEOUT_SECONDS = 60
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+SENDING_COMMANDS = ("send",)
 
 
 class UsageError(Exception):
@@ -71,6 +76,15 @@ def with_stdin(flags: dict[str, object]) -> dict[str, object]:
     return {**flags, names[0]: sys.stdin.read()} if names else flags
 
 
+def with_number(command: str, flags: dict[str, object]) -> dict[str, object]:
+    """The number is told before anything leaves: however the sending ends, it can be repeated safely."""
+    if command not in SENDING_COMMANDS or "message-id" in flags:
+        return flags
+    number = secrets.token_hex(8)
+    print(f"Numer wiadomości: {number}", file=sys.stderr, flush=True)
+    return {**flags, "message-id": number}
+
+
 def call(method: str, command: str | None, flags: dict[str, object]) -> dict:
     request = {
         "request_id": str(uuid.uuid4()),
@@ -93,23 +107,33 @@ def call(method: str, command: str | None, flags: dict[str, object]) -> dict:
             if not chunk or len(received) > MAX_RESPONSE_BYTES:
                 raise ValueError("odpowiedź urwana albo za duża")
             received += chunk
-    response = json.loads(received)
-    if response.get("request_id") != request["request_id"]:
+    response = json.loads(received.partition(b"\n")[0])
+    # Without a number: the runtime could not read the request, so it did nothing.
+    if response.get("request_id") not in (request["request_id"], None):
         raise ValueError("odpowiedź na inne żądanie")
     if response.get("successful"):
         return response["result"]
-    return {"status": False, "message": str((response.get("error") or {}).get("message", "nieznany błąd"))}
+    error = response.get("error") or {}
+    is_too_long = error.get("code") == "REQUEST_TOO_LARGE"
+    return {"status": False, "message": "Za długie: niczego nie wysłano." if is_too_long else str(error.get("message", "nieznany błąd"))}
 
 
 def main(arguments: list[str]) -> int:
+    flags: dict[str, object] = {}
     try:
         command, flags, as_json = parse(arguments)
-        answer = call("execute", command, with_stdin(flags)) if command and flags else call("help", command, {})
+        if command and flags:
+            flags = with_number(command, with_stdin(flags))
+            answer = call("execute", command, flags)
+        else:
+            answer = call("help", command, {})
     except UsageError as exc:
         print(f"agents-services: {exc}", file=sys.stderr)
         return 2
     except (OSError, ValueError) as exc:
         print(f"agents-services: usługi nie odpowiadają: {exc}", file=sys.stderr)
+        if "message-id" in flags:
+            print(f"Powtórz to samo polecenie z --message-id {flags['message-id']}: jeśli wiadomość już poszła, druga nie powstanie.", file=sys.stderr)
         return 1
     is_done = bool(answer.get("status"))
     if as_json:

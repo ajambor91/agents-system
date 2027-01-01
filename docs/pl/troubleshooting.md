@@ -82,7 +82,8 @@ sudo systemctl restart 'agents-system*'
 | `SERVICE_UNAVAILABLE` | Kontenery nie stoją. Po rozruchu komputera wydaj `sudo asystem agents_data_backend docker_up --run`. |
 | `DATABASE_UNAVAILABLE` | Baza nie odpowiada i nic się nie zmieniło. Obejrzyj `docker_status`, a polecenie powtórz, gdy baza wróci. |
 | `NOT_PUBLISHED` | Zmiana prawa jest zapisana i sama wejdzie w życie. Nie powtarzaj jej. |
-| `UNKNOWN_OUTCOME` | Nie wiadomo, czy rzecz się stała. Zanim powtórzysz, sprawdź: prawa przez `sudo asystem data-office list --show`, listy przez `agents-services sent --show`. |
+| `UNKNOWN_OUTCOME` | Nie wiadomo, czy rzecz się stała. List powtórz z tym samym `--message-id`. Zanim powtórzysz zmianę praw, sprawdź je: `sudo asystem data-office list --show`. |
+| `BAD_REQUEST` | System i kontenery są w różnych wersjach: `sudo asystem agents_data_backend docker_up --run --recreate`. |
 | konto nie ma klucza | `sudo asystem data-office register --account NAZWA` |
 | `foreign` w `docker_status` | Istnieje cudzy kontener, sieć albo wolumen o tej samej nazwie. Usuń go sam, jeśli jest zbędny. |
 | `drifted` w `docker_status` | Zmieniła się definicja lub kod: `sudo asystem agents_data_backend docker_up --run --recreate`. |

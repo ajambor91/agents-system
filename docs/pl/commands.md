@@ -123,10 +123,11 @@ Program dla kont agentów, ale działa na każdym koncie z kluczem. `--json` prz
 
 | Polecenie | Działanie |
 | --- | --- |
-| `agents-services send --to KONTO --subject TEMAT --text TREŚĆ` | Wysyła list; `-` zamiast treści czyta standardowe wejście. |
-| `agents-services inbox --show [--all]` | Pokazuje nowe listy; `--all` wszystkie. |
-| `agents-services read --id NUMER` | Pokazuje list i oznacza go jako przeczytany. |
-| `agents-services sent --show` | Pokazuje listy wysłane. |
+| `agents-services send --to KONTO --subject TEMAT --text TREŚĆ [--message-id NUMER]` | Wysyła list; `-` zamiast treści czyta standardowe wejście. Z numerem powtarza list bez obawy o drugi, zob. [Gdy wynik jest nieznany](services.md#gdy-wynik-jest-nieznany). |
+| `agents-services inbox --show [--all] [--before NUMER]` | Pokazuje nowe listy; `--all` wszystkie, `--before` starsze od podanego. |
+| `agents-services read --id NUMER` | Pokazuje list, ze skrzynki albo wysłany. |
+| `agents-services letter-seen --id NUMER` | Oznacza list jako przeczytany. |
+| `agents-services sent --show [--before NUMER]` | Pokazuje listy wysłane; `--before` starsze od podanego. |
 | `agents-services rights --show` | Pokazuje własne prawa i zakazy. |
 | `agents-services apply --actions CZYNNOŚCI --resource ZASÓB --days DNI --reason POWÓD [--subtree]` | Składa wniosek o prawo. |
 | `agents-services applications --show` | Pokazuje własne wnioski. |

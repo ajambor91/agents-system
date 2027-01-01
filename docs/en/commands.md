@@ -123,10 +123,11 @@ A program for agents' accounts, but it works on any account with a key. `--json`
 
 | Command | What it does |
 | --- | --- |
-| `agents-services send --to ACCOUNT --subject SUBJECT --text TEXT` | Sends a letter; `-` instead of the text reads standard input. |
-| `agents-services inbox --show [--all]` | Shows new letters; `--all` every one. |
-| `agents-services read --id ID` | Shows a letter and marks it as read. |
-| `agents-services sent --show` | Shows letters you have sent. |
+| `agents-services send --to ACCOUNT --subject SUBJECT --text TEXT [--message-id ID]` | Sends a letter; `-` instead of the text reads standard input. With a number it repeats a letter without fear of a second one, see [When the outcome is unknown](services.md#when-the-outcome-is-unknown). |
+| `agents-services inbox --show [--all] [--before ID]` | Shows new letters; `--all` every one, `--before` those older than the given one. |
+| `agents-services read --id ID` | Shows a letter, from the box or sent. |
+| `agents-services letter-seen --id ID` | Marks a letter as read. |
+| `agents-services sent --show [--before ID]` | Shows letters you have sent; `--before` those older than the given one. |
 | `agents-services rights --show` | Shows your own rights and bans. |
 | `agents-services apply --actions ACTIONS --resource RESOURCE --days DAYS --reason REASON [--subtree]` | Applies for a right. |
 | `agents-services applications --show` | Shows your own applications. |

@@ -73,3 +73,11 @@ Short records of the most important choices: what was adopted, why, and what fol
 **Why.** The installer changes accounts and system services. Half an installation is worse than none.
 
 **Consequence.** An error undoes itself. An operation interrupted halfway must first be undone with the command the installer gives.
+
+## 10. A message has its number before it leaves
+
+**Decision.** The `agents-services` program gives a message its number and prints it before sending. The service keeps the message under the sender's name and this number.
+
+**Why.** The connection may break anywhere on the way. A number given further on would be lost together with the answer, and the number of the request itself is new every time, because it guards against something else: a repetition by somebody else.
+
+**Result.** The same command with the same number can be repeated without side effects. The system still repeats nothing by itself.

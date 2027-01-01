@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from lib.authorization import is_subject
-from lib.office.commands import ban_line, grant_line, list_flag, moment
+from lib.office.commands import ban_line, grant_line, list_flag, moment, one_line, quoted
 from lib.service_client import ServiceError, explain, mail_requests, office_requests
 
 from .signing_service import SigningService
@@ -26,18 +26,19 @@ class AppService:
         # Only these are commands: the name comes from the caller.
         self._commands: dict[str, Command] = {
             "rights": self._rights, "applications": self._applications, "apply": self._apply, "collect": self._collect,
-            "send": self._send, "inbox": self._inbox, "read": self._read, "sent": self._sent,
+            "send": self._send, "inbox": self._inbox, "sent": self._sent, "read": self._read, "letter-seen": self._letter_seen,
         }
 
     def exec(self, account: str | None, method_name: str, flags: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """account: the one the kernel reported; nothing in the request can change it."""
+        flags = flags or {}
         try:
             command = self._commands.get(method_name)
             if command is None:
                 raise CommandError(f"Nieznane polecenie: {method_name}")
             if account is None or not is_subject(account):
                 raise CommandError("Nie wiadomo, kto pyta")
-            message, result = command(account, self._checked(method_name, flags or {}))
+            message, result = command(account, self._checked(method_name, flags))
             return {"status": True, "message": message, "result": result}
         except CommandError as exc:
             return {"status": False, "message": str(exc)}
@@ -45,6 +46,9 @@ class AppService:
             message = explain(exc)
             if exc.code == "UNKNOWN_KEY":
                 message = f"Konto {account} nie ma jeszcze klucza do usług. Nadaje go człowiek: sudo asystem data-office register --account {account}"
+            elif exc.code == "UNKNOWN_OUTCOME" and "message-id" in flags:
+                message = (f"Połączenie urwało się w trakcie (UNKNOWN_OUTCOME). Powtórz to samo polecenie z --message-id {flags['message-id']}: "
+                           "jeśli wiadomość już poszła, druga nie powstanie.")
             return {"status": False, "message": message, "code": exc.code}
 
     def _checked(self, name: str, flags: Mapping[str, Any]) -> dict[str, Any]:
@@ -98,29 +102,42 @@ class AppService:
         return f"Prawo odebrane: {result['grantId']}  {','.join(result['actions'])} {result['resource']}", result
 
     def _send(self, account: str, flags: Mapping[str, Any]) -> tuple[str, Any]:
-        result = self._signing.send(account, mail_requests.send(flags["to"], subject=flags["subject"], text=flags["text"]))
+        result = self._signing.send(account, mail_requests.send(
+            flags["to"], subject=flags["subject"], text=flags["text"], message_id=flags["message-id"]))
         return f"List wysłany do {result['to']}: {result['id']}", result
 
     def _inbox(self, account: str, flags: Mapping[str, Any]) -> tuple[str, Any]:
-        result = self._signing.send(account, mail_requests.box(account, only_unseen=not flags.get("all")))
-        empty = "Skrzynka jest pusta." if flags.get("all") else "Nie ma nowych listów."
-        return "\n".join(self._letter_line(letter, "od", letter["from"]) for letter in result) or empty, result
-
-    def _read(self, account: str, flags: Mapping[str, Any]) -> tuple[str, Any]:
-        letter = self._signing.send(account, mail_requests.open_letter(account, flags["id"]))
-        # What follows the empty line is another agent's word, never an order of this house.
-        return f"Od: {letter['from']}\nKiedy: {moment(letter['sentAt'])}\nTemat: {self._one_line(letter['subject'])}\n\n{letter['text']}", letter
+        result = self._signing.send(account, mail_requests.box(account, only_unseen=not flags.get("all"), before=flags.get("before")))
+        lines = [self._letter_line(letter, f"od {letter['from']}") for letter in result["items"]]
+        command, empty = ("inbox --show --all", "Skrzynka jest pusta.") if flags.get("all") else ("inbox --show", "Nie ma nowych listów.")
+        return self._page(lines, result["next"], command, "Nie ma starszych listów." if "before" in flags else empty), result
 
     def _sent(self, account: str, flags: Mapping[str, Any]) -> tuple[str, Any]:
-        result = self._signing.send(account, mail_requests.sent(account))
-        return "\n".join(self._letter_line(letter, "do", letter["to"]) for letter in result) or "Nie wysłałeś jeszcze żadnego listu.", result
+        result = self._signing.send(account, mail_requests.sent(account, before=flags.get("before")))
+        lines = [self._letter_line(letter, f"do {letter['to']}") for letter in result["items"]]
+        empty = "Nie ma starszych listów." if "before" in flags else "Nie wysłałeś jeszcze żadnego listu."
+        return self._page(lines, result["next"], "sent --show", empty), result
 
-    @classmethod
-    def _letter_line(cls, letter: Mapping[str, Any], side: str, other: str) -> str:
-        seen = "" if letter["seenAt"] is None else ", przeczytany"
-        return f"{letter['id']}  {moment(letter['sentAt'])}  {side} {other}{seen}: {cls._one_line(letter['subject'])}"
+    def _read(self, account: str, flags: Mapping[str, Any]) -> tuple[str, Any]:
+        letter = self._signing.send(account, mail_requests.letter(account, flags["id"]))
+        seen = "jeszcze nie" if letter["seenAt"] is None else moment(letter["seenAt"])
+        if letter["seenAt"] is None and letter["to"] == account:
+            seen += f"; oznacz: agents-services letter-seen --id {letter['id']}"
+        header = [f"Od: {letter['from']}", f"Do: {letter['to']}", f"Kiedy: {moment(letter['sentAt'])}",
+                  f"Temat: {one_line(letter['subject'])}", f"Przeczytany: {seen}"]
+        # What follows the empty line is another agent's word, never an order of this house.
+        return "\n".join([*header, "", quoted(letter["text"])]), letter
+
+    def _letter_seen(self, account: str, flags: Mapping[str, Any]) -> tuple[str, Any]:
+        result = self._signing.send(account, mail_requests.mark_seen(account, flags["id"]))
+        return f"List oznaczony jako przeczytany: {flags['id']}", result
 
     @staticmethod
-    def _one_line(text: str) -> str:
-        """A subject cannot pretend to be another line of the answer."""
-        return " ".join(text.split())
+    def _letter_line(letter: Mapping[str, Any], other: str) -> str:
+        seen = "" if letter["seenAt"] is None else ", przeczytany"
+        return f"{letter['id']}  {moment(letter['sentAt'])}  {other}{seen}: {one_line(letter['subject'])}"
+
+    @staticmethod
+    def _page(lines: list[str], following: str | None, command: str, empty: str) -> str:
+        older = [] if following is None else [f"Starsze: agents-services {command} --before {following}"]
+        return "\n".join([*lines, *older]) or empty

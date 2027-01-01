@@ -1,9 +1,14 @@
-"""What the commands of both offices have in common: reading flags and naming rights and bans."""
+"""What the commands of both offices have in common: reading flags, naming rights and bans, showing the words of others."""
 from __future__ import annotations
 
 import datetime
+import re
 from collections.abc import Mapping
 from typing import Any
+
+# Characters that move the cursor or turn the direction of writing. They are shown by their numbers: with them
+# a text from somebody else could cover a line of the house with one of its own.
+_STEERING = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]")
 
 
 class OfficeError(ValueError):
@@ -49,3 +54,17 @@ def still_banned_line(ban: Mapping[str, Any]) -> str:
 
 def moment(seconds: int) -> str:
     return datetime.datetime.fromtimestamp(seconds).strftime("%Y-%m-%d %H:%M")
+
+
+def one_line(text: str) -> str:
+    """Somebody else's words inside a line of ours: they can be neither another line nor an order to the terminal."""
+    return _visible(" ".join(text.split()))
+
+
+def quoted(text: str) -> str:
+    """Somebody else's text under our lines, every line of it marked."""
+    return "\n".join(f"| {_visible(line)}" for line in text.splitlines())
+
+
+def _visible(text: str) -> str:
+    return _STEERING.sub(lambda found: f"<U+{ord(found[0]):04X}>", text)
