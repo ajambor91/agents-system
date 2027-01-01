@@ -323,6 +323,8 @@ def deliveries() -> list[dict[str, Any]]:
         case("another service", "WRONG_AUDIENCE", aud="app-data"),
         case("another content", "BODY_MISMATCH", body=b"Waszmosc"),
         case("first time"), case("second time", "REPLAYED"), case("the same number, later", "REPLAYED", now=NOW + 59),
+        # The guard forgets a number at this very second, so the request may no longer count, whenever it was opened.
+        case("the same number as its minute ends", "EXPIRED", now=NOW + 60),
         case("another number", operationId="op-2"), case("the same number of another agent", subject="hugin"),
         case("older than the service", "REPLAYED", operationId="op-3", iat=NOW - 1),
     ]

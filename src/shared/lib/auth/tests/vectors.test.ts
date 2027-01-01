@@ -64,7 +64,7 @@ test("decisions", async () => {
 
 test("deliveries", async () => {
   const guard = new MemoryReplayGuard(vectors.startedAt);
-  await runCases(vectors.deliveries, 8, async (item) => {
+  await runCases(vectors.deliveries, 9, async (item) => {
     checkDelivery(item.document, item.aud, sha256Hex(item.body));
     await guard.claim(item.document, item.now);
     return "OK";

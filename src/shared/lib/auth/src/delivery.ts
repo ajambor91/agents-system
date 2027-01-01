@@ -12,7 +12,7 @@ export function checkDelivery(document: RequestDocument | AttestationDocument, a
 
 /** Each operationId counts once per subject until the request expires. */
 export interface ReplayGuard {
-  /** Refused REPLAYED when the number was already used. */
+  /** Refused REPLAYED when the number was already used, and EXPIRED when the request ran out after it had been opened. */
   claim(document: RequestDocument | AttestationDocument, now: number): Promise<void>;
 }
 
@@ -26,6 +26,8 @@ export class MemoryReplayGuard implements ReplayGuard {
   }
 
   async claim(document: RequestDocument | AttestationDocument, now: number): Promise<void> {
+    // At this very second its number is forgotten, so a second use would pass for the first one.
+    if (document.exp <= now) throw new Refused("EXPIRED");
     for (const [number, expires] of this.#used) if (expires <= now) this.#used.delete(number);
     // A space appears in neither part, so two pairs never give the same text.
     const number = `${document.subject} ${document.operationId}`;

@@ -102,6 +102,17 @@ test("the same request sent twice at the same moment passes once", async () => {
   assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
 });
 
+test("a request opened in its last second and used in the next one does not pass, not even for the first time", async () => {
+  office.writeGrant("mimir");
+  const target = gate();
+  const [used, fresh] = [0, 1].map(() => office.request("mimir", "app-comm", "read", THREAD, BODY));
+  await target.open(used, Buffer.from(BODY)).authorize("read", THREAD);
+  office.now += 59;
+  const callers = [used, fresh].map((seal) => target.open(seal, Buffer.from(BODY)));
+  office.now += 1;
+  for (const caller of callers) await assert.rejects(caller.authorize("read", THREAD), refusal("EXPIRED"));
+});
+
 test("a request from before the start of the service does not pass", async () => {
   office.writeGrant("mimir");
   const seal = office.request("mimir", "app-comm", "read", THREAD, BODY);

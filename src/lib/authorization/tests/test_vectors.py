@@ -59,7 +59,7 @@ class VectorTests(unittest.TestCase):
             guard.claim(case["document"], case["now"])
             return "OK"
 
-        self._run_cases("deliveries", judge, at_least=8)
+        self._run_cases("deliveries", judge, at_least=9)
 
     def _run_cases(self, group: str, judge: Any, at_least: int) -> None:
         self.assertGreaterEqual(len(VECTORS[group]), at_least)

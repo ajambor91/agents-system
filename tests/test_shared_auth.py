@@ -9,7 +9,7 @@ import unittest
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 # Packages with tests; the least number that has to pass, so that a test left out is noticed.
-PACKAGES = {"shared/lib/auth": 19, "shared/lib/service": 9, "shared/lib/mongo": 3, "shared/lib/redis": 1, "app-office": 27, "app-data": 13, "app-comm": 33}
+PACKAGES = {"shared/lib/auth": 20, "shared/lib/service": 10, "shared/lib/mongo": 3, "shared/lib/redis": 1, "app-office": 27, "app-data": 13, "app-comm": 33}
 
 
 def finish(process: subprocess.Popen[str]) -> str:

@@ -5002,6 +5002,24 @@
    "expect": "REPLAYED"
   },
   {
+   "name": "the same number as its minute ends",
+   "document": {
+    "subject": "mimir",
+    "aud": "app-comm",
+    "action": "append",
+    "resource": "data/room/sejm/thread/42",
+    "bodySha256": "59e3829f297a71e669f93be23638ada2599fed61211cc91094410e92a2834bc2",
+    "operationId": "op-1",
+    "sessionId": null,
+    "iat": 1800000000,
+    "exp": 1800000060
+   },
+   "aud": "app-comm",
+   "body": "Mości Panowie",
+   "now": 1800000060,
+   "expect": "EXPIRED"
+  },
+  {
    "name": "another number",
    "document": {
     "subject": "mimir",

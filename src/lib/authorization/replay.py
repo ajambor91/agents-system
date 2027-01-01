@@ -20,6 +20,10 @@ class ReplayGuard:
         self._lock = threading.Lock()
 
     def claim(self, document: dict[str, Any], now: int) -> None:
+        """Refused REPLAYED when the number was already used, and EXPIRED when the request ran out after it had been opened."""
+        # At this very second its number is forgotten, so a second use would pass for the first one.
+        if document["exp"] <= now:
+            raise Refused("EXPIRED")
         number = (document["subject"], document["operationId"])
         with self._lock:
             for old in [used for used, expires in self._used.items() if expires <= now]:

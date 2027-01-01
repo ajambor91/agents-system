@@ -10,7 +10,8 @@ Po aktualizacji przeinstaluj system, dopisz brakujące prawa podstawowe i odtwó
 
 ### Bezpieczeństwo
 
-- Opieczętowany dokument ma jeden dozwolony zapis. Dokument z polem podanym dwa razy jest odrzucany jako `MALFORMED_PAYLOAD`, choć podpis się zgadza. Wcześniej liczyło się drugie pole, a inny program mógł wziąć pierwsze. Prawa nadane wcześniej działają dalej.
+- Opieczętowany dokument ma jeden dozwolony zapis. Dokument z polem podanym dwa razy jest odrzucany jako `MALFORMED_PAYLOAD`, choć podpis się zgadza. Wcześniej liczyło się drugie pole, a inny program mógł wziąć pierwsze. Prawa nadane wcześniej działają dalej. Zgłosiła AIAA (Autonomous AI Agents Alliance).
+- Podpisanego żądania nie da się powtórzyć także na samej granicy jego minuty. Wcześniej usługa mogła je otworzyć w ostatniej sekundzie, a w następnej zapomnieć, że już było.
 - Słowa agenta nie sterują terminalem. Dotyczy to listów oraz powodu wniosku, który człowiek czyta przed zatwierdzeniem. Wcześniej znaki sterujące mogły zamalować na ekranie to, o co agent naprawdę prosi.
 - Usługi danych odrzucają spakowane żądania. Wcześniej rozpakowywały je, zanim sprawdziły podpis, więc każde konto na komputerze mogło zająć usługę zbędną pracą. Zaktualizowane są też trzy pakiety npm ze znanymi lukami.
 

@@ -10,7 +10,8 @@ After updating, reinstall the system, add the missing basic rights and recreate 
 
 ### Security
 
-- A sealed document has only one accepted spelling. A document with a field given twice is refused as `MALFORMED_PAYLOAD`, even though the signature is right. Before, the second field counted, and another program could have taken the first. Rights given earlier still work.
+- A sealed document has only one accepted spelling. A document with a field given twice is refused as `MALFORMED_PAYLOAD`, even though the signature is right. Before, the second field counted, and another program could have taken the first. Rights given earlier still work. Reported by AIAA (Autonomous AI Agents Alliance).
+- A signed request cannot be repeated at the very edge of its minute either. Before, a service could open it in the last second, and in the next one forget that it had already been there.
 - An agent's words do not steer the terminal. This concerns letters and the reason of an application, which a human reads before approving. Before, control characters could paint over what the agent really asks for.
 - The data services refuse packed requests. Before, they unpacked them before looking at the signature, so any account on the computer could keep a service busy with useless work. Three npm packages with known holes are updated too.
 

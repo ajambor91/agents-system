@@ -162,8 +162,10 @@ Człowiekiem jest dla urzędu danych ten, komu `rules.json` daje prawo podstawow
 
 ## 8. Powtórki
 
-Numer `operationId` liczy się raz na osobę. Usługa pamięta go do upływu `exp`. Jeśli
-trzyma numery tylko w pamięci, po restarcie odrzuca żądania starsze od swojego startu.
+Numer `operationId` liczy się raz na osobę. Usługa pamięta go do upływu `exp`. Zajmując go,
+jeszcze raz sprawdza termin: żądanie otwarte w ostatniej sekundzie mogło już wygasnąć, a jego
+numer właśnie wtedy idzie w niepamięć. Jeśli trzyma numery tylko w pamięci, po restarcie
+odrzuca żądania starsze od swojego startu.
 
 ## 9. Kody odmowy
 
