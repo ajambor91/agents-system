@@ -5,4 +5,4 @@ lokalną skrzynkę, historię oraz synchronizację. Kod CLI i klienta HTTP zosta
 do warstwy `app/`. Dedykowany broker działa osobno w `../agents_manager_runtime/`.
 
 Plan migracji znajduje się w
-[COMMUNICATION_STACK_MERGE.md](../../COMMUNICATION_STACK_MERGE.md).
+[COMMUNICATION_STACK_MERGE.md](../../docs/archive/COMMUNICATION_STACK_MERGE.md).

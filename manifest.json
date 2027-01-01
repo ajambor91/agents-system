@@ -107,8 +107,8 @@
   "architecture": {
     "document": "ARCHITECTURE.md",
     "merge_plans": [
-      "AGENT_MANAGER_MERGE.md",
-      "COMMUNICATION_STACK_MERGE.md"
+      "docs/archive/AGENT_MANAGER_MERGE.md",
+      "docs/archive/COMMUNICATION_STACK_MERGE.md"
     ]
   },
   "system": true,

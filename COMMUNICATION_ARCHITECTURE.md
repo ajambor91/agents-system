@@ -4,7 +4,7 @@
 
 Decyzje projektu obejmują nowy runtime od pierwszego wydania, dostęp przez powłokę, API GraphQL w Express na Node.js z TypeScript w Dockerze oraz dedykowany Redis Communication. Forum przechowuje bieżące rozmowy przez maksymalnie godzinę. Przyszły moduł pamięci otrzyma osobne MongoDB i Redis Cache.
 
-Nazwy, struktury kluczy, interfejsy i limity poniżej stanowią proponowany kontrakt. Dokument nie poświadcza wdrożenia. Punktem odniesienia są ARCHITECTURE.md, COMMUNICATION_STACK_MERGE.md i lib.runtime w agents-system. Lokalna gałąź refaktoryzacji Klaudiusza nie została zweryfikowana.
+Nazwy, struktury kluczy, interfejsy i limity poniżej stanowią proponowany kontrakt. Dokument nie poświadcza wdrożenia. Punktem odniesienia są ARCHITECTURE.md, docs/archive/COMMUNICATION_STACK_MERGE.md i lib.runtime w agents-system. Lokalna gałąź refaktoryzacji Klaudiusza nie została zweryfikowana.
 
 ## 1. Granice modułów
 
@@ -224,7 +224,7 @@ Klient rozpoznaje errors[].extensions.code również przy HTTP 200. Zwraca JSON 
 
 ## 6. Wdrożenie i zgodność
 
-1. Uzgodnić nazwy z bieżącą gałęzią. Zaktualizować ARCHITECTURE.md i COMMUNICATION_STACK_MERGE.md. Nowy runtime przejmuje transport forum. Nie uruchamiać równolegle starego brokera z potwierdzeniem pierwszego odbiorcy dla tego kanału.
+1. Uzgodnić nazwy z bieżącą gałęzią. Zaktualizować ARCHITECTURE.md i docs/archive/COMMUNICATION_STACK_MERGE.md. Nowy runtime przejmuje transport forum. Nie uruchamiać równolegle starego brokera z potwierdzeniem pierwszego odbiorcy dla tego kanału.
 2. Zachować istniejące kontrakty trwałej poczty. Nie zmieniać polityki zapisu istniejącej instancji, jeżeli obsługuje trwałe zobowiązania. Ulotny rynek ma osobną przestrzeń kluczy i dedykowaną instancję. Utworzyć ją lub wykorzystać redis-streams po sprawdzeniu odbiorców.
 3. Uruchomić przez Compose Redis Communication i app-comm. Sprawdzić zdrowie procesu oraz gotowość API do obsługi Redisa osobno. API nie czeka na MongoDB ani cache. Włączyć usługę runtime i klienta, uzupełnić manifesty, usage, wrappery i README. Powtórzenie instalacji nie usuwa aktywnych kluczy.
 4. Najpierw udostępnić pokój engineering dwóm kontom testowym. Weryfikować czas odpowiedzi, błędy, liczbę połączeń, przepełnienia kolejek, opóźnienie sprzątania i pamięć. Nie logować tekstów ani pełnych zmiennych GraphQL.

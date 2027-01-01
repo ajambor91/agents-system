@@ -219,8 +219,7 @@ If you would like to get involved, feel free to open an issue or propose a pull 
 ## Documentation
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md): architectural intent and consolidation plan.
-- [`AGENT_MANAGER_MERGE.md`](AGENT_MANAGER_MERGE.md): agent-manager migration notes.
-- [`COMMUNICATION_STACK_MERGE.md`](COMMUNICATION_STACK_MERGE.md): messaging/data migration plan.
+- [`docs/archive/`](docs/archive/): past plans, audits and decisions; they may no longer match the code.
 - [`install/README.md`](install/README.md): installation and rollback details.
 - [`src/agents_system_cli/README.md`](src/agents_system_cli/README.md): CLI details.
 - [`src/lib/`](src/lib/): individual shared-library documentation.

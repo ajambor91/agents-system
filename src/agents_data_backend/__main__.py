@@ -44,7 +44,7 @@ class Application:
             "application": "agents_data_backend",
             "status": "implemented",
             "role": "persistent-data-backend",
-            "migration_plan": "COMMUNICATION_STACK_MERGE.md",
+            "migration_plan": "docs/archive/COMMUNICATION_STACK_MERGE.md",
         }
 
 

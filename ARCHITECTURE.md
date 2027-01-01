@@ -6,11 +6,11 @@ opisem kodu aplikacji znajdujących się w repozytorium `agents-system`.
 Standard ogólny nadal obowiązuje, ale dla tego repozytorium jawnie przyjmujemy
 stałe katalogi aplikacji z myślnikami w nazwach.
 
-Szczegółowe plany najbliższych migracji:
+Dawne plany migracji (archiwum, mogą nie odpowiadać kodowi):
 
-- [AGENT_MANAGER_MERGE.md](AGENT_MANAGER_MERGE.md) — włączenie desktopowej
+- [AGENT_MANAGER_MERGE.md](docs/archive/AGENT_MANAGER_MERGE.md) — włączenie desktopowej
   aplikacji Agents Manager;
-- [COMMUNICATION_STACK_MERGE.md](COMMUNICATION_STACK_MERGE.md) — rozdzielenie
+- [COMMUNICATION_STACK_MERGE.md](docs/archive/COMMUNICATION_STACK_MERGE.md) — rozdzielenie
   `communication_stack` na aplikację lokalną, backend danych i wspólny runtime.
 
 ## 1. Cel konsolidacji
@@ -42,8 +42,8 @@ ani nazwy repozytorium:
 ```text
 agents-system/
 ├── ARCHITECTURE.md
-├── AGENT_MANAGER_MERGE.md
-├── COMMUNICATION_STACK_MERGE.md
+├── docs/
+│   └── archive/
 ├── host_scripts/
 ├── resources/
 ├── internal_scripts/
@@ -201,7 +201,7 @@ diagnostykę. Nie staje się drugim daemonem i nie przejmuje wspólnego runtime.
 
 Operacje uprzywilejowane wykonuje przez wąski interfejs control plane lub
 zweryfikowany executor. Integracja OpenClaw, ACL, sudoers i definicje agentów
-zostaną przeniesione według `AGENT_MANAGER_MERGE.md`.
+zostaną przeniesione według `docs/archive/AGENT_MANAGER_MERGE.md`.
 
 ### `src/agents_data/`
 

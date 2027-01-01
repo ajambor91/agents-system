@@ -185,7 +185,8 @@ runtime muszą pozostać w `app/services/`; nie dodawaj ponownie płaskich modu�
 
 Pozostałe trzy aplikacje są obecnie szkieletami migracji. Nie przenoś do nich
 kodu produkcyjnego bez zachowania etapów i testów opisanych w
-`AGENT_MANAGER_MERGE.md` i `COMMUNICATION_STACK_MERGE.md`.
+`docs/archive/AGENT_MANAGER_MERGE.md` i
+`docs/archive/COMMUNICATION_STACK_MERGE.md`.
 
 Moduły dodaje się do rejestru przez `asystem_app_add`; nie importuj
 repozytoriów przez stałe, ręcznie wpisane ścieżki w kodzie Agents System.

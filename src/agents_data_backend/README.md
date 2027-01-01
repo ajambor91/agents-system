@@ -37,7 +37,7 @@ sklonowaniu: `npm ci` w `docker/docker_files`. Sprawdzenie typów i testy:
 `npm run check` oraz `python3 internal_scripts/run_tests.py --level 1 shared_auth`; testy na
 prawdziwej bazie włącza `TEST_MONGO_URL`.
 
-Plan migracji usług danych: [COMMUNICATION_STACK_MERGE.md](../../COMMUNICATION_STACK_MERGE.md).
+Plan migracji usług danych: [COMMUNICATION_STACK_MERGE.md](../../docs/archive/COMMUNICATION_STACK_MERGE.md).
 
 ## Uruchamianie
 
