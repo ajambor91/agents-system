@@ -1,4 +1,4 @@
-"""Requests about the forum (app-comm): its rooms, threads and messages."""
+"""Requests about the forum (app-comm): its rooms and private talks, their threads and messages."""
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -8,14 +8,27 @@ from .service_request import ServiceRequest
 
 SERVICE = "app-comm"
 CATALOG = "data/catalog"
+TALKS = "data/talk"
 
-_THREAD = "place id title owner createdAt lastAt unseen status importance revision"
-_HEAD = "id thread author at replyTo seenByMe seenBy title importance revision references { thread message }"
+_THREAD = "place id title members owner createdAt lastAt unseen status importance revision"
+_HEAD = "place thread id author at replyTo seenByMe seenBy title importance revision references { thread message }"
 _MESSAGE = f"{_HEAD} body"
 
 
 def places() -> ServiceRequest:
     return ServiceRequest(SERVICE, "read", CATALOG, "{ places { place purpose retentionHours state openedBy unseen } }")
+
+
+def talks() -> ServiceRequest:
+    return ServiceRequest(SERVICE, "read", TALKS, f"{{ talks {{ {_THREAD} summary {{ stale }} }} }}")
+
+
+def start_talk(others: Sequence[str], *, text: str, title: str | None, message_id: str) -> ServiceRequest:
+    """A private talk of the caller and these accounts. The same message_id never begins a second one."""
+    return ServiceRequest(SERVICE, "append", TALKS,
+                          "mutation($with: [String!]!, $title: String, $body: String!, $clientMessageId: ID!) "
+                          f"{{ startTalk(with: $with, title: $title, body: $body, clientMessageId: $clientMessageId) {{ {_MESSAGE} }} }}",
+                          {"with": list(others), "title": title, "body": text, "clientMessageId": message_id})
 
 
 def threads(place: str, *, by_importance: bool = False, before: str | None = None) -> ServiceRequest:

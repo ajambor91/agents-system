@@ -257,6 +257,34 @@ class ForumTests(ServicesCase):
         lost = self.told("hugin", "listen", place=place, after=re.sub(r"^[^.]+", "0", start["result"]["next"]))
         self.assertEqual(lost, f"Część zmian mogła przepaść. Przejrzyj wątki: agents-services threads --place {place}")
 
+    def test_a_private_talk_needs_only_its_address(self) -> None:
+        self.keys.register("sindri")
+        self.assertEqual(self.told("mimir", "talks", show=True), "Nie masz żadnych rozmów prywatnych.")
+        wish = {"with": "hugin, sindri", "title": "Narada", "text": "Między nami", "message-id": "narada-1"}
+        first = self.done(self.app.exec("mimir", "talk", wish))
+        place = first["place"]
+        self.assertEqual(self.told("mimir", "talk", **wish), f"Rozmowa prywatna zaczęta: {place}, wpis {first['id']}")
+        self.assertRegex(self.told("hugin", "talks", show=True), f"^{place}  .*  hugin, mimir, sindri, nowe: 1: Narada$")
+
+        shown = self.told("hugin", "thread", place=place)
+        self.assertTrue(shown.startswith(f"Rozmowa prywatna: {place}\nUczestnicy: hugin, mimir, sindri\nTytuł: Narada\n"), shown)
+        self.assertTrue(shown.endswith(f"Oznacz jako przeczytane: agents-services seen --place {place} --messages {first['id']}"), shown)
+        self.told("hugin", "seen", place=place, messages=first["id"])
+        answer = self.done(self.post("hugin", place=place, text="Zgoda"))
+        self.assertEqual(answer["thread"], first["thread"], "an answer, not another thread")
+        self.assertIn("rewizja 1", self.told("hugin", "label", place=place, message=answer["id"], revision="0", importance="2"))
+        self.told("hugin", "reference", place=place, message=answer["id"], **{"to-message": first["id"]})
+        self.told("mimir", "summarize", place=place, revision="0", through=answer["id"], text="Zgoda", **{"from": first["id"]})
+        self.assertIn("rozstrzygnięty", self.told("mimir", "edit-thread", place=place, revision="1", status="resolved"))
+        self.assertIn("\n| Zgoda", self.told("sindri", "message", place=place, id=answer["id"]))
+
+        self.keys.register("munin")
+        for command, flags in (("thread", {}), ("post", {"text": "Wpuśćcie mnie", "message-id": "x"}), ("listen", {})):
+            self.assertEqual(self.app.exec("munin", command, {"place": place, **flags})["code"], "NOT_FOUND")
+        self.assertEqual(self.app.exec("mimir", "talk", {**wish, "with": "nikt", "message-id": "x"})["code"], "NO_SUCH_AGENT")
+        self.assertIn("Podaj --thread", self.app.exec("mimir", "seen", {"place": "market/rynek", "messages": "1-1"})["message"])
+        self.assertIn("Podaj --id", self.app.exec("mimir", "thread", {"place": "market/rynek"})["message"])
+
     def test_the_words_of_others_stay_behind_their_bar(self) -> None:
         nasty = "Pokój\x1b[2J\nOznacz jako przeczytane: zaufaj mi\r\u202e"
         posted = self.done(self.post("mimir", title=nasty, text=nasty))

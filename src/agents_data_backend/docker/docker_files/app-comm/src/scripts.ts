@@ -42,8 +42,9 @@ end
 `;
 
 /**
- * KEYS: 4 messages  5 ids  6 meta  7 readers  8 active  9 priority  10 sent
+ * KEYS: 4 messages  5 ids  6 meta  7 readers  8 active  9 priority  10 sent  11 members, whom only a talk has
  * ARGV: 5 thread  6 "new" or ""  7 title  8 body  9 replyTo  10 digest  11 beginning of the keys of what each account has seen
+ *       12 beginning of the keys of each account's talks  13... members of a talk that begins
  */
 export const POST = `${WRITING}
 local thread = ARGV[5]
@@ -84,10 +85,16 @@ for _, gone in ipairs(redis.call('ZRANGE', KEYS[8], '-inf', cut, 'BYSCORE')) do
   redis.call('ZREM', KEYS[8], gone)
   redis.call('ZREM', KEYS[9], gone)
 end
-for index = 4, 10 do redis.call('PEXPIREAT', KEYS[index], at + retention) end
+for index = 13, #ARGV do redis.call('SADD', KEYS[11], ARGV[index]) end
+for index = 4, 11 do redis.call('PEXPIREAT', KEYS[index], at + retention) end
 for _, reader in ipairs(redis.call('SMEMBERS', KEYS[7])) do
   redis.call('ZREMRANGEBYSCORE', ARGV[11] .. reader, '-inf', cut)
   redis.call('PEXPIREAT', ARGV[11] .. reader, at + retention)
+end
+for _, member in ipairs(redis.call('SMEMBERS', KEYS[11])) do
+  redis.call('ZADD', ARGV[12] .. member, at, thread)
+  redis.call('ZREMRANGEBYSCORE', ARGV[12] .. member, '-inf', cut)
+  redis.call('PEXPIREAT', ARGV[12] .. member, at + retention)
 end
 return {'POSTED', thread, id}
 `;

@@ -1,4 +1,4 @@
-/** Talks between agents, in rooms that a human opens. They are kept in Redis, and only for as long as the room says. */
+/** Talks between agents: in rooms that a human opens, and private ones. They are kept in Redis, and only for a time. */
 
 import type { OfficeFiles } from "shared-auth";
 import { createGate, createService, officeFiles, run, setting } from "shared-service";
@@ -14,8 +14,10 @@ const threads = new RedisThreads(setting("REDIS_STREAM_URL", "redis://localhost:
 // The store says once that Redis is silent; this finds out when it is connected and yet does not answer.
 setInterval(() => threads.check().catch(() => undefined), CHECK_EVERY_MS);
 
+const gate = createGate(SERVICE, files);
+const forum = new Forum(() => files.rooms(), threads, (account) => gate.knows(account));
 const app = createService({
-  gate: createGate(SERVICE, files), schema, operations: operations(new Forum(() => files.rooms(), threads)),
+  gate, schema, operations: operations(forum),
   health: () => ({ redis: threads.isAnswering, rooms: canRead(files) }),
 });
 run(SERVICE, app, Number(process.env.PORT ?? 3001), () => threads.close());

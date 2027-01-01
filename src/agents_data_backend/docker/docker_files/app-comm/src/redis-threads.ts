@@ -1,6 +1,8 @@
 /**
- * Threads in Redis. comm:v1:memory names this memory; under comm:v1:{<place>}: lie
+ * Threads in Redis. comm:v1:memory names this memory, comm:v1:talks:<account> is a ZSET of the threads of this
+ * account's private talks by the time of their last message, and under comm:v1:{<place>}: lie
  *
+ *   members                         SET     who belongs to a private talk; a room has no such key
  *   active                          ZSET    threads by the time of their last message
  *   priority                        ZSET    the same by importance, and then by that time
  *   changes                         STREAM  kind, by, thread, message: what happened here, never what was said
@@ -23,11 +25,13 @@ import { createClient } from "redis";
 import { RedisLine } from "./redis-line.ts";
 import { EDIT, LABEL, MARK_SEEN, POST, REFER, SUMMARIZE } from "./scripts.ts";
 import {
-  compareMessages, MAX_BYTES_A_DAY, MAX_REFERENCES, MAX_WRITES_A_MINUTE, timeOf, type Change, type Edited, type Label, type Message, type NewMessage, type Notes,
-  type Order, type Place, type Posted, type Reference, type Refusal, type Status, type Summary, type Thread, type ThreadEdit, type ThreadMark, type Threads,
+  compareMessages, MAX_BYTES_A_DAY, MAX_REFERENCES, MAX_WRITES_A_MINUTE, TALK_RETENTION_MS, talkOf, timeOf, type Change, type Edited, type Label, type Message,
+  type NewMessage, type NewTalk, type Notes, type Order, type Place, type Posted, type Reference, type Refusal, type Status, type Summary, type Thread, type ThreadEdit,
+  type ThreadMark, type Threads,
 } from "./threads.ts";
 
 const MEMORY = "comm:v1:memory";
+const TALKS = "comm:v1:talks:";
 
 type Fields = Record<string, string>;
 type Answer = [outcome: string, ...details: unknown[]];
@@ -158,12 +162,35 @@ export class RedisThreads implements Threads {
     });
   }
 
-  async post(place: Place, { author, thread, title, body, replyTo, clientMessageId }: NewMessage): Promise<Posted> {
-    const id = thread ?? `t-${randomBytes(16).toString("hex")}`;
+  talks(account: string, limit: number): Promise<Place[]> {
+    return this.#line.ask(async () => {
+      const cut = (await this.#client.time()).getTime() - TALK_RETENTION_MS;
+      const threads = await this.#client.zRange(`${TALKS}${account}`, "+inf", `(${cut}`, { BY: "SCORE", REV: true, LIMIT: { offset: 0, count: limit } });
+      return threads.map(talkOf);
+    });
+  }
+
+  members(talk: Place): Promise<string[]> {
+    return this.#line.ask(async () => (await this.#client.sMembers(`${prefix(talk)}members`)).sort());
+  }
+
+  post(place: Place, message: NewMessage): Promise<Posted> {
+    const { thread, title, body, replyTo } = message;
+    return this.#post(place, thread ?? newThread(), message, [thread, title, body, replyTo], `${prefix(place)}sent:`);
+  }
+
+  startTalk({ members, ...message }: NewTalk): Promise<Posted> {
+    const thread = newThread();
+    // Its number cannot be kept in the talk, for whoever repeats it does not know yet which talk that is.
+    return this.#post(talkOf(thread), thread, { ...message, thread: null, replyTo: null }, [message.title, message.body, ...[...members].sort()], "comm:v1:{talk}:sent:", members);
+  }
+
+  async #post(place: Place, id: string, { author, thread, title, body, replyTo, clientMessageId }: NewMessage, said: (string | null)[], sent: string,
+    members: readonly string[] = []): Promise<Posted> {
     const keys = keysOf(place, id);
     const answer = await this.#write(POST, place, author,
-      [keys.messages, keys.ids, keys.meta, keys.readers, `${prefix(place)}active`, `${prefix(place)}priority`, `${prefix(place)}sent:${author}:${clientMessageId}`],
-      [id, thread === null ? "new" : "", title ?? "", body, replyTo ?? "", digestOf([thread, title, body, replyTo]), keys.seen("")]);
+      [keys.messages, keys.ids, keys.meta, keys.readers, `${prefix(place)}active`, `${prefix(place)}priority`, `${sent}${author}:${clientMessageId}`, `${prefix(place)}members`],
+      [id, thread === null ? "new" : "", title ?? "", body, replyTo ?? "", digestOf(said), keys.seen(""), TALKS, ...members]);
     return answer[0] === "POSTED" ? { outcome: answer[0], thread: answer[1] as string, message: answer[2] as string } : refusalOf(answer);
   }
 
@@ -224,6 +251,10 @@ export class RedisThreads implements Threads {
   async #cut(place: Place): Promise<number> {
     return (await this.#client.time()).getTime() - place.retentionMs;
   }
+}
+
+function newThread(): string {
+  return `t-${randomBytes(16).toString("hex")}`;
 }
 
 function prefix(place: Place): string {

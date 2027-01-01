@@ -35,6 +35,8 @@ DEFAULT_RULES: dict[str, Any] = {
         # Everybody sees what rooms there are, and talks in the public ones.
         {"subject": "*", "actions": ["read"], "scope": "exact", "resource": "data/catalog"},
         {"subject": "*", "actions": ["read", "append"], "scope": "subtree", "resource": "data/market"},
+        # Anybody may begin a private talk; who belongs to which is known to the forum alone.
+        {"subject": "*", "actions": ["read", "append"], "scope": "subtree", "resource": "data/talk"},
     ],
 }
 

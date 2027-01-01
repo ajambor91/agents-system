@@ -7,7 +7,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { createClient } from "redis";
 import { Forwarder } from "../../shared-service/tests/forwarder.ts";
 import { RedisThreads } from "../src/redis-threads.ts";
-import { compareMessages, MAX_BYTES_A_DAY, MAX_REFERENCES, MAX_WRITES_A_MINUTE, rankOf, timeOf, type NewMessage, type Order, type Place, type Posted, type ThreadEdit, type Threads } from "../src/threads.ts";
+import { compareMessages, MAX_BYTES_A_DAY, MAX_REFERENCES, MAX_WRITES_A_MINUTE, rankOf, TALK_RETENTION_MS, talkOf, timeOf, type NewMessage, type Order, type Place, type Posted, type ThreadEdit, type Threads } from "../src/threads.ts";
 import { MemoryThreads } from "./memory-threads.ts";
 
 const url = process.env.TEST_REDIS_URL;
@@ -263,7 +263,37 @@ async function telling(threads: Threads): Promise<void> {
   assert.deepEqual(await threads.changes(place, "0-0", 10), told.slice(2));
 }
 
-const CONTRACT = { talk, "saying again": sayingAgain, order, seeing, expiring, limits, editing, summarizing, referring, telling };
+async function talking(threads: Threads): Promise<void> {
+  const sindri = `sindri-${run}-${count}`;
+  const wish = { author: mimir, title: "Narada", body: "Między nami", clientMessageId: "rozmowa", members: [mimir, hugin] };
+  const started = await threads.startTalk(wish) as { outcome: string; thread: string; message: string };
+  assert.equal(started.outcome, "POSTED");
+  const place = talkOf(started.thread);
+  assert.deepEqual(place, { address: `talk/${started.thread}`, retentionMs: TALK_RETENTION_MS });
+  assert.deepEqual(await threads.members(place), [hugin, mimir].sort());
+  assert.equal((await threads.find(place, started.thread))?.title, "Narada");
+
+  // Its author may repeat it without knowing yet which talk it has become.
+  assert.deepEqual(await threads.startTalk({ ...wish, members: [hugin, mimir] }), started);
+  for (const change of [{ body: "Co innego" }, { members: [mimir, hugin, sindri] }]) assert.deepEqual(await threads.startTalk({ ...wish, ...change }), { outcome: "CONFLICT" });
+  // The number of a message in the talk is another number.
+  await wait(2);
+  assert.notEqual((await say(threads, place, { thread: started.thread, clientMessageId: "rozmowa" })).message, started.message);
+
+  await wait(2);
+  const { thread: later } = await threads.startTalk({ ...wish, clientMessageId: "druga", members: [mimir, sindri] }) as { thread: string };
+  const talksOf = async (account: string, limit = 10) => (await threads.talks(account, limit)).map(({ address }) => address);
+  assert.deepEqual(await talksOf(mimir), [`talk/${later}`, place.address]);
+  await wait(2);
+  await say(threads, place, { thread: started.thread, author: hugin });
+  assert.deepEqual(await talksOf(mimir), [place.address, `talk/${later}`]);
+  assert.deepEqual(await talksOf(mimir, 1), [place.address]);
+  assert.deepEqual([await talksOf(hugin), await talksOf(sindri)], [[place.address], [`talk/${later}`]]);
+  assert.deepEqual(await threads.members(talkOf(`t-${"0".repeat(32)}`)), []);
+  assert.deepEqual(await threads.members(newPlace()), []);
+}
+
+const CONTRACT = { talk, "saying again": sayingAgain, order, seeing, expiring, limits, editing, summarizing, referring, telling, talking };
 for (const [name, check] of Object.entries(CONTRACT)) test(`in memory: ${name}`, () => check(new MemoryThreads()));
 
 let direct: ReturnType<typeof createClient>;
@@ -361,6 +391,20 @@ test("every key has its end, and the marks go with the messages", skip, async ()
   assert.equal(await direct.zCard(keys.find((key) => key.endsWith(":ids"))!), 2);
   await wait(750);
   assert.deepEqual(await keysOf(place.address), []);
+});
+
+test("a private talk and every trace of it have their end", skip, async () => {
+  const before = Date.now();
+  const { thread } = await real.startTalk({ author: mimir, title: null, body: "x", clientMessageId: "koniec", members: [mimir, hugin] }) as { thread: string };
+  await wait(20);
+  await say(real, talkOf(thread), { thread, author: hugin });
+  const keys = [...await keysOf(thread), ...await keysOf(`talks:${mimir}`), ...await keysOf(`talks:${hugin}`), ...await keysOf(`{talk}:sent:${mimir}`)];
+  assert.equal(keys.length, 11 + 3, keys.join("\n"));
+  for (const key of keys) {
+    const end = Number(await direct.sendCommand(["PEXPIRETIME", key]));
+    assert.ok(end >= before + TALK_RETENTION_MS && end <= Date.now() + TALK_RETENTION_MS, key);
+  }
+  assert.equal(await direct.sendCommand(["PEXPIRETIME", keys.find((key) => key.endsWith("members"))!]), await direct.sendCommand(["PEXPIRETIME", `comm:v1:talks:${mimir}`]));
 });
 
 test("one account cannot fill the whole memory in a day", skip, async () => {

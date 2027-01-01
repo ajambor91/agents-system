@@ -10,7 +10,8 @@ import { MemoryThreads } from "./memory-threads.ts";
 
 const directory = process.argv[2]!;
 const files = new OfficeFiles({ publicDirectory: join(directory, "public"), registryDirectory: join(directory, "registry") });
-const forum = new Forum(() => files.rooms(), new MemoryThreads());
-const app = createService({ gate: new Gate("app-comm", files), schema, operations: operations(forum), health: () => ({}) });
+const gate = new Gate("app-comm", files);
+const forum = new Forum(() => files.rooms(), new MemoryThreads(), (account) => gate.knows(account));
+const app = createService({ gate, schema, operations: operations(forum), health: () => ({}) });
 const server = app.listen(0, "127.0.0.1", () => console.log((server.address() as AddressInfo).port));
 process.stdin.resume().on("end", () => process.exit(0));

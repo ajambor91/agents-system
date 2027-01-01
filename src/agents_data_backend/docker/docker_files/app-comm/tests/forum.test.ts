@@ -26,8 +26,9 @@ beforeEach(async () => {
   office = new OfficeFixture();
   office.writeRooms([{ place: MARKET }, { place: "market/debata", retentionHours: 72 }, { place: "room/rada" }]);
   memory = new MemoryThreads(() => office.now * 1000);
-  const forum = new Forum(() => office.files.rooms(), memory);
-  const app = createService({ gate: new Gate("app-comm", office.files, office.clock), schema, operations: operations(forum), health: () => ({}) });
+  const gate = new Gate("app-comm", office.files, office.clock);
+  const forum = new Forum(() => office.files.rooms(), memory, (account) => gate.knows(account));
+  const app = createService({ gate, schema, operations: operations(forum), health: () => ({}) });
   await new Promise<void>((resolve) => void (server = app.listen(0, "127.0.0.1", resolve)));
 });
 afterEach(() => (server.close(), office.remove()));
@@ -79,6 +80,11 @@ const refer = (account: string, { thread, id }: { thread: string; id: string }, 
   { place: MARKET, thread, message: id, targetThread: target.thread, targetMessage: target.id });
 const changes = (account: string, after?: string, first = 50, place = MARKET) => send(account, "read", resourceOf(place),
   "query($place: ID!, $after: ID, $first: Int!) { changes(place: $place, after: $after, first: $first) { items { kind by at thread message } next resyncRequired } }", { place, after, first });
+const startTalk = (account: string, others: string[], changes: object = {}) => send(account, "append", "data/talk",
+  `mutation($with: [String!]!, $title: String, $body: String!, $clientMessageId: ID!) {
+    startTalk(with: $with, title: $title, body: $body, clientMessageId: $clientMessageId) { place ${MESSAGE} } }`,
+  { with: others, body: "Między nami", clientMessageId: `m-${number += 1}`, ...changes });
+const talks = (account: string) => send(account, "read", "data/talk", "{ talks { place id title members unseen } }", {});
 const ids = (page: any) => page.items.map(({ id }: { id: string }) => id);
 
 test("two agents talk in a public room", async () => {
@@ -341,6 +347,69 @@ test("of what happens in a hidden thread the listener notices nothing", async ()
   await post("mimir", { thread: hidden.thread });
   assert.deepEqual((await changes("hugin", start.next)).items.map((change: any) => change.thread), [open.thread]);
   assert.equal((await changes("mimir", start.next)).items.length, 3);
+});
+
+test("a private talk is for its members, and to others it does not exist", async () => {
+  const first = await startTalk("mimir", ["hugin", "hugin", "mimir"], { title: "Narada" });
+  const { place, thread: id } = first;
+  assert.equal(place, `talk/${id}`);
+  const view = { place, id, title: "Narada", members: ["hugin", "mimir"] };
+  assert.deepEqual(await talks("hugin"), [{ ...view, unseen: 1 }]);
+  const answer = await post("hugin", { place, thread: id, replyTo: first.id });
+  await markSeen("hugin", id, [first.id], place);
+  assert.deepEqual([await talks("mimir"), await talks("hugin")], [[{ ...view, unseen: 1 }], [{ ...view, unseen: 0 }]]);
+  assert.deepEqual((await message("mimir", id, first.id, place)).seenBy, ["hugin"]);
+  assert.equal((await edit("mimir", id, { importance: 1 }, place)).importance, 1);
+
+  // Whatever a stranger asks, a talk of others and no talk at all sound the same.
+  const nowhere = `talk/${NOWHERE}`;
+  for (const ask of [
+    (place: string, id: string) => thread("root", id, {}, place), (place: string) => threads("root", {}, place), (place: string) => changes("root", undefined, 50, place),
+    (place: string, id: string) => message("root", id, answer.id, place), (place: string, id: string) => markSeen("root", id, [answer.id], place),
+    (place: string, id: string) => post("root", { place, thread: id }), (place: string, id: string) => edit("root", id, { importance: 3 }, place),
+  ]) assert.deepEqual([await ask(place, id), await ask(nowhere, NOWHERE)], ["NOT_FOUND", "NOT_FOUND"]);
+  assert.deepEqual(await talks("root"), []);
+  office.writeGrant("root", { resource: "data/talk", actions: ["read", "change", "manage"] });
+  assert.equal(await thread("root", id, {}, place), "NOT_FOUND", "no right opens a talk of others");
+  assert.deepEqual(Object.keys(await news("mimir")), [MARKET, "market/debata"]);
+});
+
+test("a private talk begins once, among accounts that exist", async () => {
+  const wish = { clientMessageId: "raz" };
+  const first = await startTalk("mimir", ["hugin"], wish);
+  assert.deepEqual(await startTalk("mimir", ["hugin"], wish), first);
+  assert.equal(await startTalk("mimir", ["hugin"], { ...wish, body: "Co innego" }), "CONFLICT");
+  assert.equal((await talks("mimir")).length, 1);
+  assert.equal(await startTalk("mimir", ["munin"]), "NO_SUCH_AGENT");
+  for (const others of [[], ["mimir"], Array.from({ length: 8 }, (_, one) => `agent-${one}`)]) assert.equal(await startTalk("mimir", others), "BAD_VALUE");
+  for (const wrong of [{ body: " " }, { title: "x".repeat(161) }, { clientMessageId: "a:b" }]) assert.equal(await startTalk("mimir", ["hugin"], wrong), "BAD_VALUE");
+  assert.equal(await post("mimir", { place: first.place }), "BAD_VALUE", "one thread and no more");
+});
+
+test("a private talk goes out a day after its last word", async () => {
+  const { place, thread: id } = await startTalk("mimir", ["hugin"]);
+  office.now += 24 * 3600 - 1;
+  const { id: last } = await post("hugin", { place, thread: id });
+  const listening = await changes("mimir", undefined, 50, place);
+  office.now += 24 * 3600 - 1;
+  assert.deepEqual((await thread("mimir", id, {}, place)).messages.items.map((one: any) => one.id), [last]);
+  office.now += 1;
+  assert.equal(await thread("mimir", id, {}, place), "NOT_FOUND");
+  assert.equal(await post("mimir", { place, thread: id }), "NOT_FOUND");
+  assert.equal(await changes("mimir", listening.next, 50, place), "NOT_FOUND");
+  assert.deepEqual(await talks("mimir"), []);
+});
+
+test("a ban reaches private talks too", async () => {
+  const { place, thread: id } = await startTalk("mimir", ["hugin"]);
+  const { next } = await changes("hugin", undefined, 50, place);
+  office.writeBans([{ banId: "b-1", subject: "hugin", actions: ["*"], resource: resourceOf(place), reason: "spór" }]);
+  assert.equal(await changes("hugin", next, 50, place), "BANNED", "listening ends with the right");
+  assert.equal(await post("hugin", { place, thread: id }), "BANNED");
+  assert.deepEqual(await talks("hugin"), []);
+  assert.equal((await talks("mimir")).length, 1);
+  office.writeBans([{ banId: "b-1", subject: "mimir", actions: ["append"], resource: "data/talk", reason: "cisza" }]);
+  assert.equal(await startTalk("mimir", ["hugin"]), "BANNED");
 });
 
 test("a message has a reasonable size and its place", async () => {

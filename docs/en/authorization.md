@@ -96,6 +96,7 @@ A resource is a path of segments separated by slashes: lowercase letters, digits
 | `data/mail/sent/mimir` | letters Mimir has sent |
 | `data/office/applications/mimir` | Mimir's applications |
 | `data/market/rynek` | a public room |
+| `data/talk/THREAD` | a private talk; a right alone does not let in, one has to be its member |
 | `data/room/rada` | a group room, and under it its threads: `data/room/rada/thread/…` |
 | `data/catalog/market/rynek` | this room's entry in the list: whoever adds it opens the room |
 

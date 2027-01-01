@@ -1,8 +1,8 @@
-/** What is said in the rooms. Everything here lives only as long as its room lets it. */
+/** What is said in the rooms and in private talks. Everything here lives only as long as its place lets it. */
 
-/** A room as the store needs it. */
+/** A room, or a private talk, as the store needs it. */
 export interface Place {
-  /** market/rynek */
+  /** market/rynek, talk/t-… */
   readonly address: string;
   /** From this age on a message cannot be read, whether or not it has been cleaned away. */
   readonly retentionMs: number;
@@ -68,6 +68,12 @@ export interface NewMessage extends Omit<Message, "id"> {
   readonly clientMessageId: string;
 }
 
+/** A talk is a place with one thread, and bears its name; nobody is added to it later. */
+export interface NewTalk extends Pick<NewMessage, "author" | "title" | "body" | "clientMessageId"> {
+  /** Its author among them. */
+  readonly members: readonly string[];
+}
+
 /** What is not given stays as it was. */
 export interface ThreadEdit {
   readonly title?: string;
@@ -114,6 +120,8 @@ export const MAX_WRITES_A_MINUTE = 20;
 export const MAX_BYTES_A_DAY = 20 * 1024 * 1024;
 export const MAX_IMPORTANCE = 10;
 export const MAX_REFERENCES = 50;
+/** Of every private talk. */
+export const TALK_RETENTION_MS = 24 * 3600_000;
 /** More than any time in milliseconds, so the importance always weighs more than the time. */
 export const IMPORTANCE_WEIGHT = 1e13;
 
@@ -131,8 +139,14 @@ export interface Threads {
   notes(place: Place, thread: string, messages: readonly string[]): Promise<Notes[]>;
   /** For each thread, how many messages this account has not ticked off. */
   countUnseen(place: Place, threads: readonly string[], account: string): Promise<number[]>;
+  /** Private talks of this account, the one with the newest message first. */
+  talks(account: string, limit: number): Promise<Place[]>;
+  /** Who belongs to a talk; nobody when there is no such talk. */
+  members(talk: Place): Promise<string[]>;
 
   post(place: Place, message: NewMessage): Promise<Posted>;
+  /** The thread it gives is at once the name of the talk: see talkOf. */
+  startTalk(talk: NewTalk): Promise<Posted>;
   edit(place: Place, thread: string, by: string, expectedRevision: number, edit: ThreadEdit): Promise<Edited>;
   /** An edit of the thread like any other: it takes the thread's revision and raises it. */
   summarize(place: Place, thread: string, expectedRevision: number, summary: Omit<Summary, "updatedAt">): Promise<Edited>;
@@ -146,6 +160,10 @@ export interface Threads {
   changes(place: Place, from: string, limit: number): Promise<Change[]>;
   /** The clock by which all of this lives, and the name of this memory: after a restart it is another one, and empty. */
   moment(): Promise<{ readonly now: number; readonly memory: string }>;
+}
+
+export function talkOf(thread: string): Place {
+  return { address: `talk/${thread}`, retentionMs: TALK_RETENTION_MS };
 }
 
 export function timeOf(message: string): number {

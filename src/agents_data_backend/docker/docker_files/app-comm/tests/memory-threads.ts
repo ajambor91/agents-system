@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
-  compareMessages, MAX_BYTES_A_DAY, MAX_REFERENCES, MAX_WRITES_A_MINUTE, rankOf, timeOf, type Change, type ChangeKind, type Edited, type Label, type Message,
-  type NewMessage, type Notes, type Order, type Place, type Posted, type Reference, type Refusal, type Summary, type Thread, type ThreadEdit, type ThreadMark, type Threads,
+  compareMessages, MAX_BYTES_A_DAY, MAX_REFERENCES, MAX_WRITES_A_MINUTE, rankOf, talkOf, timeOf, type Change, type ChangeKind, type Edited, type Label, type Message,
+  type NewMessage, type NewTalk, type Notes, type Order, type Place, type Posted, type Reference, type Refusal, type Summary, type Thread, type ThreadEdit,
+  type ThreadMark, type Threads,
 } from "../src/threads.ts";
 
 interface Kept {
@@ -13,6 +14,8 @@ interface Kept {
 }
 
 interface KeptPlace {
+  /** Empty in a room. */
+  readonly members: string[];
   readonly threads: Map<string, Kept>;
   readonly changes: Change[];
 }
@@ -85,12 +88,33 @@ export class MemoryThreads implements Threads {
     return Promise.all(threads.map(async (thread) => (await this.unseenMessages(place, thread, account, Infinity)).length));
   }
 
-  async post(place: Place, { clientMessageId, ...message }: NewMessage): Promise<Posted> {
+  async talks(account: string, limit: number): Promise<Place[]> {
+    const talks = [...this.#places.values()].filter(({ members }) => members.includes(account)).flatMap(({ threads }) => [...threads.values()].map(({ thread }) => thread));
+    return talks.filter(({ id, lastMessage }) => this.#lives(talkOf(id), lastMessage))
+      .sort((one, other) => compareMessages(other.lastMessage, one.lastMessage)).slice(0, limit).map(({ id }) => talkOf(id));
+  }
+
+  async members(talk: Place): Promise<string[]> {
+    const { members, threads } = this.#place(talk);
+    return [...threads.values()].some(({ thread }) => this.#lives(talk, thread.lastMessage)) ? [...members].sort() : [];
+  }
+
+  async post(place: Place, message: NewMessage): Promise<Posted> {
+    return this.#post(place, newThread(), message, place.address);
+  }
+
+  async startTalk({ members, ...message }: NewTalk): Promise<Posted> {
+    const thread = newThread();
+    return this.#post(talkOf(thread), thread, { ...message, thread: null, replyTo: null }, "talk", [...members].sort());
+  }
+
+  async #post(place: Place, newThread: string, { clientMessageId, ...message }: NewMessage, numbers: string, members: readonly string[] = []): Promise<Posted> {
     const { author, title, body, replyTo } = message;
-    const number = `${place.address} ${author} ${clientMessageId}`;
+    const number = `${numbers} ${author} ${clientMessageId}`;
+    const content = JSON.stringify([message, members]);
     const sent = this.#sent.get(number);
     if (sent !== undefined && this.#lives(place, sent.message)) {
-      return sent.content === JSON.stringify(message) ? { outcome: "POSTED", thread: sent.thread, message: sent.message } : { outcome: "CONFLICT" };
+      return sent.content === content ? { outcome: "POSTED", thread: sent.thread, message: sent.message } : { outcome: "CONFLICT" };
     }
     const standing = message.thread === null ? null : await this.find(place, message.thread);
     if (message.thread !== null && standing === null) return { outcome: "NO_THREAD" };
@@ -100,7 +124,8 @@ export class MemoryThreads implements Threads {
     if (refusal !== null) return refusal;
 
     const id = this.#nextId();
-    const thread = message.thread ?? `t-${randomUUID().replaceAll("-", "")}`;
+    const thread = message.thread ?? newThread;
+    this.#place(place).members.push(...members);
     const kept: Kept = this.#place(place).threads.get(thread) ?? {
       thread: { id: thread, title, owner: author, createdAt: timeOf(id), lastMessage: id, status: "OPEN", importance: 0, revision: 0 },
       summary: null, messages: [], seen: new Map(), notes: new Map(),
@@ -109,7 +134,7 @@ export class MemoryThreads implements Threads {
     kept.thread = { ...kept.thread, lastMessage: id };
     kept.messages.push({ id, author, body, replyTo });
     kept.seen.set(author, (kept.seen.get(author) ?? new Set()).add(id));
-    this.#sent.set(number, { content: JSON.stringify(message), thread, message: id });
+    this.#sent.set(number, { content, thread, message: id });
     this.#tell(place, "POSTED", author, thread, id);
     return { outcome: "POSTED", thread, message: id };
   }
@@ -204,7 +229,7 @@ export class MemoryThreads implements Threads {
   }
 
   #place({ address }: Place): KeptPlace {
-    const place = this.#places.get(address) ?? { threads: new Map<string, Kept>(), changes: [] };
+    const place = this.#places.get(address) ?? { members: [], threads: new Map<string, Kept>(), changes: [] };
     this.#places.set(address, place);
     return place;
   }
@@ -212,6 +237,10 @@ export class MemoryThreads implements Threads {
   #lives(place: Place, message: string): boolean {
     return timeOf(message) > this.#clock() - place.retentionMs;
   }
+}
+
+function newThread(): string {
+  return `t-${randomUUID().replaceAll("-", "")}`;
 }
 
 function highestFirst(one: ThreadMark, other: ThreadMark): number {

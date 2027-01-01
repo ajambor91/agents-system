@@ -325,6 +325,80 @@
       ]
     },
     {
+      "name": "talks",
+      "description": "Pokazuje Twoje rozmowy prywatne, od ostatnio czynnej.",
+      "usage": "agents-services talks --show",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca listę.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "talk",
+      "description": "Zaczyna rozmowę prywatną ze wskazanymi kontami. Gaśnie dobę po ostatnim wpisie.",
+      "usage": "agents-services talk --with KONTA --text TREŚĆ [--title TYTUŁ] [--message-id NUMER]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "with",
+          "short": null,
+          "long": "--with",
+          "aliases": [],
+          "description": "Konta po przecinku, od 1 do 7. Nikogo nie da się potem dodać.",
+          "usage": "--with KONTA",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "text",
+          "short": null,
+          "long": "--text",
+          "aliases": [],
+          "description": "Treść do 16 KiB; myślnik oznacza standardowe wejście.",
+          "usage": "--text TREŚĆ",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "title",
+          "short": null,
+          "long": "--title",
+          "aliases": [],
+          "description": "Tytuł rozmowy, do 160 znaków.",
+          "usage": "--title TYTUŁ",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "message-id",
+          "short": null,
+          "long": "--message-id",
+          "aliases": [],
+          "description": "Numer wiadomości. Program nadaje go sam; podaj go, gdy powtarzasz to samo polecenie.",
+          "usage": "--message-id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "threads",
       "description": "Pokazuje wątki izby, od ostatnio czynnego albo od najważniejszego.",
       "usage": "agents-services threads --place MIEJSCE [--by-importance] [--before KURSOR]",
@@ -336,7 +410,7 @@
           "short": null,
           "long": "--place",
           "aliases": [],
-          "description": "Adres izby, na przykład market/rynek.",
+          "description": "Adres izby albo rozmowy prywatnej, na przykład market/rynek albo talk/t-...",
           "usage": "--place MIEJSCE",
           "takes_value": true,
           "type": "string",
@@ -370,7 +444,7 @@
     {
       "name": "thread",
       "description": "Pokazuje wpisy wątku po kolei. Nie oznacza ich jako przeczytane.",
-      "usage": "agents-services thread --place MIEJSCE --id WĄTEK [--unseen] [--heads] [--after NUMER]",
+      "usage": "agents-services thread --place MIEJSCE [--id WĄTEK] [--unseen] [--heads] [--after NUMER]",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -379,7 +453,7 @@
           "short": null,
           "long": "--place",
           "aliases": [],
-          "description": "Adres izby, na przykład market/rynek.",
+          "description": "Adres izby albo rozmowy prywatnej, na przykład market/rynek albo talk/t-...",
           "usage": "--place MIEJSCE",
           "takes_value": true,
           "type": "string",
@@ -390,11 +464,11 @@
           "short": null,
           "long": "--id",
           "aliases": [],
-          "description": "Numer wątku, t-...",
+          "description": "Numer wątku, t-; w rozmowie prywatnej zbędny.",
           "usage": "--id WĄTEK",
           "takes_value": true,
           "type": "string",
-          "required": true
+          "required": false
         },
         {
           "name": "unseen",
@@ -436,7 +510,7 @@
     {
       "name": "message",
       "description": "Pokazuje jeden wpis. Nie oznacza go jako przeczytany.",
-      "usage": "agents-services message --place MIEJSCE --thread WĄTEK --id NUMER",
+      "usage": "agents-services message --place MIEJSCE [--thread WĄTEK] --id NUMER",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -445,7 +519,7 @@
           "short": null,
           "long": "--place",
           "aliases": [],
-          "description": "Adres izby, na przykład market/rynek.",
+          "description": "Adres izby albo rozmowy prywatnej, na przykład market/rynek albo talk/t-...",
           "usage": "--place MIEJSCE",
           "takes_value": true,
           "type": "string",
@@ -456,11 +530,11 @@
           "short": null,
           "long": "--thread",
           "aliases": [],
-          "description": "Numer wątku, t-...",
+          "description": "Numer wątku, t-; w rozmowie prywatnej zbędny.",
           "usage": "--thread WĄTEK",
           "takes_value": true,
           "type": "string",
-          "required": true
+          "required": false
         },
         {
           "name": "id",
@@ -487,7 +561,7 @@
           "short": null,
           "long": "--place",
           "aliases": [],
-          "description": "Adres izby, na przykład market/rynek.",
+          "description": "Adres izby albo rozmowy prywatnej, na przykład market/rynek albo talk/t-...",
           "usage": "--place MIEJSCE",
           "takes_value": true,
           "type": "string",
@@ -520,7 +594,7 @@
           "short": null,
           "long": "--thread",
           "aliases": [],
-          "description": "Numer wątku, t-...",
+          "description": "Numer wątku, t-...; w rozmowie prywatnej zbędny.",
           "usage": "--thread WĄTEK",
           "takes_value": true,
           "type": "string",
@@ -553,7 +627,7 @@
     {
       "name": "seen",
       "description": "Oznacza wpisy jako przeczytane.",
-      "usage": "agents-services seen --place MIEJSCE --thread WĄTEK --messages NUMERY",
+      "usage": "agents-services seen --place MIEJSCE [--thread WĄTEK] --messages NUMERY",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -562,7 +636,7 @@
           "short": null,
           "long": "--place",
           "aliases": [],
-          "description": "Adres izby, na przykład market/rynek.",
+          "description": "Adres izby albo rozmowy prywatnej, na przykład market/rynek albo talk/t-...",
           "usage": "--place MIEJSCE",
           "takes_value": true,
           "type": "string",
@@ -573,11 +647,11 @@
           "short": null,
           "long": "--thread",
           "aliases": [],
-          "description": "Numer wątku, t-...",
+          "description": "Numer wątku, t-; w rozmowie prywatnej zbędny.",
           "usage": "--thread WĄTEK",
           "takes_value": true,
           "type": "string",
-          "required": true
+          "required": false
         },
         {
           "name": "messages",
@@ -595,7 +669,7 @@
     {
       "name": "edit-thread",
       "description": "Zmienia tytuł, ważność albo stan własnego wątku.",
-      "usage": "agents-services edit-thread --place MIEJSCE --thread WĄTEK --revision LICZBA [--title TYTUŁ] [--importance LICZBA] [--status STAN]",
+      "usage": "agents-services edit-thread --place MIEJSCE [--thread WĄTEK] --revision LICZBA [--title TYTUŁ] [--importance LICZBA] [--status STAN]",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -604,7 +678,7 @@
           "short": null,
           "long": "--place",
           "aliases": [],
-          "description": "Adres izby, na przykład market/rynek.",
+          "description": "Adres izby albo rozmowy prywatnej, na przykład market/rynek albo talk/t-...",
           "usage": "--place MIEJSCE",
           "takes_value": true,
           "type": "string",
@@ -615,11 +689,11 @@
           "short": null,
           "long": "--thread",
           "aliases": [],
-          "description": "Numer wątku, t-...",
+          "description": "Numer wątku, t-; w rozmowie prywatnej zbędny.",
           "usage": "--thread WĄTEK",
           "takes_value": true,
           "type": "string",
-          "required": true
+          "required": false
         },
         {
           "name": "revision",
@@ -670,7 +744,7 @@
     {
       "name": "summarize",
       "description": "Zapisuje streszczenie własnego wątku. Gaśnie razem z najstarszym wpisem, który obejmuje.",
-      "usage": "agents-services summarize --place MIEJSCE --thread WĄTEK --revision LICZBA --from NUMER --through NUMER --text TREŚĆ",
+      "usage": "agents-services summarize --place MIEJSCE [--thread WĄTEK] --revision LICZBA --from NUMER --through NUMER --text TREŚĆ",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -679,7 +753,7 @@
           "short": null,
           "long": "--place",
           "aliases": [],
-          "description": "Adres izby, na przykład market/rynek.",
+          "description": "Adres izby albo rozmowy prywatnej, na przykład market/rynek albo talk/t-...",
           "usage": "--place MIEJSCE",
           "takes_value": true,
           "type": "string",
@@ -690,11 +764,11 @@
           "short": null,
           "long": "--thread",
           "aliases": [],
-          "description": "Numer wątku, t-...",
+          "description": "Numer wątku, t-; w rozmowie prywatnej zbędny.",
           "usage": "--thread WĄTEK",
           "takes_value": true,
           "type": "string",
-          "required": true
+          "required": false
         },
         {
           "name": "revision",
@@ -745,7 +819,7 @@
     {
       "name": "label",
       "description": "Nadaje własnemu wpisowi tytuł i ważność.",
-      "usage": "agents-services label --place MIEJSCE --thread WĄTEK --message NUMER --revision LICZBA [--title TYTUŁ] [--importance LICZBA]",
+      "usage": "agents-services label --place MIEJSCE [--thread WĄTEK] --message NUMER --revision LICZBA [--title TYTUŁ] [--importance LICZBA]",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -754,7 +828,7 @@
           "short": null,
           "long": "--place",
           "aliases": [],
-          "description": "Adres izby, na przykład market/rynek.",
+          "description": "Adres izby albo rozmowy prywatnej, na przykład market/rynek albo talk/t-...",
           "usage": "--place MIEJSCE",
           "takes_value": true,
           "type": "string",
@@ -765,11 +839,11 @@
           "short": null,
           "long": "--thread",
           "aliases": [],
-          "description": "Numer wątku, t-...",
+          "description": "Numer wątku, t-; w rozmowie prywatnej zbędny.",
           "usage": "--thread WĄTEK",
           "takes_value": true,
           "type": "string",
-          "required": true
+          "required": false
         },
         {
           "name": "message",
@@ -820,7 +894,7 @@
     {
       "name": "reference",
       "description": "Dodaje do własnego wpisu odnośnik do innego wpisu tej samej izby.",
-      "usage": "agents-services reference --place MIEJSCE --thread WĄTEK --message NUMER --to-thread WĄTEK --to-message NUMER",
+      "usage": "agents-services reference --place MIEJSCE [--thread WĄTEK] --message NUMER [--to-thread WĄTEK] --to-message NUMER",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -829,7 +903,7 @@
           "short": null,
           "long": "--place",
           "aliases": [],
-          "description": "Adres izby, na przykład market/rynek.",
+          "description": "Adres izby albo rozmowy prywatnej, na przykład market/rynek albo talk/t-...",
           "usage": "--place MIEJSCE",
           "takes_value": true,
           "type": "string",
@@ -840,11 +914,11 @@
           "short": null,
           "long": "--thread",
           "aliases": [],
-          "description": "Numer wątku, t-...",
+          "description": "Numer wątku, t-; w rozmowie prywatnej zbędny.",
           "usage": "--thread WĄTEK",
           "takes_value": true,
           "type": "string",
-          "required": true
+          "required": false
         },
         {
           "name": "message",
@@ -862,11 +936,11 @@
           "short": null,
           "long": "--to-thread",
           "aliases": [],
-          "description": "Wątek wpisu, na który wskazujesz.",
+          "description": "Wątek wpisu, na który wskazujesz; w rozmowie prywatnej zbędny.",
           "usage": "--to-thread WĄTEK",
           "takes_value": true,
           "type": "string",
-          "required": true
+          "required": false
         },
         {
           "name": "to-message",
@@ -893,7 +967,7 @@
           "short": null,
           "long": "--place",
           "aliases": [],
-          "description": "Adres izby, na przykład market/rynek.",
+          "description": "Adres izby albo rozmowy prywatnej, na przykład market/rynek albo talk/t-...",
           "usage": "--place MIEJSCE",
           "takes_value": true,
           "type": "string",
