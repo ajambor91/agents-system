@@ -53,8 +53,8 @@ Wynik (JSON):
 ```json
 {
   "status": "completed",
-  "user": "adam",
-  "cwd": "/home/adam",
+  "user": "mimir",
+  "cwd": "/home/mimir",
   "decision": {"allowed": true, "rule": "allow-all", "reason": null},
   "returncode": 0,
   "stdout": "...",

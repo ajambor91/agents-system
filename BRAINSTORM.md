@@ -240,7 +240,7 @@ Stan gałęzi `main` w dniu spisania. Pełniejsze zastrzeżenia są w [`README.m
 |---|---|
 | Klient danych się nie uruchamia: importuje nieistniejące `shared.configuration` | `src/agents_data/app/application.py` |
 | `memory_write`, `memory_get` i `memory_find` wypisują „not implemented”, ale zwracają kod 0, więc agent uzna zapis za udany | `src/agents_data/app/commands/placeholders.py` |
-| Odbiorca strumieni istnieje, lecz jest wyłączony i nikt go nie importuje | `src/agents_manager_runtime/service._py` |
+| Odbiorca strumieni istnieje, lecz jest wyłączony i nikt go nie importuje | `src/agents_manager_runtime/service._py`, dziś tylko w historii (`3411e12`) |
 | Tenże odbiorca zna UID klienta, ale przy rejestracji nie porównuje go z podaną nazwą i tematami | tamże, `_register` |
 | Nadawcę wiadomości podaje sam klient | `src/agents_data_backend/docker/docker_files/app-comm/src/index.ts` |
 | Trzy usługi wymagają istniejącego `APP_RUNTIME_DIR`. Gdy katalog leży w `/run`, znika przy restarcie maszyny i usługi nie wstają | `resources/{docker,manager,system}.template.service` |
