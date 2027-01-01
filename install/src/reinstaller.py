@@ -8,10 +8,9 @@ from typing import Any
 from .parent import InstallerParent
 from .enums import InstallerMode
 from .installer import Installer
-from .consts import ENVIRONMENT_FILE
 from .shared.lifecycle import (
     validate_dev_runtime_stopped,
-    require_root, configuration_from_journal, read_environment,
+    require_root, configuration_from_journal, read_installed_environment,
     validate_owned_installation, validate_environment_identity, managed_commands, previous_journal,
 )
 from .shared import absolute
@@ -32,13 +31,13 @@ class Reinstaller(InstallerParent):
                                                    require_source=not arguments.source and own_source is None)
         validate_owned_installation(configuration, run_root=self.installer.run_root)
         managed_commands(previous, configuration)
-        document = read_environment(configuration.config_dir / ENVIRONMENT_FILE)
-        validate_environment_identity(document, configuration)
-        validate_dev_runtime_stopped(document, configuration)
         if arguments.source:
             configuration = replace(configuration, package_dir=absolute(arguments.source, 'SOURCE', must_exist=True))
         elif own_source is not None:
             configuration = replace(configuration, package_dir=own_source)
+        document = read_installed_environment(configuration, configuration.package_dir)
+        validate_environment_identity(document, configuration)
+        validate_dev_runtime_stopped(document, configuration)
         self.installer.package_dir = configuration.package_dir
         self.installer._validate_sources(configuration.mode)
         return self.installer.install_configuration(

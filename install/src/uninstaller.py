@@ -16,7 +16,7 @@ from .journal import InstallJournal
 from .shared.lifecycle import (
     validate_dev_runtime_stopped,
     configuration_from_journal, lifecycle_journal_configuration, managed_commands,
-    read_environment, require_root, safe_managed_path, transaction,
+    read_installed_environment, require_root, safe_managed_path, transaction,
     validate_environment_identity, validate_owned_installation, validate_managed_unit, validate_owned_directory,
     previous_journal,
 )
@@ -40,7 +40,7 @@ class Uninstaller(InstallerParent):
             return {'status': 'already-uninstalled', 'journal': str(previous.root)}
         configuration = configuration_from_journal(previous, verbose=arguments.verbose, require_source=False)
         validate_owned_installation(configuration, run_root=self.installer.run_root)
-        document = read_environment(configuration.config_dir / ENVIRONMENT_FILE)
+        document = read_installed_environment(configuration, self.installer.package_dir)
         validate_environment_identity(document, configuration)
         validate_dev_runtime_stopped(document, configuration)
         commands = managed_commands(previous, configuration)

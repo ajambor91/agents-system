@@ -357,6 +357,36 @@ class LifecycleTests(InstalledCase):
         state = json.loads((Path(result['journal']) / 'journal.json').read_text())
         self.assertEqual(state['outputs']['status'], 'reinstalled')
 
+    def forget(self, *names, **changes):
+        """The settings as an older release left them: without some, and with values of somebody's own."""
+        path = self.config.config_dir / 'app_env.json'
+        document = json.loads(path.read_text())
+        document['variables'] = [{**item, 'value': changes.get(item['name'], item['value'])} for item in document['variables'] if item['name'] not in names]
+        path.write_text(json.dumps(document))
+
+    def test_an_update_brings_the_settings_an_older_installation_lacks(self):
+        directory = self.environment_value('DATA_OFFICE_DIR')
+        self.forget('DATA_SERVICE_URL', 'DATA_OFFICE_DIR', MAX_MESSAGE_BYTES_BASE='2048')
+        with patch.object(self.installer, '_prepare_account', return_value=(os.getuid(), os.getgid())):
+            result = Reinstaller(installer=self.installer).execute(self.arguments(InstallerMode.REINSTALL))
+        self.assertEqual(result['status'], 'reinstalled')
+        self.assertEqual(self.environment_value('DATA_SERVICE_URL'), 'http://127.0.0.1:3000')
+        self.assertEqual(self.environment_value('DATA_OFFICE_DIR'), directory, 'a value may refer to other settings')
+        self.assertEqual(self.environment_value('MAX_MESSAGE_BYTES_BASE'), '2048', 'what somebody has set stays')
+        self.assertIn('DATA_SERVICE_URL', (self.config.install_dir / 'src/lib/configuration/configuration.py').read_text())
+
+    def test_an_older_installation_can_be_removed_with_newer_code(self):
+        self.forget('DATA_SERVICE_URL')
+        self.assertEqual(Uninstaller(installer=self.installer).execute(self.arguments(InstallerMode.UNINSTALL))['status'], 'uninstalled')
+
+    def test_settings_given_by_hand_must_be_complete(self):
+        document = json.loads(self.new_environment().read_text())
+        document['variables'] = [item for item in document['variables'] if item['name'] != 'DATA_SERVICE_URL']
+        path = self.base / 'incomplete.json'
+        path.write_text(json.dumps(document))
+        with self.assertRaisesRegex(InstallationError, 'DATA_SERVICE_URL'):
+            Reconfigure(installer=self.installer).execute(self.arguments(InstallerMode.RECONFIGURE, '--envs', str(path)))
+
     def test_uninstall_preserves_data_and_rollback_restores_app(self):
         data = self.config.data_dir / 'keep.txt'
         data.write_text('saved')

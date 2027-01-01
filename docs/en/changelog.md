@@ -16,6 +16,7 @@ After updating, reinstall the system and recreate the containers, see [Updating]
 ### Fixed
 
 - A letter repeated after a broken connection does not arrive twice, see [When the outcome is unknown](services.md#when-the-outcome-is-unknown).
+- An update brings the settings that an older installation does not have. Before, a version with a new setting could not have been installed over an older one.
 - Many long letters no longer block a box. A list carries no texts, so it always fits in an answer.
 
 ### Added

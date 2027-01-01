@@ -5,6 +5,7 @@ from dataclasses import fields, replace
 import json
 import os
 from pathlib import Path
+import re
 from typing import Any, Callable
 
 from ..consts import (
@@ -17,6 +18,10 @@ from ..errors import InstallationError
 from ..models import Account, InstallConfiguration
 from .runtime_directories import validate_runtime_directory
 from .shared import absolute, is_below
+
+
+ENVIRONMENT_TEMPLATE = Path("resources/app_env.template.json")
+SETTING_REFERENCE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")
 
 
 def require_root(effective_uid: int) -> None:
@@ -48,6 +53,31 @@ def validate_environment(document: dict[str, Any]) -> None:
 
 
 def read_environment(raw_path: str | Path) -> dict[str, Any]:
+    document = _read_settings(raw_path)
+    validate_environment(document)
+    return document
+
+
+def read_installed_environment(configuration: InstallConfiguration, package_dir: Path) -> dict[str, Any]:
+    """Settings of the installed system. It may be older than the release in package_dir:
+    a setting it does not have yet comes with the value a new installation gives it.
+    """
+    document = _read_settings(configuration.config_dir / ENVIRONMENT_FILE)
+    template = package_dir / ENVIRONMENT_TEMPLATE
+    if template.is_file():
+        try:
+            values = environment_values(document)
+            for setting in _read_settings(template)['variables']:
+                if setting['name'] not in values:
+                    values[setting['name']] = SETTING_REFERENCE.sub(lambda found: values[found[1]], setting['value'])
+                    document['variables'].append({**setting, 'value': values[setting['name']]})
+        except (KeyError, TypeError) as exc:
+            raise InstallationError(f"Nie można uzupełnić ustawień o nowe: {exc!r}") from exc
+    validate_environment(document)
+    return document
+
+
+def _read_settings(raw_path: str | Path) -> Any:
     path = absolute(str(raw_path), 'ENVS')
     if not path.is_file():
         raise InstallationError(f"Brak zwykłego pliku konfiguracji: {path}")
@@ -55,7 +85,6 @@ def read_environment(raw_path: str | Path) -> dict[str, Any]:
         document = json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError) as exc:
         raise InstallationError(f"Nie można odczytać konfiguracji {path}: {exc}") from exc
-    validate_environment(document)
     return document
 
 
@@ -141,7 +170,7 @@ def active_installation(installer: Any, *, verbose: bool = False) -> tuple[Insta
     if configuration.mode != 'system':
         raise InstallationError("Kopie zapasowe działają tylko w trybie system")
     validate_owned_installation(configuration, run_root=installer.run_root)
-    document = read_environment(configuration.config_dir / ENVIRONMENT_FILE)
+    document = read_installed_environment(configuration, installer.package_dir)
     validate_environment_identity(document, configuration)
     return configuration, environment_values(document)
 

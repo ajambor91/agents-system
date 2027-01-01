@@ -16,6 +16,7 @@ Po aktualizacji przeinstaluj system i odtwórz kontenery, zob. [Aktualizacja](in
 ### Naprawione
 
 - List powtórzony po zerwanym połączeniu nie przychodzi drugi raz, zob. [Gdy wynik jest nieznany](services.md#gdy-wynik-jest-nieznany).
+- Aktualizacja dokłada ustawienia, których starsza instalacja nie ma. Wcześniej wersja z nowym ustawieniem nie dałaby się zainstalować na starszej.
 - Wiele długich listów nie blokuje już skrzynki. Spis nie niesie treści, więc zawsze mieści się w odpowiedzi.
 
 ### Nowe

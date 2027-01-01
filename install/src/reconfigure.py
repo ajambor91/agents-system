@@ -10,11 +10,11 @@ from .parent import InstallerParent
 from .enums import InstallerMode
 from .installer import Installer
 from .journal import InstallJournal
-from .consts import ENVIRONMENT_FILE, RUNTIME_UNIT_JOURNAL_KEYS
+from .consts import RUNTIME_UNIT_JOURNAL_KEYS
 from .shared.lifecycle import (
     validate_dev_runtime_stopped,
     configuration_from_journal, environment_values, lifecycle_journal_configuration,
-    read_environment, require_root, transaction, validate_environment_identity,
+    read_environment, read_installed_environment, require_root, transaction, validate_environment_identity,
     validate_owned_installation, validate_managed_unit, previous_journal,
 )
 
@@ -33,7 +33,7 @@ class Reconfigure(InstallerParent):
         previous = previous_journal(arguments, self.installer.app_name)
         configuration = configuration_from_journal(previous, verbose=arguments.verbose)
         validate_owned_installation(configuration, run_root=self.installer.run_root)
-        current = read_environment(configuration.config_dir / ENVIRONMENT_FILE)
+        current = read_installed_environment(configuration, self.installer.package_dir)
         validate_environment_identity(document, configuration, previous=current)
         validate_dev_runtime_stopped(current, configuration)
         configuration = replace(configuration, bash_source=environment_values(document)['BASH_SOURCE'])
