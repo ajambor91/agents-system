@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
+import { gzipSync } from "node:zlib";
 import { ConfigurationInvalid, Gate } from "shared-auth";
 import { OfficeFixture } from "../../auth/tests/office-fixture.ts";
 import { createService, OperationError, type Operations } from "../src/index.ts";
@@ -61,6 +62,17 @@ test("the resource comes from the arguments, whatever the seal says", async () =
   assert.equal((await send("append", "data/room/sejm", NOTE, { room: "sejm/../jarmark", text: "x" })).code, "BODY_MISMATCH");
   assert.equal((await send("append", "data/room/sejm", NOTE, { room: "sejm", text: "x" }, "hugin")).code, "NO_RIGHT");
   assert.deepEqual(done, []);
+});
+
+test("a packed body is refused before anybody unpacks it", async () => {
+  const body = JSON.stringify({ query: NOTE, variables: { room: "sejm", text: "x" } });
+  const headers = { "x-agents-seal": office.request("mimir", "app-comm", "append", "data/room/sejm", body), "content-encoding": "gzip" };
+  for (const packed of [gzipSync(body), Buffer.concat([gzipSync(body), Buffer.alloc(200_000, "x")])]) {
+    const response = await fetch(`${url}/graphql`, { method: "POST", headers, body: packed, signal: AbortSignal.timeout(2000) });
+    assert.deepEqual([response.status, (await response.json() as any).errors[0].extensions.code], [415, "BAD_REQUEST"]);
+  }
+  assert.deepEqual(done, []);
+  assert.equal((await send("append", "data/room/sejm", NOTE, { room: "sejm", text: "Czołem" })).status, 200);
 });
 
 test("without a good seal nothing is even read", async () => {

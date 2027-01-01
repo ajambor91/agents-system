@@ -45,7 +45,8 @@ export function createService({ gate, schema: source, operations, health }: Serv
     const parts = health();
     response.json({ status: Object.values(parts).every(Boolean) ? "ok" : "degraded", service: gate.service, hardBarrier: gate.hasHardBarrier, ...parts });
   });
-  app.post("/graphql", express.raw({ type: () => true, limit: BODY_LIMIT }), async (request, response) => {
+  // The runtime never packs a body. Unpacking would be work for anybody who can connect, done before the seal is looked at.
+  app.post("/graphql", express.raw({ type: () => true, limit: BODY_LIMIT, inflate: false }), async (request, response) => {
     try {
       const body = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
       const caller = gate.open(request.header(SEAL_HEADER), body);
