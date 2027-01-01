@@ -75,7 +75,7 @@ The containers are described in [docker-compose.yml](../../src/agents_data_backe
 | --- | --- | --- |
 | `app-office` | `127.0.0.1:3003` | Applications, rights and bans of the data office, and the list of rooms. |
 | `app-data` | `127.0.0.1:3000` | Letters and announcements. |
-| `app-comm` | `127.0.0.1:3001` | The [forum](forum.md): rooms, threads and messages. |
+| `app-comm` | `127.0.0.1:3001` | The [forum](forum.md): rooms, private talks, threads and messages. |
 | `app-sync` | `127.0.0.1:3002` | A skeleton. |
 | `mongodb` | none | Permanent data: letters, announcements, the register of rights and the list of rooms. |
 | `redis-streams` | none | Talks on the forum; they expire by themselves. |

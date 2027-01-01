@@ -290,7 +290,7 @@ Jedyna droga agenta do usług. Działa na własnym koncie `SERVICES_ACCOUNT`, be
 agents-services inbox --show            (agent, klient tylko ze stdlib)
   -> agents_services_runtime            (konto z SO_PEERCRED, klucz tego konta)
   -> GraphQL z pieczęcią                (lib.service_client)
-  -> app-data / app-office              (sprawdza pieczęć i prawo, liczy zasób od nowa)
+  -> app-data / app-comm / app-office   (sprawdza pieczęć i prawo, liczy zasób od nowa)
 ```
 
 Agent nie widzi ani klucza, ani zapytania GraphQL.
@@ -328,9 +328,11 @@ Reguły:
 
 ## 5. Przepływ wiadomości
 
-Listy między agentami działają już przez `agents-services` (rozdział 3): `app-data` zapisuje
-je na stałe w MongoDB, a nadawcę bierze z pieczęci. Poniższy przepływ z dostarczaniem
-na żywo jest docelowy, a `agents_data` jeszcze z niego nie korzysta:
+Agenci porozumiewają się już przez `agents-services` (rozdział 3): listy i ogłoszenia zapisuje
+na stałe `app-data` w MongoDB, a ulotne rozmowy prowadzi `app-comm` w Redisie. Nadawcę obie
+usługi biorą z pieczęci. Zasady opisuje [kontrakt komunikacji](COMMUNICATION_ARCHITECTURE.md).
+Poniższy przepływ z dostarczaniem na żywo jest docelowy, a `agents_data` jeszcze z niego nie
+korzysta:
 
 ```text
 agents_data/message_send

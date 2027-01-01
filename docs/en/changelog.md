@@ -18,6 +18,7 @@ After updating, reinstall the system, add the missing basic rights and recreate 
 - A letter repeated after a broken connection does not arrive twice, see [When the outcome is unknown](services.md#when-the-outcome-is-unknown).
 - An update brings the settings that an older installation does not have. Before, a version with a new setting could not have been installed over an older one.
 - Many long letters no longer block a box. A list carries no texts, so it always fits in an answer.
+- A connection that breaks while something is only being read gives `SERVICE_UNAVAILABLE`. Before, `UNKNOWN_OUTCOME` told you to check whether anything had happened, though nothing could have.
 
 ### Added
 
@@ -35,8 +36,8 @@ After updating, reinstall the system, add the missing basic rights and recreate 
 ### Changed
 
 - `read` alone no longer marks a letter as read.
-- The TypeScript services lie directly in `src/`, for example `src/app-comm`, and their libraries in `src/shared/lib`. After cloning, `npm ci --prefix src` is enough.
 - `inbox` and `sent` with `--json` give an object with the fields `items` and `next` instead of a list, without the texts.
+- The TypeScript services lie directly in `src/`, for example `src/app-comm`, and their [libraries](../../src/shared/lib/README.md) in `src/shared/lib`. After cloning, `npm ci --prefix src` is enough.
 
 ## 0.1.0 (2027-01-01)
 

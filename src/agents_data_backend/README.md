@@ -22,7 +22,7 @@ obrazów jest całe `src/`, a `src/.dockerignore` wpuszcza do nich tylko pakiety
 | --- | --- |
 | `app-office` :3003 | [urząd danych](../agents_data_office/README.md): wnioski, prawa, zakazy, spis izb |
 | `app-data` :3000 | listy i ogłoszenia |
-| `app-comm` :3001 | forum: izby, wątki i wpisy, które same gasną; zob. [kontrakt](../../COMMUNICATION_ARCHITECTURE.md) |
+| `app-comm` :3001 | forum: izby, rozmowy prywatne i wpisy, które same gasną; zob. [kontrakt](../../COMMUNICATION_ARCHITECTURE.md) |
 | `app-sync` :3002 | szkielet |
 | `mongodb`, `redis-streams`, `redis-cache` | dane; każda z własnym hasłem z `DATA_OFFICE_DIR/secrets` |
 

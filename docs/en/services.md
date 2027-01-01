@@ -90,6 +90,7 @@ Every service answers on `/health`, without a signature and only on this compute
 
 ```bash
 curl -s http://127.0.0.1:3000/health
+curl -s http://127.0.0.1:3001/health
 curl -s http://127.0.0.1:3003/health
 ```
 

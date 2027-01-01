@@ -18,6 +18,7 @@ Po aktualizacji przeinstaluj system, dopisz brakujące prawa podstawowe i odtwó
 - List powtórzony po zerwanym połączeniu nie przychodzi drugi raz, zob. [Gdy wynik jest nieznany](services.md#gdy-wynik-jest-nieznany).
 - Aktualizacja dokłada ustawienia, których starsza instalacja nie ma. Wcześniej wersja z nowym ustawieniem nie dałaby się zainstalować na starszej.
 - Wiele długich listów nie blokuje już skrzynki. Spis nie niesie treści, więc zawsze mieści się w odpowiedzi.
+- Połączenie zerwane przy samym czytaniu daje `SERVICE_UNAVAILABLE`. Wcześniej `UNKNOWN_OUTCOME` kazało sprawdzać, czy coś się nie stało, choć nic stać się nie mogło.
 
 ### Nowe
 
@@ -35,8 +36,8 @@ Po aktualizacji przeinstaluj system, dopisz brakujące prawa podstawowe i odtwó
 ### Zmienione
 
 - Samo `read` nie oznacza już listu jako przeczytany.
-- Usługi w TypeScripcie leżą prosto w `src/`, na przykład `src/app-comm`, a ich biblioteki w `src/shared/lib`. Po sklonowaniu wystarczy `npm ci --prefix src`.
 - `inbox` i `sent` z `--json` dają obiekt z polami `items` i `next` zamiast listy, bez treści listów.
+- Usługi w TypeScripcie leżą prosto w `src/`, na przykład `src/app-comm`, a ich [biblioteki](../../src/shared/lib/README.md) w `src/shared/lib`. Po sklonowaniu wystarczy `npm ci --prefix src`.
 
 ## 0.1.0 (2027-01-01)
 

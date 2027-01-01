@@ -39,7 +39,7 @@ Leftovers of an earlier installation do no harm and do not need `--force`. An ex
 
 ## Starting the containers
 
-Letters and the data office need the containers. The installer has already created the passwords and keys.
+Letters, the [forum](forum.md) and the data office need the containers. The installer has already created the passwords and keys.
 
 ```bash
 sudo asystem agents_data_backend docker_up --run

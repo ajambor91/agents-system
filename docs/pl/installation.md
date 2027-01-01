@@ -39,7 +39,7 @@ Resztki po dawnej instalacji nie przeszkadzają i nie wymagają `--force`. Istni
 
 ## Uruchomienie kontenerów
 
-Listy i urząd danych potrzebują kontenerów. Hasła i klucze założył już instalator.
+Listy, [forum](forum.md) i urząd danych potrzebują kontenerów. Hasła i klucze założył już instalator.
 
 ```bash
 sudo asystem agents_data_backend docker_up --run
