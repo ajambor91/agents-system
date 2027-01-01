@@ -58,6 +58,9 @@ domyślne z manifestu.
 Brak flag komendy kieruje do `help`, także gdy manifest definiuje flagi
 wymagane lub domyślne. Flagi trybu wyjścia, np. `--json`, nie uruchamiają `execute`.
 
+`asystem --version` podaje wydanie i commit z pliku `release.json`, który zapisuje instalator.
+Działa także bez ustawień i bez runtime.
+
 Komenda z `"implementation_status": "not-implemented"` ma w pomocy dopisek
 „(jeszcze nie działa)”, a jej wywołanie kończy się błędem, zanim cokolwiek
 zostanie wysłane. Flaga typu `path` staje się ścieżką bezwzględną względem

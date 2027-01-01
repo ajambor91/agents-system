@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 from .parent import InstallerParent
@@ -26,7 +27,9 @@ class Reinstaller(InstallerParent):
         self.require_yes(arguments)
         require_root(self.installer.effective_uid)
         previous = previous_journal(arguments, self.installer.app_name)
-        configuration = configuration_from_journal(previous, verbose=arguments.verbose, require_source=not arguments.source)
+        own_source = self._own_source(previous)
+        configuration = configuration_from_journal(previous, verbose=arguments.verbose,
+                                                   require_source=not arguments.source and own_source is None)
         validate_owned_installation(configuration, run_root=self.installer.run_root)
         managed_commands(previous, configuration)
         document = read_environment(configuration.config_dir / ENVIRONMENT_FILE)
@@ -34,9 +37,17 @@ class Reinstaller(InstallerParent):
         validate_dev_runtime_stopped(document, configuration)
         if arguments.source:
             configuration = replace(configuration, package_dir=absolute(arguments.source, 'SOURCE', must_exist=True))
+        elif own_source is not None:
+            configuration = replace(configuration, package_dir=own_source)
         self.installer.package_dir = configuration.package_dir
         self.installer._validate_sources(configuration.mode)
         return self.installer.install_configuration(
             configuration, environment_document=document,
             operation="reinstall", previous_journal=str(previous.root),
         )
+
+    def _own_source(self, previous: Any) -> Path | None:
+        """The directory this script was started from, unless it is the installed copy, which is no source."""
+        own = self.installer.package_dir
+        is_installed_copy = own == Path(previous.state['configuration'].get('install_dir', '')).resolve()
+        return None if is_installed_copy else own

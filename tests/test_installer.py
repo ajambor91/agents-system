@@ -374,7 +374,7 @@ class InstallerTests(unittest.TestCase):
             self.assertNotIn("AGENTS_REPOSITORY_STATE_HOME", template)
 
     def test_wrappers_expose_help_and_errors_have_no_traceback(self) -> None:
-        for wrapper in ("install.sh", "rollback.sh", "uninstall.sh", "reinstall.sh", "reconfigure.sh"):
+        for wrapper in ("install.sh", "rollback.sh", "uninstall.sh", "reinstall.sh", "reconfigure.sh", "deploy.sh", "backup.sh", "restore.sh"):
             help_result = subprocess.run(
                 ["bash", str(ROOT / "install" / wrapper), "--help"],
                 check=False,

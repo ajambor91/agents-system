@@ -44,7 +44,14 @@ def lifecycle_parser(mode: InstallerMode) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog=mode.value, add_help=False)
     parser.add_argument("-h", "--help", action="store_true")
     parser.add_argument("--yes", action="store_true", help="Potwierdza wykonanie operacji")
-    parser.add_argument("--journal", required=mode == InstallerMode.ROLLBACK, help="Installation journal directory; the latest one by default")
+    if mode not in (InstallerMode.DEPLOY, InstallerMode.BACKUP, InstallerMode.RESTORE):
+        parser.add_argument("--journal", required=mode == InstallerMode.ROLLBACK, help="Installation journal directory; the latest one by default")
+    if mode == InstallerMode.DEPLOY:
+        parser.add_argument("--release", required=True, help="Number of a tagged release, such as 0.1.0")
+    if mode == InstallerMode.BACKUP:
+        parser.add_argument("--directory", help="Existing directory to put the backup in")
+    if mode == InstallerMode.RESTORE:
+        parser.add_argument("--backup", required=True, help="Directory of one backup")
     if mode == InstallerMode.RECONFIGURE:
         parser.add_argument("--envs", required=True, help="Absolute path to a complete rendered app_env.json")
     if mode == InstallerMode.REINSTALL:

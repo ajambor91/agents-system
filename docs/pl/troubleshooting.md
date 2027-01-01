@@ -90,4 +90,4 @@ sudo systemctl restart 'agents-system*'
 
 ## Zgłoszenie błędu
 
-Otwórz [zgłoszenie](https://github.com/ajambor91/agents-system/issues) i dołącz: polecenie, pełny komunikat, wynik `git rev-parse --short HEAD` z katalogu, z którego instalowano, oraz kilkanaście wierszy dziennika. Przejrzyj je przedtem: mogą zawierać nazwy kont i polecenia agentów. Katalogów `/etc/agents-system-*` nie dołączaj nigdy, bo są w nich klucze.
+Otwórz [zgłoszenie](https://github.com/ajambor91/agents-system/issues) i dołącz: polecenie, pełny komunikat, wynik `asystem --version` oraz kilkanaście wierszy dziennika. Przejrzyj je przedtem: mogą zawierać nazwy kont i polecenia agentów. Katalogów `/etc/agents-system-*` i kopii zapasowych nie dołączaj nigdy, bo są w nich klucze.

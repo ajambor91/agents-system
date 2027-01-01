@@ -44,12 +44,18 @@ class InstallJournal:
             raise InstallationError(f"Katalog dziennika musi należeć do root i mieć tryb 0700: {path}")
 
     @classmethod
-    def create(cls, app_name: str, configuration: dict[str, Any]) -> "InstallJournal":
-        timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        prefix = f"{app_name}-install_{timestamp}_{secrets.token_hex(4)}_"
+    def private_directory(cls, app_name: str) -> Path:
+        """Where root keeps what the installer needs later; made when missing."""
         directory = cls.directory(app_name)
         directory.mkdir(mode=0o700, exist_ok=True)
         cls._require_private(directory)
+        return directory
+
+    @classmethod
+    def create(cls, app_name: str, configuration: dict[str, Any]) -> "InstallJournal":
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        prefix = f"{app_name}-install_{timestamp}_{secrets.token_hex(4)}_"
+        directory = cls.private_directory(app_name)
         root = Path(tempfile.mkdtemp(prefix=prefix, dir=directory))
         root.chmod(0o700)
         journal = cls(root, {
@@ -92,7 +98,7 @@ class InstallJournal:
         return cls(root, state)
 
     @classmethod
-    def _all(cls, app_name: str) -> "list[InstallJournal]":
+    def all(cls, app_name: str) -> "list[InstallJournal]":
         """Newest first."""
         directory = cls.directory(app_name)
         if not directory.is_dir():
@@ -103,8 +109,18 @@ class InstallJournal:
 
     @classmethod
     def latest(cls, app_name: str) -> "InstallJournal":
-        """The last operation that still stands; those rolled back do not count."""
-        for journal in cls._all(app_name):
+        """The last operation that still stands."""
+        journal = cls.standing(app_name)
+        if journal is None:
+            raise InstallationError(
+                f"Brak dziennika instalacji w {cls.directory(app_name)}; zainstaluj od nowa: sudo ./install/install.sh --yes --force"
+            )
+        return journal
+
+    @classmethod
+    def standing(cls, app_name: str) -> "InstallJournal | None":
+        """As latest, but None when nothing was installed; operations rolled back do not count."""
+        for journal in cls.all(app_name):
             status = journal.state.get("status")
             if status == "success":
                 return journal
@@ -113,14 +129,12 @@ class InstallJournal:
                     f"Ostatnia operacja została przerwana ({status}); najpierw ją cofnij: "
                     f"sudo ./install/rollback.sh --yes --journal {journal.root}"
                 )
-        raise InstallationError(
-            f"Brak dziennika instalacji w {cls.directory(app_name)}; zainstaluj od nowa: sudo ./install/install.sh --yes --force"
-        )
+        return None
 
     @classmethod
     def prune(cls, app_name: str) -> None:
         """Delete old finished journals; an interrupted one stays until it is rolled back."""
-        for journal in cls._all(app_name)[KEPT_JOURNALS:]:
+        for journal in cls.all(app_name)[KEPT_JOURNALS:]:
             if journal.state.get("status") in {"success", "rolled-back"}:
                 shutil.rmtree(journal.root)
 

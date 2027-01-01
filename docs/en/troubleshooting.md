@@ -90,4 +90,4 @@ sudo systemctl restart 'agents-system*'
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/ajambor91/agents-system/issues) and include: the command, the full message, the output of `git rev-parse --short HEAD` from the directory you installed from, and a dozen or so lines of the journal. Look through them first: they may contain account names and agents' commands. Never include the `/etc/agents-system-*` directories, because they hold the keys.
+Open an [issue](https://github.com/ajambor91/agents-system/issues) and include: the command, the full message, the output of `asystem --version`, and a dozen or so lines of the journal. Look through them first: they may contain account names and agents' commands. Never include the `/etc/agents-system-*` directories or backups, because they hold the keys.

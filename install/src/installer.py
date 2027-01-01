@@ -36,6 +36,7 @@ from .shared.operations import atomic_copy, atomic_link, atomic_json, atomic_tex
 from .shared.offices import install_offices, prepare_services_account, require_cryptography
 from .shared.login_shell import install_login_shell
 from .shared.runtime_directories import install_runtime_directories, runtime_directories, validate_runtime_directory
+from .shared.release import RELEASE_FILE, VERSION_FILE, release_of
 from .shared.lifecycle import validate_environment, validate_environment_identity, transaction, renderer_process_environment
 from .consts import  (
     UNIT_ROOT,
@@ -163,6 +164,8 @@ class Installer(InstallerParent):
             self._log(f"group access: {configuration.invoker.name} -> {configuration.user_system}")
             if operation == "reinstall":
                 outputs["status"] = "reinstalled"
+            if configuration.mode == "system":
+                outputs["release"] = json.loads((configuration.install_dir / RELEASE_FILE).read_text(encoding="utf-8"))
             outputs["installed_modules_file"] = str(module_record)
             outputs["installer_module_dir"] = str(installer_module)
             return outputs
@@ -353,6 +356,7 @@ class Installer(InstallerParent):
 
     def _validate_sources(self, mode: str) -> None:
         required = [
+            self.package_dir / VERSION_FILE,
             self.package_dir / "resources" / "app_env.template.json",
             self.package_dir / "resources" / "agents-system.json",
             self.package_dir / "resources" / "agents-system.module.template.json",
@@ -661,6 +665,7 @@ class Installer(InstallerParent):
             docs = configuration.package_dir / "docs"
             if docs.is_dir():
                 shutil.copytree(docs, configuration.install_dir / "src" / "docs", symlinks=True)
+            atomic_json(configuration.install_dir / RELEASE_FILE, release_of(configuration.package_dir, self.runner))
             self._write_marker(configuration.install_dir, configuration)
 
         self._replace(

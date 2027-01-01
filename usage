@@ -3,6 +3,7 @@ Agents System
 Konsola:
   asystem [--human|--human-raw|--agent|--json] [SECTION [COMMAND [FLAGS]]]
   asystem --interactive
+  asystem --version
   asystem system modules --help
   asystem system modules --installed
   asystem system modules --running
@@ -23,6 +24,8 @@ Lifecycle (każda komenda obsługuje --help):
   asystem-uninstall --yes [--journal PATH] [--purge-data] [--verbose]
   asystem-reinstall --yes [--journal PATH] [--source CHECKOUT] [--verbose]
   asystem-reconfigure --yes [--journal PATH] --envs CONFIG_JSON [--verbose]
+  asystem-backup --yes [--directory DIRECTORY] [--verbose]
+  asystem-restore --yes --backup DIRECTORY [--verbose]
 
 Walidacja manifestu: PYTHONPATH=src python3 -m manifests PATH
 Pomoc walidatora: PYTHONPATH=src python3 -m manifests --help

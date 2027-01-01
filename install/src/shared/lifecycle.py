@@ -131,6 +131,21 @@ def previous_journal(arguments: Any, app_name: str) -> Any:
     return InstallJournal.open(Path(arguments.journal)) if arguments.journal else InstallJournal.latest(app_name)
 
 
+def active_installation(installer: Any, *, verbose: bool = False) -> tuple[InstallConfiguration, dict[str, str]]:
+    """The installed system and its settings, for operations that leave both as they are."""
+    from ..journal import InstallJournal
+    journal = InstallJournal.latest(installer.app_name)
+    if journal.state.get('outputs', {}).get('status') == 'uninstalled':
+        raise InstallationError("System jest odinstalowany")
+    configuration = configuration_from_journal(journal, verbose=verbose, require_source=False)
+    if configuration.mode != 'system':
+        raise InstallationError("Kopie zapasowe działają tylko w trybie system")
+    validate_owned_installation(configuration, run_root=installer.run_root)
+    document = read_environment(configuration.config_dir / ENVIRONMENT_FILE)
+    validate_environment_identity(document, configuration)
+    return configuration, environment_values(document)
+
+
 def validate_owned_installation(configuration: InstallConfiguration, *, run_root: Path) -> None:
     install = configuration.install_dir
     if configuration.mode == 'dev' and not configuration.clone_repo:

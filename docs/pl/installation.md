@@ -25,9 +25,12 @@ sudo ./install/install.sh --yes --mode system
 
 Trwa to kilka sekund. Sukces oznacza, że wszystkie pięć usług odpowiedziało. Instalator dodaje też osobę, która go wywołała, do grupy `user-system`. Członkostwo działa po ponownym zalogowaniu.
 
+Tak instaluje się najnowszy kod z gałęzi `main`. Numerowane wydanie instaluje `sudo ./install/deploy.sh --yes --release 0.1.0`, zob. [Aktualizacja](#aktualizacja); konta i katalogi są wtedy domyślne.
+
 Sprawdzenie:
 
 ```bash
+asystem --version
 asystem system modules --running
 systemctl status 'agents-system*'
 ```
@@ -47,19 +50,58 @@ Za pierwszym razem Docker pobiera i buduje obrazy, co może potrwać kilka minut
 
 ## Aktualizacja
 
+Zrób najpierw [kopię zapasową](#kopie-zapasowe), a potem wdróż wydanie o podanym numerze:
+
 ```bash
 cd agents-system
+git fetch --tags
+sudo ./install/deploy.sh --yes --release 0.1.0
+```
+
+Wdrożenie bierze pliki wprost ze znacznika, więc zmiany w Twoim katalogu do systemu nie trafią. Zachowuje ustawienia, prawa, klucze i dane. Gdy nowa wersja nie wstanie, wraca poprzednia. Co przyniosło które wydanie, mówi [Dziennik zmian](changelog.md).
+
+Kod z bieżącego katalogu, także jeszcze niewydany, instaluje reinstalacja:
+
+```bash
 git pull
 sudo ./install/reinstall.sh --yes
 ```
-
-Reinstalacja podmienia kod, a zachowuje ustawienia, prawa, klucze i dane. Gdy nowa wersja nie wstanie, wraca poprzednia.
 
 Po zmianie kodu usług danych odtwórz też kontenery:
 
 ```bash
 sudo asystem agents_data_backend docker_up --run --recreate
 ```
+
+## Kopie zapasowe
+
+```bash
+sudo asystem-backup --yes
+```
+
+Kopia powstaje w `/var/backups/agents-system`, w osobnym katalogu dostępnym tylko dla roota. Inne, istniejące miejsce wskazuje `--directory KATALOG`. Kontenery muszą działać. Na czas kopii zmiany praw i listy chwilę czekają.
+
+| Co | W kopii |
+| --- | --- |
+| prawa, zakazy, wnioski i listy | tak |
+| klucze i hasła obu urzędów | tak |
+| ustawienia z `/etc/agents-system` | nie |
+| agenci: definicje, konta, katalogi domowe, dane OpenClaw | nie |
+
+Odtworzenie:
+
+```bash
+sudo asystem-restore --yes --backup /var/backups/agents-system/agents-system-backup_...
+```
+
+Polecenie zapisuje najpierw obecny stan jako nową kopię, a na czas podmiany zatrzymuje usługi i kontenery. Gdy się nie uda, wraca stan sprzed polecenia.
+
+> Z kopią wracają też prawa odebrane i klucze wymienione po jej zrobieniu. Przejrzyj je po odtworzeniu: `sudo asystem office list --show` i `sudo asystem data-office list --show`.
+
+- Kopia zawiera klucze i hasła. Zaszyfruj ją, zanim opuści ten komputer.
+- Kopie nie robią się same i same nie znikają. Stare usuwasz ręcznie.
+- Agent założony po zrobieniu kopii traci przy odtworzeniu klucz i prawa. Nowy klucz daje `sudo asystem data-office register --account NAZWA`.
+- Na nowym komputerze zainstaluj najpierw system i agentów i uruchom kontenery. Katalog kopii musi tam należeć do roota i być zamknięty dla innych (`0700`).
 
 ## Zmiana ustawień
 
@@ -84,7 +126,7 @@ Zostają dane, oba urzędy i konta, więc następna instalacja podejmie pracę t
 sudo asystem-uninstall --yes --purge-data
 ```
 
-> `--purge-data` kasuje także dane, klucze, prawa i dzienniki instalatora. Tego nie da się cofnąć.
+> `--purge-data` kasuje także dane, klucze, prawa i dzienniki instalatora. Tego nie da się cofnąć. Kopie zapasowe zostają.
 
 Agentów usuń wcześniej poleceniem `asystem agents delete`. Kontenery i ich wolumeny zostają; kontenery usuwa `docker_remove`.
 

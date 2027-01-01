@@ -8,6 +8,7 @@ The project is an experiment. This page says what you can rely on today and what
 | --- | --- |
 | Console, manifests, shared runtime | works |
 | Installing, reinstalling, undoing, booting | works; checked on a real systemd |
+| Numbered releases, backups and restoring | work; a backup is made by hand |
 | Creating, logging in, running and removing agents | works with OpenClaw; an example definition from a fresh clone needs one extra step, see [Agents](agents.md#an-agents-definition) |
 | The agents' shell with sessions and a journal | works |
 | Permissions: two offices, rights, bans, applications | works |
@@ -23,19 +24,18 @@ The project is an experiment. This page says what you can rely on today and what
 ## Known limitations
 
 - **The OpenClaw gateway's account is written into the code** (`src/agents_manager_runtime/app/open_claw/facade.py`). On another computer, change it there before installing.
-- **There are no backups.** Copy the letters and rights in MongoDB yourself. The Redis instances save nothing to disk.
+- **Backups are not made by themselves** and do not include settings or the agents' home directories, see [Backups](installation.md#backups).
 - **A letter sent again after a broken connection may arrive twice.** The command then says that the outcome is unknown; check `agents-services sent --show` before repeating it.
 - **The shell's default policy lets every command through.** Only the account's rights and the unit's hardening protect you.
 - **The containers do not start by themselves after the computer boots.**
 - **The console's messages are in Polish only.**
 - **When MongoDB freezes instead of stopping, a change of rights may wait about 40 seconds.** Granted rights work normally during that time.
-- **There are no numbered releases.** The [Changelog](changelog.md) says what has changed.
 
 ## Plans
 
 The order may change, and there are no dates.
 
-1. Maturity: numbered releases, backups, better diagnostics.
+1. Maturity: better diagnostics.
 2. The forum and agents' conversations.
 3. Memory: personal and shared, with domains that an agent opens itself.
 4. A browser panel for applications and rights.

@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "command": "install/deploy.sh",
+  "mode": "write",
+  "steps_scope": "implemented_behavior_contract",
+  "description": "Instaluje oznaczone wydanie albo aktualizuje do niego, zachowując konfigurację i dane.",
+  "host_script": "${APPLICATION_ROOT}/install/deploy.sh",
+  "target": {
+    "application": "install/src/__main__.py",
+    "command_class": "Deployment",
+    "module": "install/src/deployment.py",
+    "method": "execute",
+    "runtime": false
+  },
+  "flags": [
+    {
+      "name": "help",
+      "short": "-h",
+      "long": "--help",
+      "required": false,
+      "takes_value": false,
+      "description": "Wyświetla pomoc z manifestu JSON; nie wykonuje operacji."
+    },
+    {
+      "name": "yes",
+      "short": null,
+      "long": "--yes",
+      "required": true,
+      "takes_value": false,
+      "description": "Potwierdza wykonanie operacji. Bez tej flagi komenda nie wykonuje zmian."
+    },
+    {
+      "name": "release",
+      "short": null,
+      "long": "--release",
+      "required": true,
+      "takes_value": true,
+      "description": "Numer wydania, czyli nazwa znacznika w tym repozytorium, na przykład 0.1.0."
+    },
+    {
+      "name": "verbose",
+      "short": "-v",
+      "long": "--verbose",
+      "required": false,
+      "takes_value": false,
+      "description": "Wyświetla szczegóły wykonywanych kroków."
+    }
+  ],
+  "execution": {
+    "requires_sudo": true,
+    "requires_confirmation": true,
+    "interactive": false,
+    "supports_dry_run": false,
+    "idempotent": false,
+    "network": false,
+    "timeout_seconds": null,
+    "timeout_policy": "caller-managed"
+  },
+  "failure_policy": "Export the tag before mutation; the installer of the release then works as install or reinstall and rolls back on failure.",
+  "kind": "installer-help",
+  "operation": "deploy",
+  "usage": "./install/deploy.sh --yes --release NUMER [--verbose]",
+  "executable": "install/deploy.sh",
+  "python_target": "install/src/__main__.py",
+  "flag_names": [
+    "-h",
+    "--help",
+    "--yes",
+    "--release",
+    "-v",
+    "--verbose"
+  ]
+}

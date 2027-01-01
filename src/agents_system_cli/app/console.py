@@ -8,6 +8,7 @@ from shared.get_config import get_config
 from . import AgentsSystemCLI
 from .exceptions import ApiError
 from .models import ApiResult
+from .services import installed_version
 
 from lib.logging_config import configure_logging
 from lib.unix_socket.exceptions import UnixSocketException
@@ -19,6 +20,8 @@ class Console:
         argv = list(sys.argv[1:] if arguments is None else arguments)
         if application is not None:
             return application.run(argv)
+        if argv == ["--version"]:  # Before the settings: it must answer even when they are broken.
+            return ApiResult(stdout=installed_version() + "\n")
         configuration = get_config()
         return AgentsSystemCLI(configuration).run(argv)
 

@@ -396,6 +396,7 @@ class LifecycleTests(InstalledCase):
         for directory in ('src', 'resources', 'internal_scripts', 'host_scripts', 'install'):
             shutil.copytree(ROOT / directory, checkout / directory,
                             ignore=shutil.ignore_patterns('__pycache__', '*.egg-info', 'build'))
+        shutil.copy2(ROOT / 'VERSION', checkout)
         installer = Installer(checkout, environment={}, effective_uid=0, unit_root=self.units)
         arguments = install_parser().parse_args([
             '--yes', '--mode', 'dev', '--invoker', self.account.pw_name,
@@ -431,7 +432,8 @@ class LifecycleTests(InstalledCase):
         self.assertTrue((checkout / 'src/.env').is_file())
 
     def test_lifecycle_contracts_match_parser_flags(self):
-        for mode in (InstallerMode.UNINSTALL, InstallerMode.REINSTALL, InstallerMode.RECONFIGURE, InstallerMode.ROLLBACK):
+        for mode in (InstallerMode.UNINSTALL, InstallerMode.REINSTALL, InstallerMode.RECONFIGURE, InstallerMode.ROLLBACK,
+                     InstallerMode.DEPLOY, InstallerMode.BACKUP, InstallerMode.RESTORE):
             from install.src.consts import HELP_MANIFEST_FILES
             contract = json.loads((ROOT / 'install/src/resources' / HELP_MANIFEST_FILES[mode.value]).read_text())
             expected = [option for action in lifecycle_parser(mode)._actions for option in action.option_strings]

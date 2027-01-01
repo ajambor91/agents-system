@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "command": "asystem-restore",
+  "mode": "write",
+  "steps_scope": "implemented_behavior_contract",
+  "description": "Odtwarza prawa, zakazy, klucze i listy z kopii. Obecny stan zapisuje przedtem jako nową kopię.",
+  "host_script": "${APPLICATION_ROOT}/install/restore.sh",
+  "target": {
+    "application": "install/src/__main__.py",
+    "command_class": "Restore",
+    "module": "install/src/restore.py",
+    "method": "execute",
+    "runtime": false
+  },
+  "flags": [
+    {
+      "name": "help",
+      "short": "-h",
+      "long": "--help",
+      "required": false,
+      "takes_value": false,
+      "description": "Wyświetla pomoc z manifestu JSON; nie wykonuje operacji."
+    },
+    {
+      "name": "yes",
+      "short": null,
+      "long": "--yes",
+      "required": true,
+      "takes_value": false,
+      "description": "Potwierdza wykonanie operacji. Bez tej flagi komenda nie wykonuje zmian."
+    },
+    {
+      "name": "backup",
+      "short": null,
+      "long": "--backup",
+      "required": true,
+      "takes_value": true,
+      "description": "Pełna ścieżka katalogu jednej kopii."
+    },
+    {
+      "name": "verbose",
+      "short": "-v",
+      "long": "--verbose",
+      "required": false,
+      "takes_value": false,
+      "description": "Wyświetla szczegóły wykonywanych kroków."
+    }
+  ],
+  "execution": {
+    "requires_sudo": true,
+    "requires_confirmation": true,
+    "interactive": false,
+    "supports_dry_run": false,
+    "idempotent": false,
+    "network": false,
+    "timeout_seconds": null,
+    "timeout_policy": "caller-managed"
+  },
+  "failure_policy": "Verify the backup and save the present state before mutation; on failure bring that state back.",
+  "kind": "installer-help",
+  "operation": "restore",
+  "usage": "asystem-restore --yes --backup KATALOG [--verbose]",
+  "executable": "host_scripts/asystem-restore.sh",
+  "python_target": "install/src/__main__.py",
+  "flag_names": [
+    "-h",
+    "--help",
+    "--yes",
+    "--backup",
+    "-v",
+    "--verbose"
+  ]
+}

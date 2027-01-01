@@ -35,11 +35,11 @@ Some tests concern the Node.js services. Once after cloning:
 npm ci --prefix src/agents_data_backend/docker/docker_files
 ```
 
-The `TEST_MONGO_URL` variable switches on the tests against a real database. Do not point it at a database you use, because the tests write to it. Give them a disposable container:
+The `TEST_MONGO_URL` variable switches on the tests against a real database. Do not point it at a database you use, because the tests write to it. Give them a disposable container. The backup test starts and removes containers of its own, and `TEST_DOCKER=1` switches it on:
 
 ```bash
 docker run --rm --detach --name test-mongo --publish 127.0.0.1:27018:27017 mongo:6
-TEST_MONGO_URL=mongodb://127.0.0.1:27018 python3 internal_scripts/run_tests.py --level all --no-skips
+TEST_DOCKER=1 TEST_MONGO_URL=mongodb://127.0.0.1:27018 python3 internal_scripts/run_tests.py --level all --no-skips
 docker stop test-mongo
 ```
 
@@ -89,6 +89,23 @@ python3 internal_scripts/build_docs.py build/site
 The first command looks for dead links and missing pages. The second builds the site; it needs the `python3-markdown-it` package. A workflow publishes it on GitHub Pages after a change on the `main` branch.
 
 Tests make sure that both languages have the same chapters, and that the lists of commands and variables agree with the code.
+
+## A release
+
+A number looks like `1.2.3`, without a `v`. The last number grows when a release brings only fixes, the middle one when it brings something new or a change that users must know about. Before `1.0.0` we promise no backward compatibility.
+
+Changes waiting for a release are at the top of the changelog, in the chapter “Unreleased” (“Niewydane” in Polish).
+
+1. Write the new number into `VERSION` and `manifest.json`, and in both changelogs replace “Unreleased” with the number and date, for example `0.2.0 (2027-02-01)`. Tests make sure that the number is the same everywhere.
+2. Merge the change into `main` and wait for the tests to pass.
+3. Tag it and push the tag:
+
+```bash
+git tag 0.2.0
+git push origin 0.2.0
+```
+
+The workflow [release.yml](../../.github/workflows/release.yml) repeats the tests and creates the release on GitHub. Do not move a released tag: a fix gets a new number.
 
 ## Customs
 

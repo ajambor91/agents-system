@@ -1,0 +1,29 @@
+# A tag such as 0.1.0 becomes a release once all the tests have passed. How to make one: docs/en/development.md
+name: Release
+
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  publish:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag and the files must carry the same number
+        run: test "$(cat VERSION)" = "$GITHUB_REF_NAME"
+      - name: Create the release
+        run: |
+          pages="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "What has changed: [English]($pages/en/changelog.md) · [Polski]($pages/pl/changelog.md)"
+        env:
+          GH_TOKEN: ${{ github.token }}

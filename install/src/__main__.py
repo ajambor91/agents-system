@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import signal
 import sys
 from pathlib import Path
 from typing import Sequence
@@ -21,6 +22,9 @@ from .rollback import InstallationRollback
 from .uninstaller import Uninstaller
 from .reinstaller import Reinstaller
 from .reconfigure import Reconfigure
+from .deployment import Deployment
+from .backup import Backup
+from .restore import Restore
 from .shared import installer_parser
 from .context import set_mode
 from .enums import InstallerMode
@@ -42,6 +46,9 @@ def install(argv: Sequence[str] | None = None) -> int:
             InstallerMode.UNINSTALL: Uninstaller,
             InstallerMode.REINSTALL: Reinstaller,
             InstallerMode.RECONFIGURE: Reconfigure,
+            InstallerMode.DEPLOY: Deployment,
+            InstallerMode.BACKUP: Backup,
+            InstallerMode.RESTORE: Restore,
         }
         application = implementations[mode]()
         if "--help" in values[1:] or "-h" in values[1:]:
@@ -57,4 +64,6 @@ def install(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # As Ctrl+C: what was stopped or paused is started again before the end.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     raise SystemExit(install())

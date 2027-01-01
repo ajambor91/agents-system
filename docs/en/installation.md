@@ -25,9 +25,12 @@ sudo ./install/install.sh --yes --mode system
 
 It takes a few seconds. Success means that all five services have answered. The installer also adds the person who called it to the `user-system` group. Membership takes effect after you log in again.
 
+This installs the newest code of the `main` branch. A numbered release is installed by `sudo ./install/deploy.sh --yes --release 0.1.0`, see [Updating](#updating); it uses the default accounts and directories.
+
 To check:
 
 ```bash
+asystem --version
 asystem system modules --running
 systemctl status 'agents-system*'
 ```
@@ -47,19 +50,58 @@ The first time, Docker downloads and builds images, which may take a few minutes
 
 ## Updating
 
+Make a [backup](#backups) first, then deploy the release with the given number:
+
 ```bash
 cd agents-system
+git fetch --tags
+sudo ./install/deploy.sh --yes --release 0.1.0
+```
+
+Deployment takes the files straight from the tag, so changes in your directory do not reach the system. It keeps settings, rights, keys and data. If the new version does not start, the previous one returns. The [Changelog](changelog.md) says what each release brought.
+
+Reinstallation installs the code of the current directory, released or not:
+
+```bash
 git pull
 sudo ./install/reinstall.sh --yes
 ```
-
-Reinstallation replaces the code and keeps settings, rights, keys and data. If the new version does not start, the previous one returns.
 
 After a change in the code of the data services, recreate the containers too:
 
 ```bash
 sudo asystem agents_data_backend docker_up --run --recreate
 ```
+
+## Backups
+
+```bash
+sudo asystem-backup --yes
+```
+
+The backup is made in `/var/backups/agents-system`, in a directory of its own that only root can open. `--directory DIRECTORY` names another existing place. The containers must be running. During the backup, changes of rights and letters wait for a moment.
+
+| What | In the backup |
+| --- | --- |
+| rights, bans, applications and letters | yes |
+| keys and passwords of both offices | yes |
+| settings from `/etc/agents-system` | no |
+| agents: definitions, accounts, home directories, OpenClaw's data | no |
+
+To restore:
+
+```bash
+sudo asystem-restore --yes --backup /var/backups/agents-system/agents-system-backup_...
+```
+
+The command first saves the present state as a new backup, and stops the services and containers while it replaces the data. If it fails, the state from before the command returns.
+
+> Rights revoked and keys replaced after the backup was made come back with it. Look through them after restoring: `sudo asystem office list --show` and `sudo asystem data-office list --show`.
+
+- A backup contains keys and passwords. Encrypt it before it leaves this computer.
+- Backups are not made by themselves and do not disappear by themselves. You delete old ones by hand.
+- An agent created after the backup loses its key and rights when it is restored. `sudo asystem data-office register --account NAME` gives it a new key.
+- On a new computer, first install the system and the agents and start the containers. The backup's directory must belong to root there and be closed to others (`0700`).
 
 ## Changing settings
 
@@ -84,7 +126,7 @@ The data, both offices and the accounts stay, so the next installation picks up 
 sudo asystem-uninstall --yes --purge-data
 ```
 
-> `--purge-data` also deletes the data, keys, rights and the installer's journals. This cannot be undone.
+> `--purge-data` also deletes the data, keys, rights and the installer's journals. This cannot be undone. Backups stay.
 
 Remove agents first with `asystem agents delete`. The containers and their volumes stay; `docker_remove` removes the containers.
 

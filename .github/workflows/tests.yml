@@ -3,7 +3,9 @@ name: Tests
 
 on:
   push:
+    branches: ["**"]  # Not tags: release.yml calls these tests for a tag.
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -44,4 +46,5 @@ jobs:
       - name: Run all tests, none left out
         run: /usr/bin/python3 internal_scripts/run_tests.py --level all --no-skips
         env:
+          TEST_DOCKER: 1
           TEST_MONGO_URL: mongodb://127.0.0.1:27017

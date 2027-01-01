@@ -71,11 +71,13 @@ INSTALLER_MODULE_RELATIVE_PATH = Path("src/install")
 HELP_MANIFEST_FILES = {
     "install": "installer.json", "uninstall": "uninstaller.json",
     "reinstall": "reinstaller.json", "reconfigure": "reconfigure.json",
-    "rollback": "rollback.json",
+    "rollback": "rollback.json", "deploy": "deployment.json",
+    "backup": "backup.json", "restore": "restore.json",
 }
 LIFECYCLE_HOST_COMMANDS = {
     "asystem-uninstall": "uninstall", "asystem-reinstall": "reinstall",
-    "asystem-reconfigure": "reconfigure",
+    "asystem-reconfigure": "reconfigure", "asystem-backup": "backup",
+    "asystem-restore": "restore",
 }
 
 APPLICATION_DIRECTORY_MODE = 0o2770

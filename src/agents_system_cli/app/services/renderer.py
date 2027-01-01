@@ -77,7 +77,8 @@ class Renderer:
             lines.append("")
         lines.append(self._heading("Tryby wyjścia"))
         lines += self._rows([(flag, None, description) for flag, description in self.OUTPUT_MODES], name_code="36")
-        lines += ["", self._style("Pomoc sekcji: ", "2") + "asystem <sekcja> --help"]
+        lines += ["", self._style("Pomoc sekcji: ", "2") + "asystem <sekcja> --help",
+                  self._style("Wersja: ", "2") + "asystem --version"]
         return ApiResult(stdout="\n".join(lines) + "\n", data=None)
 
     @staticmethod

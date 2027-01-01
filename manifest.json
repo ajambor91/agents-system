@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "version": "0.0.2",
+  "version": "0.1.0",
   "kind": "repository-manifest",
   "absolute_repo_dir": "/home/user-system/repositories/agents-system",
   "repository": {
@@ -116,7 +116,9 @@
     "asystem",
     "asystem-uninstall",
     "asystem-reinstall",
-    "asystem-reconfigure"
+    "asystem-reconfigure",
+    "asystem-backup",
+    "asystem-restore"
   ],
   "lifecycle": {
     "entrypoint": "src/install/__main__.py",
@@ -136,6 +138,14 @@
       "asystem-reconfigure": {
         "wrapper": "host_scripts/asystem-reconfigure.sh",
         "contract": "install/src/resources/reconfigure.json"
+      },
+      "asystem-backup": {
+        "wrapper": "host_scripts/asystem-backup.sh",
+        "contract": "install/src/resources/backup.json"
+      },
+      "asystem-restore": {
+        "wrapper": "host_scripts/asystem-restore.sh",
+        "contract": "install/src/resources/restore.json"
       }
     }
   }

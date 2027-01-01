@@ -10,6 +10,7 @@ asystem [mode] SECTION COMMAND [flags]
 
 - A command without any flag shows help and does nothing. That is why many commands have a `--run` or `--show` flag.
 - A flag in square brackets is optional.
+- `asystem --version` tells which release and which commit are installed.
 - Commands that change the system need `sudo` or a granted right, see [Permissions](authorization.md).
 
 | Mode | Output |
@@ -138,7 +139,11 @@ The `asystem-*` commands work from any directory, the scripts in `install/` from
 | Command | What it does |
 | --- | --- |
 | `./install/install.sh --yes [--mode system\|dev] [--force]` | Installs. `--help` shows the other flags, accounts and directories among them. |
-| `./install/reinstall.sh --yes [--source DIRECTORY]`, `asystem-reinstall` | Replaces the code, keeps settings and data. |
+| `./install/deploy.sh --yes --release NUMBER` | Installs a tagged release or updates to it, keeping settings and data. |
+| `./install/reinstall.sh --yes [--source DIRECTORY]` | Replaces the code with that of the current directory, keeps settings and data. |
+| `asystem-reinstall --yes [--source DIRECTORY]` | The same, but from the directory or release used last. |
 | `./install/reconfigure.sh --yes --envs FILE`, `asystem-reconfigure` | Applies new settings. |
+| `asystem-backup --yes [--directory DIRECTORY]` | Saves a backup of rights, bans, keys and letters. |
+| `asystem-restore --yes --backup DIRECTORY` | Restores them from a backup; saves the present state as a new backup first. |
 | `./install/uninstall.sh --yes [--purge-data]`, `asystem-uninstall` | Removes the system; `--purge-data` also the data, for good. |
 | `./install/rollback.sh --yes --journal DIRECTORY` | Undoes an operation. |

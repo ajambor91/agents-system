@@ -2,9 +2,9 @@
 
 Co się zmieniło dla kogoś, kto używa systemu albo rozwija kod. Najnowsze na górze.
 
-Numerowanych wydań jeszcze nie ma, więc zmiany są ułożone według dnia, w którym trafiły do gałęzi `main`. Pełną historię pokazuje `git log`.
+Wydania mają numery od `0.1.0`. Starsze zmiany są ułożone według dnia, w którym trafiły do gałęzi `main`. Pełną historię pokazuje `git log`.
 
-## 2027-01-01
+## 0.1.0 (2027-01-01)
 
 Po aktualizacji przeinstaluj system i odtwórz kontenery, zob. [Aktualizacja](installation.md#aktualizacja). Bez odtworzenia kontenerów poprawki urzędu danych i listów nie zadziałają.
 
@@ -24,10 +24,16 @@ Po aktualizacji przeinstaluj system i odtwórz kontenery, zob. [Aktualizacja](in
 
 ### Nowe
 
+- Kopie zapasowe praw, zakazów, kluczy i listów: `asystem-backup` i `asystem-restore`, zob. [Kopie zapasowe](installation.md#kopie-zapasowe).
+- Numerowane wydania. `./install/deploy.sh` instaluje dokładnie to, co oznaczono numerem, a `asystem --version` mówi, co jest zainstalowane.
 - Dokumentacja po polsku i angielsku, także jako [strona](https://ajambor91.github.io/agents-system/).
 - Instalator uznaje operację za udaną dopiero, gdy odpowie każda usługa. Jeśli któraś milczy, podaje jej nazwę i wpisy z dziennika.
 - Dzienniki instalatora leżą w `/var/lib/agents-system-installer`, więc operację można cofnąć także po ponownym uruchomieniu komputera.
 - GitHub uruchamia wszystkie próby po każdym wypchnięciu, także te z MongoDB, zob. [Rozwój](development.md#próby-na-githubie).
+
+### Zmienione
+
+- `./install/reinstall.sh` instaluje katalog, z którego je uruchomiono. Wcześniej brało katalog użyty poprzednim razem; tak działa nadal `asystem-reinstall`.
 
 ### Usunięte
 

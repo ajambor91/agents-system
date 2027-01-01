@@ -2,9 +2,9 @@
 
 What has changed for those who use the system or work on the code. The newest comes first.
 
-There are no numbered releases yet, so changes are listed by the day they reached the `main` branch. The full history is in `git log`.
+Releases have numbers from `0.1.0` on. Earlier changes are listed by the day they reached the `main` branch. The full history is in `git log`.
 
-## 2027-01-01
+## 0.1.0 (2027-01-01)
 
 After updating, reinstall the system and recreate the containers, see [Updating](installation.md#updating). Until the containers are recreated, the fixes to the data office and to letters do not work.
 
@@ -24,10 +24,16 @@ After updating, reinstall the system and recreate the containers, see [Updating]
 
 ### Added
 
+- Backups of rights, bans, keys and letters: `asystem-backup` and `asystem-restore`, see [Backups](installation.md#backups).
+- Numbered releases. `./install/deploy.sh` installs exactly what a number was given to, and `asystem --version` tells what is installed.
 - Documentation in Polish and English, also as a [website](https://ajambor91.github.io/agents-system/).
 - The installer reports success only when every service answers. If one is silent, it gives the service's name and journal entries.
 - The installer's journals live in `/var/lib/agents-system-installer`, so an operation can be undone even after the computer restarts.
 - GitHub runs all the tests after every push, including those with MongoDB, see [Development](development.md#tests-on-github).
+
+### Changed
+
+- `./install/reinstall.sh` installs the directory it is started from. Before, it took the directory used the previous time; `asystem-reinstall` still does.
 
 ### Removed
 

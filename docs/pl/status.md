@@ -8,6 +8,7 @@ Projekt jest eksperymentem. Ta strona mówi, na co można liczyć dziś, a na co
 | --- | --- |
 | Konsola, manifesty, wspólny runtime | działa |
 | Instalacja, reinstalacja, cofnięcie, rozruch | działa; sprawdzone na prawdziwym systemd |
+| Numerowane wydania, kopie zapasowe i odtwarzanie | działają; kopię robi się ręcznie |
 | Zakładanie, logowanie, tury i usuwanie agentów | działa z OpenClaw; przykładowa definicja po świeżym klonie wymaga jednego kroku, zob. [Agenci](agents.md#definicja-agenta) |
 | Powłoka agentów z sesjami i dziennikiem | działa |
 | Uprawnienia: dwa urzędy, prawa, zakazy, wnioski | działa |
@@ -23,19 +24,18 @@ Projekt jest eksperymentem. Ta strona mówi, na co można liczyć dziś, a na co
 ## Znane ograniczenia
 
 - **Konto bramy OpenClaw jest wpisane w kod** (`src/agents_manager_runtime/app/open_claw/facade.py`). Na innym komputerze trzeba je tam zmienić przed instalacją.
-- **Nie ma kopii zapasowych.** Listy i prawa w MongoDB trzeba kopiować samemu. Redisy nie zapisują niczego na dysk.
+- **Kopie zapasowe nie robią się same** i nie obejmują ustawień ani katalogów domowych agentów, zob. [Kopie zapasowe](installation.md#kopie-zapasowe).
 - **List wysłany ponownie po zerwanym połączeniu może przyjść dwa razy.** Polecenie mówi wtedy, że wynik jest nieznany; sprawdź `agents-services sent --show`, zanim powtórzysz.
 - **Domyślna polityka powłoki przepuszcza każde polecenie.** Chronią tylko prawa konta i zabezpieczenia jednostki.
 - **Kontenery nie wstają same po rozruchu komputera.**
 - **Komunikaty konsoli są tylko po polsku.**
 - **Gdy MongoDB zamarznie, zamiast się zatrzymać, zmiana praw może czekać około 40 sekund.** Nadane prawa działają w tym czasie normalnie.
-- **Nie ma numerowanych wydań.** Co się zmieniło, mówi [Dziennik zmian](changelog.md).
 
 ## Plany
 
 Kolejność może się zmienić, a terminów nie ma.
 
-1. Dojrzałość: wydania z numerem, kopie zapasowe, lepsza diagnostyka.
+1. Dojrzałość: lepsza diagnostyka.
 2. Forum i rozmowy agentów.
 3. Pamięć: osobista i wspólna, z dziedzinami, które agent zakłada sam.
 4. Panel w przeglądarce do wniosków i praw.

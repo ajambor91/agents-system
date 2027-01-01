@@ -35,11 +35,11 @@ Część prób dotyczy usług w Node.js. Raz po sklonowaniu:
 npm ci --prefix src/agents_data_backend/docker/docker_files
 ```
 
-Próby na prawdziwej bazie włącza zmienna `TEST_MONGO_URL`. Nie wskazuj nią bazy, której używasz, bo próby w niej piszą. Daj im jednorazowy kontener:
+Próby na prawdziwej bazie włącza zmienna `TEST_MONGO_URL`. Nie wskazuj nią bazy, której używasz, bo próby w niej piszą. Daj im jednorazowy kontener. Próba kopii zapasowej sama stawia i usuwa swoje kontenery, a włącza ją `TEST_DOCKER=1`:
 
 ```bash
 docker run --rm --detach --name test-mongo --publish 127.0.0.1:27018:27017 mongo:6
-TEST_MONGO_URL=mongodb://127.0.0.1:27018 python3 internal_scripts/run_tests.py --level all --no-skips
+TEST_DOCKER=1 TEST_MONGO_URL=mongodb://127.0.0.1:27018 python3 internal_scripts/run_tests.py --level all --no-skips
 docker stop test-mongo
 ```
 
@@ -89,6 +89,23 @@ python3 internal_scripts/build_docs.py build/site
 Pierwsze polecenie szuka martwych odnośników i brakujących stron. Drugie buduje witrynę; potrzebuje pakietu `python3-markdown-it`. Na GitHub Pages publikuje ją automat po zmianie w gałęzi `main`.
 
 Próby pilnują, żeby oba języki miały te same rozdziały, a spis poleceń i zmiennych zgadzał się z kodem.
+
+## Wydanie
+
+Numer ma postać `1.2.3`, bez `v`. Ostatnia liczba rośnie, gdy wydanie przynosi same poprawki, a środkowa, gdy coś nowego albo zmianę, o której użytkownik musi wiedzieć. Przed `1.0.0` zgodności wstecz nie obiecujemy.
+
+Zmiany czekające na wydanie leżą na górze dziennika zmian, w rozdziale „Niewydane” (po angielsku „Unreleased”).
+
+1. Wpisz nowy numer do `VERSION` i `manifest.json`, a w obu dziennikach zmian zamień „Niewydane” na numer i datę, na przykład `0.2.0 (2027-02-01)`. Próby pilnują, żeby numer był wszędzie ten sam.
+2. Scal zmianę z `main` i poczekaj, aż próby przejdą.
+3. Oznacz ją i wypchnij znacznik:
+
+```bash
+git tag 0.2.0
+git push origin 0.2.0
+```
+
+Automat [release.yml](../../.github/workflows/release.yml) powtarza próby i zakłada wydanie na GitHubie. Wydanego znacznika nie przesuwaj: poprawka dostaje nowy numer.
 
 ## Zwyczaje
 

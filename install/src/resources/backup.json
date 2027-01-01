@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "command": "asystem-backup",
+  "mode": "write",
+  "steps_scope": "implemented_behavior_contract",
+  "description": "Zapisuje kopię praw, zakazów, kluczy i listów: obu urzędów i bazy danych.",
+  "host_script": "${APPLICATION_ROOT}/install/backup.sh",
+  "target": {
+    "application": "install/src/__main__.py",
+    "command_class": "Backup",
+    "module": "install/src/backup.py",
+    "method": "execute",
+    "runtime": false
+  },
+  "flags": [
+    {
+      "name": "help",
+      "short": "-h",
+      "long": "--help",
+      "required": false,
+      "takes_value": false,
+      "description": "Wyświetla pomoc z manifestu JSON; nie wykonuje operacji."
+    },
+    {
+      "name": "yes",
+      "short": null,
+      "long": "--yes",
+      "required": true,
+      "takes_value": false,
+      "description": "Potwierdza wykonanie operacji. Bez tej flagi komenda nie wykonuje zmian."
+    },
+    {
+      "name": "directory",
+      "short": null,
+      "long": "--directory",
+      "required": false,
+      "takes_value": true,
+      "description": "Istniejący katalog, w którym ma powstać kopia; domyślnie /var/backups/agents-system."
+    },
+    {
+      "name": "verbose",
+      "short": "-v",
+      "long": "--verbose",
+      "required": false,
+      "takes_value": false,
+      "description": "Wyświetla szczegóły wykonywanych kroków."
+    }
+  ],
+  "execution": {
+    "requires_sudo": true,
+    "requires_confirmation": true,
+    "interactive": false,
+    "supports_dry_run": false,
+    "idempotent": false,
+    "network": false,
+    "timeout_seconds": null,
+    "timeout_policy": "caller-managed"
+  },
+  "failure_policy": "An unfinished backup is deleted; the paused containers are always resumed.",
+  "kind": "installer-help",
+  "operation": "backup",
+  "usage": "asystem-backup --yes [--directory KATALOG] [--verbose]",
+  "executable": "host_scripts/asystem-backup.sh",
+  "python_target": "install/src/__main__.py",
+  "flag_names": [
+    "-h",
+    "--help",
+    "--yes",
+    "--directory",
+    "-v",
+    "--verbose"
+  ]
+}

@@ -78,18 +78,21 @@ nie potwierdza dziennik.
 Wszystkie wrappery są w `install/` i uruchamiają wspólny entrypoint
 `install/src/__main__.py` przez bezpośrednie wywołanie Pythona.
 Każdy use-case (`Installer`, `Uninstaller`, `Reinstaller`, `Reconfigure`,
-`InstallationRollback`) dziedziczy po `InstallerParent`. Wspólne operacje
+`InstallationRollback`, `Deployment`, `Backup`, `Restore`) dziedziczy po `InstallerParent`. Wspólne operacje
 plikowe, parsowanie, walidacja pochodzenia i transakcje należą do `shared/`,
 a stałe do `consts/`.
 
 ```bash
 sudo ./install/install.sh --yes --mode system
+sudo ./install/deploy.sh --yes --release 0.1.0
 sudo ./install/reinstall.sh --yes
 sudo ./install/reinstall.sh --yes --source /path/to/checkout
 sudo ./install/reconfigure.sh --yes --envs /path/to/new/app_env.json
 sudo ./install/uninstall.sh --yes
 sudo ./install/uninstall.sh --yes --purge-data
 sudo ./install/rollback.sh --yes --journal /var/lib/agents-system-installer/agents-system-install_...
+sudo asystem-backup --yes
+sudo asystem-restore --yes --backup /var/backups/agents-system/agents-system-backup_...
 ```
 
 Reinstalacja jest
@@ -132,15 +135,40 @@ w kontrakcie środowiska.
 
 Instalator kopiuje `install/src` do `MODULES_DIR/install`, czyli `APP_DIR/src/install`
 według aktywnego `app_env.json`, również w trybie dev. W `/usr/local/bin`
-publikuje dowiązania `asystem-uninstall`, `asystem-reinstall` i
-`asystem-reconfigure` do wrapperów aplikacji. Tryb dev pozwala jawnie wybrać
+publikuje dowiązania `asystem-uninstall`, `asystem-reinstall`, `asystem-reconfigure`,
+`asystem-backup` i `asystem-restore` do wrapperów aplikacji. Tryb dev pozwala jawnie wybrać
 inny katalog przez `--commands-dir`.
 
 Każda operacja wymaga `--yes`. `--help` i `-h` działają bez potwierdzenia
 i bez roota. Metoda `InstallerParent.help()` wybiera JSON w `resources/`
 paczki: `installer.json`, `uninstaller.json`, `reinstaller.json`,
-`reconfigure.json` albo `rollback.json`. Pomoc przedstawia użycie i opcje
+`reconfigure.json`, `rollback.json`, `deployment.json`, `backup.json` albo `restore.json`. Pomoc przedstawia użycie i opcje
 konkretnej komendy. Przykład: `asystem-reconfigure --help`.
+
+### Wydanie i źródło plików
+
+Instalator zapisuje w `APP_DIR/release.json` numer z pliku `VERSION`, commit i to, czy źródło
+jest dokładnie oznaczonym wydaniem. Czyta to `asystem --version`.
+
+`deploy.sh` bierze pliki znacznika przez `git archive` do
+`/var/lib/agents-system-installer/releases/<numer>-<commit>` i uruchamia instalator z tego
+katalogu: `install`, gdy systemu nie ma, a `reinstall`, gdy jest. Katalog wydania zostaje, dopóki
+wskazuje go któryś dziennik.
+
+`reinstall.sh` instaluje katalog, w którym leży. `asystem-reinstall` leży w zainstalowanym
+systemie, więc bierze źródło z ostatniego dziennika.
+
+### Kopie zapasowe
+
+Kopia to katalog `0700` z czterema plikami i sumami kontrolnymi w `backup.json`: oba urzędy jako
+`tar` i bazy `office` oraz `appdb` z `mongodump`. Na czas kopii trzymane są blokady obu urzędów,
+a kontenery `app-office` i `app-data` są wstrzymane (`docker pause`), więc pliki i baza opisują
+tę samą chwilę. Kontenery instalator rozpoznaje po etykiecie `com.agents-system.app_name`.
+
+Odtwarzanie sprawdza sumy, zapisuje bieżący stan jako nową kopię, zatrzymuje usługi i kontenery,
+podmienia katalogi urzędów oraz zawartość baz i wszystko uruchamia. MongoDB przy starcie bierze
+hasła z plików urzędu, więc hasła z kopii też działają. Po błędzie ta sama droga przywraca stan
+sprzed polecenia.
 
 ### Urzędy i konto usług
 
@@ -185,8 +213,8 @@ Usuwa:
 - wrappery w `/usr/local/bin`, `agents-shell` z wpisem w `/etc/shells`,
   adapter `agents-shell-mcp` i `agents-services`.
 
-Konto `USER_SYSTEM`, użytkownik gatewaya, obcy agenci OpenClaw i dane Dockera
-zostają. Z `--install` skrypt od razu instaluje system z bieżącego checkoutu, a
+Konto `USER_SYSTEM`, użytkownik gatewaya, obcy agenci OpenClaw, dane Dockera i kopie
+zapasowe w `/var/backups` zostają. Z `--install` skrypt od razu instaluje system z bieżącego checkoutu, a
 potem agentów z `agents/NAME`, jako użytkownik wywołujący przez `asystem`.
 
 ## Dostęp grupowy

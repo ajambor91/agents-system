@@ -10,6 +10,7 @@ asystem [tryb] SEKCJA POLECENIE [flagi]
 
 - Polecenie bez żadnej flagi pokazuje pomoc i niczego nie robi. Dlatego wiele poleceń ma flagę `--run` albo `--show`.
 - Flaga w nawiasie kwadratowym jest nieobowiązkowa.
+- `asystem --version` podaje, jakie wydanie i który commit są zainstalowane.
 - Polecenia zmieniające system wymagają `sudo` albo nadanego prawa, zob. [Uprawnienia](authorization.md).
 
 | Tryb | Wynik |
@@ -138,7 +139,11 @@ Polecenia `asystem-*` działają z każdego katalogu, skrypty z `install/` z kat
 | Polecenie | Działanie |
 | --- | --- |
 | `./install/install.sh --yes [--mode system\|dev] [--force]` | Instaluje. Pozostałe flagi, między innymi konta i katalogi, pokazuje `--help`. |
-| `./install/reinstall.sh --yes [--source KATALOG]`, `asystem-reinstall` | Podmienia kod, zachowuje ustawienia i dane. |
+| `./install/deploy.sh --yes --release NUMER` | Instaluje oznaczone wydanie albo aktualizuje do niego, zachowując ustawienia i dane. |
+| `./install/reinstall.sh --yes [--source KATALOG]` | Podmienia kod na ten z bieżącego katalogu, zachowuje ustawienia i dane. |
+| `asystem-reinstall --yes [--source KATALOG]` | To samo, ale z katalogu albo wydania użytego ostatnio. |
 | `./install/reconfigure.sh --yes --envs PLIK`, `asystem-reconfigure` | Stosuje nowe ustawienia. |
+| `asystem-backup --yes [--directory KATALOG]` | Zapisuje kopię praw, zakazów, kluczy i listów. |
+| `asystem-restore --yes --backup KATALOG` | Odtwarza je z kopii; obecny stan zapisuje przedtem jako nową kopię. |
 | `./install/uninstall.sh --yes [--purge-data]`, `asystem-uninstall` | Usuwa system; `--purge-data` także dane, bez powrotu. |
 | `./install/rollback.sh --yes --journal KATALOG` | Cofa operację. |

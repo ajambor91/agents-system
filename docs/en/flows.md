@@ -88,7 +88,7 @@ A change of a right goes to the database first and to the disk second. The datab
 | The database dies after the entry, before the disk is written | The human sees `NOT_PUBLISHED`. The change is saved and takes effect by itself when the database returns. |
 | The connection breaks during the entry | `UNKNOWN_OUTCOME`. Before repeating, check whether the thing happened. |
 | The office dies between the database and the disk | After it starts it finishes the writing itself. |
-| The database's data is lost | The office restores rights and bans from the disk. Applications, the journal and letters are gone. |
+| The database's data is lost | The office restores rights and bans from the disk. Applications, the journal and letters come back only from a [backup](installation.md#backups). |
 
 While the database is down, a single right cannot be revoked. You can, however, revoke the agent's key and with it every right granted to the agent: `sudo asystem data-office rotate-keys --run --account mimir --stolen`.
 

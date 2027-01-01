@@ -7,3 +7,6 @@ class InstallerMode(str, Enum):
     UNINSTALL = "uninstall"
     REINSTALL = "reinstall"
     RECONFIGURE = "reconfigure"
+    DEPLOY = "deploy"
+    BACKUP = "backup"
+    RESTORE = "restore"

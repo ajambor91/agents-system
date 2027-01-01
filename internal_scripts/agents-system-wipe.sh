@@ -31,7 +31,7 @@
 # plugin directory.
 #
 # Never touched: root, the gateway user, USER_SYSTEM and its repositories, OpenClaw
-# agents that this installation did not install (huggin, sindri, ...), Docker data.
+# agents that this installation did not install (huggin, sindri, ...), Docker data, backups in /var/backups.
 set -euo pipefail
 
 SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}")"

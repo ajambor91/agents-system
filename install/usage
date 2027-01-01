@@ -1,8 +1,11 @@
 install/install.sh --yes [--mode system|dev] [paths/accounts] [--force] [--verbose]
+install/deploy.sh --yes --release NUMBER [--verbose]
 install/reinstall.sh --yes [--journal PATH] [--source CHECKOUT] [--verbose]
 install/reconfigure.sh --yes [--journal PATH] --envs CONFIG_JSON [--verbose]
 install/uninstall.sh --yes [--journal PATH] [--purge-data] [--verbose]
 install/rollback.sh --yes --journal PATH
+install/backup.sh --yes [--directory DIRECTORY] [--verbose]
+install/restore.sh --yes --backup DIRECTORY [--verbose]
 
 Każda komenda: --help lub -h pokazuje opcje bez wykonywania zmian.
 
