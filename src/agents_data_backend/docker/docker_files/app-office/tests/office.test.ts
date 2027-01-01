@@ -76,6 +76,7 @@ async function mayRead(account: string, resource = "data/room/sejm/thread/1"): P
 test("from an application to a right that every service honours", async () => {
   const { id, state } = await apply();
   assert.equal(state, "OPEN");
+  assert.match(id, /^w-[0-9a-f]{32}$/);
   assert.equal(await collect("mimir", id), "NOT_APPROVED");
   assert.equal(await mayRead("mimir"), "NO_RIGHT");
   assert.deepEqual(await approve(id), { state: "APPROVED" });
@@ -138,6 +139,7 @@ test("rights over the office are neither given nor applied for", async () => {
 
 test("the human sees the ban, and only a ban seen is lifted", async () => {
   const { banId } = await ban("*", "data/room/sejm");
+  assert.match(banId, /^b-[0-9a-f]{32}$/, "a right lifts a ban by its number, so it must never come twice");
   const { id, bans } = await apply();
   assert.deepEqual(bans, [{ banId }]);
   assert.equal(await approve(id, ["b-unknown"]), "BAD_VALUE");

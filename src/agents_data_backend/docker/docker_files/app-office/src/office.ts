@@ -353,6 +353,7 @@ function warnOfForgery(application: SignedApplication): void {
   console.warn(`[app-office] application ${String(application.id)} was changed past the office and does not count`);
 }
 
+/** Long enough never to come twice: a right lifts a ban by its number. */
 function newId(prefix: string): string {
-  return `${prefix}-${randomBytes(4).toString("hex")}`;
+  return `${prefix}-${randomBytes(16).toString("hex")}`;
 }

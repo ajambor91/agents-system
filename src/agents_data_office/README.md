@@ -7,7 +7,7 @@ Te same zasady co w [agents_ipc_office](../agents_ipc_office/README.md), inny ur
 sudo asystem data-office init --run
 sudo asystem data-office register --account mimir
 sudo asystem data-office applications --show
-sudo asystem data-office approve --id w-1a2b3c4d
+sudo asystem data-office approve --id w-1a2b3c4d5e6f708192a3b4c5d6e7f809
 sudo asystem data-office grant --account mimir --actions read,append --resource data/room/sejm --subtree --days 30
 sudo asystem data-office ban --account hugin --resource data/mail/box/mimir --reason "Cisza nocna"
 sudo asystem data-office list --show

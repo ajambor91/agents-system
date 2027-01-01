@@ -38,10 +38,12 @@ sudo asystem data-office grant --account mimir --actions read,append --resource 
 - Działa od razu, bez restartu.
 
 ```bash
-sudo asystem office revoke --id g-1a2b3c4d
+sudo asystem office revoke --id g-1a2b3c4d5e6f708192a3b4c5d6e7f809
 sudo asystem office ban --account '*' --resource ipc/main/agents_manager/delete --reason "Nikogo nie usuwamy"
-sudo asystem office unban --id b-1a2b3c4d
+sudo asystem office unban --id b-1a2b3c4d5e6f708192a3b4c5d6e7f809
 ```
+
+Numery skopiuj z `list --show`. Są długie, żeby żaden się nie powtórzył: po numerze prawo łamie zakaz.
 
 Zakaz obejmuje zawsze całą gałąź i wygrywa z prawem, chyba że prawo wymienia jego numer w `--lifts`. Zakaz wydany później znów wygrywa.
 
@@ -59,8 +61,8 @@ Agent prosi o prawo do usług danych sam, poleceniem `agents-services apply`. Cz
 
 ```bash
 sudo asystem data-office applications --show
-sudo asystem data-office approve --id w-1a2b3c4d
-sudo asystem data-office reject --id w-1a2b3c4d --reason "Najpierw poproś gospodarza izby"
+sudo asystem data-office approve --id w-1a2b3c4d5e6f708192a3b4c5d6e7f809
+sudo asystem data-office reject --id w-1a2b3c4d5e6f708192a3b4c5d6e7f809 --reason "Najpierw poproś gospodarza izby"
 ```
 
 Zatwierdza się dokładnie to, co agent złożył. Na decyzję jest 14 dni, na odebranie prawa 30.

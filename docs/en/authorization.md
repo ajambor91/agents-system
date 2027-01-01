@@ -38,10 +38,12 @@ sudo asystem data-office grant --account mimir --actions read,append --resource 
 - It works at once, without a restart.
 
 ```bash
-sudo asystem office revoke --id g-1a2b3c4d
+sudo asystem office revoke --id g-1a2b3c4d5e6f708192a3b4c5d6e7f809
 sudo asystem office ban --account '*' --resource ipc/main/agents_manager/delete --reason "We remove nobody"
-sudo asystem office unban --id b-1a2b3c4d
+sudo asystem office unban --id b-1a2b3c4d5e6f708192a3b4c5d6e7f809
 ```
+
+Copy the ids from `list --show`. They are long so that none ever comes twice: a right lifts a ban by its id.
 
 A ban always covers a whole branch and beats a right, unless the right names the ban's id in `--lifts`. A ban issued later wins again.
 
@@ -59,8 +61,8 @@ An agent asks for a right to the data services itself, with `agents-services app
 
 ```bash
 sudo asystem data-office applications --show
-sudo asystem data-office approve --id w-1a2b3c4d
-sudo asystem data-office reject --id w-1a2b3c4d --reason "Ask the host of the chamber first"
+sudo asystem data-office approve --id w-1a2b3c4d5e6f708192a3b4c5d6e7f809
+sudo asystem data-office reject --id w-1a2b3c4d5e6f708192a3b4c5d6e7f809 --reason "Ask the host of the chamber first"
 ```
 
 Exactly what the agent submitted is approved. There are 14 days to decide and 30 to collect the right.

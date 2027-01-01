@@ -7,8 +7,8 @@ niczego poza prawami podstawowymi z `rules.json`.
 sudo asystem office init --run
 sudo asystem office grant --account mimir --resource ipc/main/agents_manager/list --days 30
 sudo asystem office ban --account '*' --resource ipc/main/agents_manager/delete --reason "Nikogo nie kasujemy"
-sudo asystem office revoke --id g-1a2b3c4d
-sudo asystem office unban --id b-1a2b3c4d
+sudo asystem office revoke --id g-1a2b3c4d5e6f708192a3b4c5d6e7f809
+sudo asystem office unban --id b-1a2b3c4d5e6f708192a3b4c5d6e7f809
 sudo asystem office rotate-keys --run
 asystem office list --show
 asystem office check --account mimir --resource ipc/main/agents_manager/list

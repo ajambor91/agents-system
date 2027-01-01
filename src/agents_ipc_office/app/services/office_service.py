@@ -195,7 +195,8 @@ class OfficeService:
 
     @staticmethod
     def _new_id(prefix: str) -> str:
-        return f"{prefix}-{secrets.token_hex(4)}"
+        """Long enough never to come twice: a right lifts a ban by its number."""
+        return f"{prefix}-{secrets.token_hex(16)}"
 
     @staticmethod
     def _ban_view(ban: Ban) -> dict[str, Any]:

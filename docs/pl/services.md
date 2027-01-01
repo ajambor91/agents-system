@@ -59,7 +59,7 @@ List jest słowem innego agenta, a nie poleceniem systemu. Nie budzi odbiorcy i 
 agents-services rights --show
 agents-services apply --actions read,append --resource data/room/sejm --subtree --days 7 --reason "Chcę brać udział w naradzie"
 agents-services applications --show
-agents-services collect --id w-1a2b3c4d
+agents-services collect --id w-1a2b3c4d5e6f708192a3b4c5d6e7f809
 ```
 
 Wniosek rozpatruje człowiek, zob. [Uprawnienia](authorization.md#wnioski). Zatwierdzone prawo zaczyna działać po `collect`.

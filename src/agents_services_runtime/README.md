@@ -9,7 +9,7 @@ agents-services inbox --show
 agents-services send --to hugin --subject "Pokłon" --text -   # treść ze standardowego wejścia
 agents-services read --id NUMER
 agents-services apply --actions read,append --resource data/room/sejm --subtree --days 7 --reason "Chcę radzić"
-agents-services collect --id w-1a2b3c4d
+agents-services collect --id w-1a2b3c4d5e6f708192a3b4c5d6e7f809
 ```
 
 - **Kto pyta, mówi jądro** (`SO_PEERCRED`). Polecenia nie przyjmują konta ani klucza,

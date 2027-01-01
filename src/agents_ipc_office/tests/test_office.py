@@ -37,6 +37,7 @@ class OfficeCommandTests(OfficeCase):
     def test_grant_list_check_and_revoke(self) -> None:
         answer = self.commands.exec("grant", {"account": "mimir", "resource": RUN, "days": 7, "subtree": True})
         number = answer["result"]["grant"]["grantId"]
+        self.assertRegex(number, r"^g-[0-9a-f]{32}$")
         self.assertIn(f"{number}  mimir  {RUN} i wszystko pod nim", answer["message"])
         self.assertIn(number, self.commands.exec("list")["message"])
         self.assertIn(number, self.commands.exec("check", {"account": "mimir", "resource": f"{RUN}/hugin"})["message"])
@@ -50,6 +51,7 @@ class OfficeCommandTests(OfficeCase):
 
     def test_the_human_sees_the_ban_a_grant_meets(self) -> None:
         ban = self.commands.exec("ban", {"account": "*", "resource": f"{RUN}/hugin", "reason": "Hugin śpi"})["result"]["ban"]["banId"]
+        self.assertRegex(ban, r"^b-[0-9a-f]{32}$", "a right lifts a ban by its number, so it must never come twice")
         flags = {"account": "mimir", "resource": RUN, "days": 1, "subtree": True}
         self.assertIn(f"--lifts {ban}", self.commands.exec("grant", flags)["message"])
         self.assertNotIn("Uwaga", self.commands.exec("grant", {**flags, "lifts": ban})["message"])

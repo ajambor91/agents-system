@@ -91,7 +91,8 @@ Rejestr kluczy publicznych wymienia `kid`, `role`, `owner`, `state`, `publicKey`
 4. **Prawo podstawowe** pasuje: zgoda.
 5. W każdym innym razie: odmowa.
 
-`overrides` to numery zakazów, które człowiek widział, gdy nadawał prawo. Zakaz
+`overrides` to numery zakazów, które człowiek widział, gdy nadawał prawo. Numer ma
+128 losowych bitów, więc nie trafi się drugi raz po zdjęciu zakazu. Zakaz
 późniejszy ma nowy numer, więc wygrywa. Autoryzacja, za którą nie stoi człowiek
 (`approvedBy` inne niż `human`), nie łamie żadnego zakazu.
 
