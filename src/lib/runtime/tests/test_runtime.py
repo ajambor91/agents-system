@@ -10,13 +10,13 @@ import stat
 import sys
 import tempfile
 import threading
-import time
 import unittest
 
 SRC = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(SRC))
 
 from lib.runtime import ApplicationDispatcher, PeerCredentials, Request, Runtime, RuntimeDispatchError, RuntimeSettings
+from lib.runtime.tests.listening import wait_until_listening
 
 
 class Application:
@@ -161,10 +161,7 @@ class RuntimeTests(unittest.TestCase):
         thread = threading.Thread(target=dispatcher_runtime.run, daemon=True)
         thread.start()
         path = Path(self.tmp.name) / "run" / "ctx.sock"
-        deadline = time.monotonic() + 5
-        while not path.exists():
-            self.assertLess(time.monotonic(), deadline)
-            time.sleep(0.02)
+        wait_until_listening(path)
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
                 client.settimeout(5)

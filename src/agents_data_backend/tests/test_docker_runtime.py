@@ -17,6 +17,7 @@ SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC))
 
 from lib.runtime import ApplicationDispatcher, Request, RuntimeDispatchError
+from lib.runtime.tests.listening import wait_until_listening
 from lib.unix_socket import SocketClientBuilder, SocketConfiguration
 from agents_data_backend.app.application import DataBackendApplication
 from agents_data_backend.runtime.runtime import RUNTIME_NAME, Runtime
@@ -46,10 +47,7 @@ class DockerRuntimeTests(StackTestCase):
         runtime = Runtime(self.configuration, DataBackendApplication(self.configuration, MANIFEST))
         thread = threading.Thread(target=runtime.run, daemon=True)
         thread.start()
-        deadline = time.monotonic() + 5
-        while not self.socket_path.exists():
-            self.assertLess(time.monotonic(), deadline, "runtime socket did not appear")
-            time.sleep(0.02)
+        wait_until_listening(self.socket_path)
 
         def stop() -> None:
             runtime.stop()

@@ -24,6 +24,7 @@ from agents_services_runtime.runtime import RUNTIME_NAME
 from lib.ipc_gate import IpcGate
 from lib.office import OfficeFiles
 from lib.runtime import Runtime, RuntimeSettings, current_caller
+from lib.runtime.tests.listening import wait_until_listening
 from lib.service_client import ServiceClient, ServiceError, ServiceRequest, office_requests
 from manifests import ManifestValidator
 
@@ -516,10 +517,7 @@ class ClientCase(ServicesCase):
         thread.start()
         self.addCleanup(thread.join, 10)
         self.addCleanup(runtime.stop)
-        for _ in range(100):
-            if self.socket.exists():
-                break
-            time.sleep(0.02)
+        wait_until_listening(self.socket)
 
     def run_client(self, *arguments: str, stdin: str = "") -> subprocess.CompletedProcess[str]:
         return subprocess.run([sys.executable, "-I", str(MODULE / "client" / "agents_services.py"), *arguments], input=stdin, text=True,

@@ -9,7 +9,6 @@ from pathlib import Path
 import sys
 import tempfile
 import threading
-import time
 import unittest
 from unittest.mock import patch
 
@@ -21,6 +20,7 @@ from agents_manager_runtime.app.application import Application
 from agents_manager_runtime.app.open_claw import OpenClawFacade
 from agents_manager_runtime.app.services import ActivityService, RemovingService, ShellService
 from agents_manager_runtime.runtime import Runtime
+from lib.runtime.tests.listening import wait_until_listening
 
 AGENTS = ("mimir", "sindri", "huggin")
 
@@ -52,10 +52,7 @@ class ConcurrentAgentsCase(unittest.TestCase):
         runtime = Runtime(self.configuration, Application(self.configuration))
         thread = threading.Thread(target=runtime.run, daemon=True)
         thread.start()
-        deadline = time.monotonic() + 5
-        while not (self.root / "manager.sock").exists():
-            self.assertLess(time.monotonic(), deadline)
-            time.sleep(0.01)
+        wait_until_listening(self.root / "manager.sock")
         self.addCleanup(thread.join, 5)
         self.addCleanup(runtime.stop)
         self.callers = ThreadPoolExecutor(40)

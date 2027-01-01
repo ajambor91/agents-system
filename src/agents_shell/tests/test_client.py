@@ -22,6 +22,7 @@ from agents_shell.app.policies import CommandPolicy
 from agents_shell.client.agents_shell import Invocation, ShellError, SOCKET_PATH
 from agents_shell.runtime.runtime import Runtime
 from agents_shell.tests.test_runtime import configuration_for
+from lib.runtime.tests.listening import wait_until_listening
 
 CLIENT = SRC / "agents_shell/client/agents_shell.py"
 MANIFEST = json.loads((SRC / "agents_shell/resources/agents_shell.module.json").read_text())
@@ -71,10 +72,7 @@ class ClientRoundTripTests(unittest.TestCase):
         runtime = Runtime(configuration, ShellApplication(configuration, MANIFEST, policy=self.policy))
         thread = threading.Thread(target=runtime.run, daemon=True)
         thread.start()
-        deadline = time.monotonic() + 5
-        while not self.socket_path.exists():
-            self.assertLess(time.monotonic(), deadline, "runtime socket did not appear")
-            time.sleep(0.02)
+        wait_until_listening(self.socket_path)
 
         def stop() -> None:
             runtime.stop()
