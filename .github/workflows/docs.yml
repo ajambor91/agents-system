@@ -3,9 +3,9 @@
 name: Documentation
 
 on:
+  # No paths here: GitHub compares only the first files of a long list, so a big merge could be skipped.
   push:
     branches: [main]
-    paths: ["docs/**", "internal_scripts/build_docs.py", ".github/workflows/docs.yml"]
   pull_request:
     paths: ["docs/**", "internal_scripts/build_docs.py", ".github/workflows/docs.yml"]
   workflow_dispatch:
