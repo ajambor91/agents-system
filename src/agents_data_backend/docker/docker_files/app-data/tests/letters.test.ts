@@ -38,10 +38,15 @@ test("letters in memory keep the contract", () => contract(new MemoryLetters()))
 test("letters in MongoDB keep the contract", { skip: url === undefined && "no TEST_MONGO_URL" }, async () => {
   const address = new URL(url!);
   address.pathname = `/letters_test_${randomBytes(4).toString("hex")}`;
+  const door = new Forwarder(address);
+  await door.open();
+  const direct = address.href;
+  address.host = `127.0.0.1:${door.port}`;
   const letters = new MongoLetters(address.href);
   after(async () => {
     await letters.close(); // also after a failure: an open connection would keep the process alive
-    const client = await new MongoClient(address.href).connect();
+    await door.shut();
+    const client = await new MongoClient(direct).connect();
     await client.db().dropDatabase();
     await client.close();
   });
@@ -49,6 +54,13 @@ test("letters in MongoDB keep the contract", { skip: url === undefined && "no TE
   await letters.check();
   assert.equal(letters.isAnswering, true);
   await contract(letters);
+  door.assertDurable();
+
+  // The line breaks when the letter is already written: "try later" would bring a second one.
+  door.loseAnswerTo = "l-lost";
+  await assert.rejects(letters.send({ ...letter, id: "l-lost", to: "sindri" }), { code: "UNKNOWN_OUTCOME" });
+  door.loseAnswerTo = undefined;
+  assert.deepEqual((await letters.list("to", "sindri", false, 10)).map(({ id }) => id), ["l-lost"]);
 });
 
 test("a database that was away is heard again, also when it was away at the start", { skip: url === undefined && "no TEST_MONGO_URL" }, async () => {

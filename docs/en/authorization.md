@@ -129,4 +129,6 @@ After an ordinary replacement the granted rights stay. The `app-office` service 
 | `BODY_MISMATCH`, `WRONG_AUDIENCE`, `BAD_SIGNATURE` | The signature does not match the content or the service. |
 | `OFFICE_UNAVAILABLE` | The service cannot read the office's files, so it refuses everybody. |
 
+These are not refusals but news about the database, explained in [When the database goes down](flows.md#when-the-database-goes-down): `DATABASE_UNAVAILABLE`, `NOT_PUBLISHED`, `UNKNOWN_OUTCOME`.
+
 The full format of documents, keys and the order of checks: [authorization contract](../../AUTHORIZATION_CONTRACT.md).

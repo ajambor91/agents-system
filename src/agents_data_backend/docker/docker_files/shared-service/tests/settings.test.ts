@@ -33,6 +33,18 @@ test("only a silent database becomes DATABASE_UNAVAILABLE", async () => {
   // Every question knocks again, so a database that comes back is heard.
   connect = fail("MongoServerSelectionError") as typeof connect;
   await assert.rejects(line.ask(async () => 1), { code: "DATABASE_UNAVAILABLE" });
+  await assert.rejects(line.change(async () => 1), { code: "DATABASE_UNAVAILABLE" });
   connect = async () => undefined;
   assert.equal(await line.ask(async () => 2), 2);
+});
+
+test("a change is called undone only when it was never sent", async () => {
+  const line = new DatabaseLine(async () => undefined, "cisza");
+  const fail = (name: string) => () => Promise.reject(Object.assign(new Error("szczegóły"), { name }));
+  for (const name of ["MongoServerSelectionError", "MongoPoolClearedError"]) await assert.rejects(line.change(fail(name)), { code: "DATABASE_UNAVAILABLE" });
+  for (const name of ["MongoNetworkError", "MongoNetworkTimeoutError", "PoolClearedOnNetworkError"]) {
+    await assert.rejects(line.change(fail(name)), { code: "UNKNOWN_OUTCOME" });
+    await assert.rejects(line.ask(fail(name)), { code: "DATABASE_UNAVAILABLE" });
+  }
+  assert.equal(line.isAnswering, false);
 });

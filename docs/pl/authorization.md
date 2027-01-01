@@ -129,4 +129,6 @@ Przy zwykłej wymianie nadane prawa zostają. Prawa agenta przenosi na nowy kluc
 | `BODY_MISMATCH`, `WRONG_AUDIENCE`, `BAD_SIGNATURE` | Podpis nie pasuje do treści albo do usługi. |
 | `OFFICE_UNAVAILABLE` | Usługa nie może odczytać plików urzędu, więc odmawia wszystkim. |
 
+To nie są odmowy, tylko wieści o bazie; wyjaśnia je rozdział [Gdy padnie baza](flows.md#gdy-padnie-baza): `DATABASE_UNAVAILABLE`, `NOT_PUBLISHED`, `UNKNOWN_OUTCOME`.
+
 Pełny wzór dokumentów, kluczy i kolejności sprawdzania: [kontrakt autoryzacji](../../AUTHORIZATION_CONTRACT.md).

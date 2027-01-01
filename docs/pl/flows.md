@@ -78,6 +78,22 @@ Przykład: Mimir wpisuje `agents-services send --to hugin --subject "Pytanie" --
 5. `app-office` zapisuje prawo w MongoDB i odkłada na dysk podpisaną kopię.
 6. Wszystkie usługi rozstrzygają z kopii na dysku, więc prawo działa także wtedy, gdy baza stoi.
 
+## Gdy padnie baza
+
+Zmiana prawa idzie najpierw do bazy, potem na dysk. Baza potwierdza ją dopiero wtedy, gdy ma ją w swoim dzienniku na dysku, więc potwierdzona zmiana przetrwa nagłe zatrzymanie. Urząd wyrównuje dysk do bazy przy starcie i co pół minuty.
+
+| Kiedy | Co się dzieje |
+| --- | --- |
+| Baza leży | Nadane prawa i zakazy działają dalej. Zmiana praw i list dostają `DATABASE_UNAVAILABLE`; nic się nie stało. |
+| Baza pada po wpisie, przed zapisem na dysk | Człowiek widzi `NOT_PUBLISHED`. Zmiana jest zapisana i sama wejdzie w życie, gdy baza wróci. |
+| Połączenie rwie się w trakcie wpisu | `UNKNOWN_OUTCOME`. Przed powtórzeniem trzeba sprawdzić, czy rzecz się nie stała. |
+| Urząd pada między bazą a dyskiem | Po starcie sam dokańcza zapis. |
+| Przepadły dane bazy | Urząd odtwarza prawa i zakazy z dysku. Wnioski, dziennik i listy giną. |
+
+Gdy baza leży, pojedynczego prawa nie da się odebrać. Można za to unieważnić klucz agenta, a z nim wszystkie nadane mu prawa: `sudo asystem data-office rotate-keys --run --account mimir --stolen`.
+
+Urząd IPC trzyma wszystko w plikach, więc awaria bazy go nie dotyczy.
+
 ## Instalacja i cofnięcie
 
 1. Instalator sprawdza wszystko, co może sprawdzić bez zmian: kto wywołuje, co już stoi i do kogo należy.

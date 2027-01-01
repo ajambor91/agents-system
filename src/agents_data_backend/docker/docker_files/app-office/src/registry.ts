@@ -2,7 +2,7 @@
 
 import { MongoClient, type Collection, type Db } from "mongodb";
 import type { Ban } from "shared-auth";
-import { DatabaseLine } from "shared-service";
+import { DatabaseLine, DURABLE } from "shared-service";
 import type { SignedApplication } from "./applications.ts";
 import type { Sealed } from "./signing-key.ts";
 
@@ -46,7 +46,7 @@ export class MongoRegistry implements Registry {
 
   /** The database is named in the address; it belongs to the office alone. */
   constructor(url: string) {
-    this.#client = new MongoClient(url, { serverSelectionTimeoutMS: ANSWER_WITHIN_MS });
+    this.#client = new MongoClient(url, { serverSelectionTimeoutMS: ANSWER_WITHIN_MS, writeConcern: DURABLE });
     this.#db = this.#client.db();
   }
 
@@ -76,7 +76,7 @@ export class MongoRegistry implements Registry {
   }
 
   saveApplication(application: SignedApplication): Promise<void> {
-    return this.#line.ask(async () => void (await this.#collection("applications").replaceOne({ _id: application.id }, application, { upsert: true })));
+    return this.#line.change(async () => void (await this.#collection("applications").replaceOne({ _id: application.id }, application, { upsert: true })));
   }
 
   standingGrants(now: number): Promise<StoredGrant[]> {
@@ -85,7 +85,7 @@ export class MongoRegistry implements Registry {
   }
 
   addGrant(grant: StoredGrant): Promise<void> {
-    return this.#line.ask(async () => void (await this.#collection("grants").updateOne({ _id: grant.grantId }, { $setOnInsert: { ...grant } }, { upsert: true })));
+    return this.#line.change(async () => void (await this.#collection("grants").updateOne({ _id: grant.grantId }, { $setOnInsert: { ...grant } }, { upsert: true })));
   }
 
   resealGrant(grantId: string, sealed: Sealed): Promise<void> {
@@ -93,7 +93,7 @@ export class MongoRegistry implements Registry {
   }
 
   revokeGrant(grantId: string, at: number): Promise<string | null> {
-    return this.#line.ask(async () => {
+    return this.#line.change(async () => {
       const grant = await this.#collection("grants").findOneAndUpdate({ _id: { $eq: grantId }, revokedAt: null }, { $set: { revokedAt: at } });
       return grant.value?.account ?? null;
     });
@@ -107,11 +107,11 @@ export class MongoRegistry implements Registry {
   }
 
   addBan(ban: Ban): Promise<void> {
-    return this.#line.ask(async () => void (await this.#collection("bans").updateOne({ _id: ban.banId }, { $setOnInsert: { ...ban, actions: [...ban.actions] } }, { upsert: true })));
+    return this.#line.change(async () => void (await this.#collection("bans").updateOne({ _id: ban.banId }, { $setOnInsert: { ...ban, actions: [...ban.actions] } }, { upsert: true })));
   }
 
   removeBan(banId: string): Promise<boolean> {
-    return this.#line.ask(async () => (await this.#collection("bans").deleteOne({ _id: { $eq: banId } })).deletedCount === 1);
+    return this.#line.change(async () => (await this.#collection("bans").deleteOne({ _id: { $eq: banId } })).deletedCount === 1);
   }
 
   appendJournal(entry: Record<string, unknown>): Promise<void> {

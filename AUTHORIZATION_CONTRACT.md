@@ -138,8 +138,9 @@ która rezerwować nie umie, odmawia.
 | Skąd wiadomo, kto pyta | konto z jądra albo `attestation` głównego runtime'u | `request` z pieczęcią agenta |
 
 Usługi rozstrzygają zawsze z plików, więc działają także bez bazy. Zmienić prawo można
-tylko z działającą bazą, a przy różnicy rację ma ona. Kopia na dysku bez podpisu urzędu
-niczego nie nadaje, wpis w bazie też nie.
+tylko z działającą bazą, a przy różnicy rację ma ona. Dlatego baza potwierdza zmianę
+dopiero po zapisaniu jej w dzienniku na dysku (`DURABLE`). Kopia na dysku bez podpisu
+urzędu niczego nie nadaje, wpis w bazie też nie.
 
 Do usługi idzie sam `request` w nagłówku `x-agents-seal`. Składa go jeden proces,
 `agents_services_runtime`: konto zna od jądra i tylko on czyta klucze agentów, więc

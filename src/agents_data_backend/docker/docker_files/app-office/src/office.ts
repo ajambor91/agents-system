@@ -71,7 +71,7 @@ export class Office {
 
   /** Bring the copies on disk to what the registry says; run regularly, it also heals an interrupted change. */
   synchronize(): Promise<void> {
-    return this.#change(async () => undefined);
+    return this.#inTurn(() => this.#publish());
   }
 
   // Applications
@@ -193,14 +193,26 @@ export class Office {
     });
   }
 
-  /** One change at a time: the registry first, then the copies the services read. */
+  /** The registry first, then the copies the services read. What the registry has taken is never reported as undone. */
   #change<T>(change: () => Promise<T>): Promise<T> {
+    return this.#inTurn(async () => {
+      const value = await change();
+      try {
+        await this.#publish();
+      } catch (error) {
+        console.error("[app-office] saved, but the services do not see it yet", error);
+        throw new OperationError("NOT_PUBLISHED", "Zapisane w rejestrze, ale usługi jeszcze tego nie widzą. Nie powtarzaj: urząd sam ponawia próbę co pół minuty");
+      }
+      return value;
+    });
+  }
+
+  /** One at a time. */
+  #inTurn<T>(work: () => Promise<T>): Promise<T> {
     const result = this.#lastChange.then(async () => {
       if (this.#files.keys().get(this.#key.kid)?.state !== "active") this.#key = this.#activeOfficeKey();
       if (!await this.#registry.isFounded()) await this.#foundRegistry();
-      const value = await change();
-      await this.#publish();
-      return value;
+      return work();
     });
     this.#lastChange = result.catch(() => undefined);
     return result;
@@ -242,13 +254,7 @@ export class Office {
         console.warn(`[app-office] right ${grantId} gives nothing: code=${error.code}`);
       }
     }
-    const bans = await this.#registry.bans();
-    try {
-      this.#copies.replace(bans, copies);
-    } catch (error) {
-      console.error("[app-office] cannot write the copies", error);
-      throw new OperationError("NOT_PUBLISHED", "Zapisane w rejestrze, ale usługi jeszcze tego nie widzą; urząd ponawia próbę co pół minuty");
-    }
+    this.#copies.replace(await this.#registry.bans(), copies);
   }
 
   /** Rights follow an ordinary change of an agent's key; after a theft they die with the old one. */

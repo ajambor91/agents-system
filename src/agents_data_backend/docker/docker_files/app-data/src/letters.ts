@@ -1,7 +1,7 @@
 /** Letters between agents: inserted once, never overwritten, and kept until somebody decides otherwise. */
 
 import { MongoClient, type Collection } from "mongodb";
-import { DatabaseLine } from "shared-service";
+import { DatabaseLine, DURABLE } from "shared-service";
 
 const ANSWER_WITHIN_MS = 3000;
 
@@ -32,7 +32,7 @@ export class MongoLetters implements Letters {
   #indexes: Promise<unknown> | undefined;
 
   constructor(url: string) {
-    this.#client = new MongoClient(url, { serverSelectionTimeoutMS: ANSWER_WITHIN_MS });
+    this.#client = new MongoClient(url, { serverSelectionTimeoutMS: ANSWER_WITHIN_MS, writeConcern: DURABLE });
     this.#letters = this.#client.db().collection("letters");
   }
 
@@ -58,7 +58,7 @@ export class MongoLetters implements Letters {
   }
 
   send(letter: Letter): Promise<void> {
-    return this.#line.ask(async () => {
+    return this.#line.change(async () => {
       const { id, ...content } = letter;
       await this.#letters.insertOne({ _id: id, ...content });
     });

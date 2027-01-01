@@ -290,6 +290,21 @@ test("copies that cannot be written are told, and made up for later", { skip: pr
   assert.equal(await mayRead("mimir"), "BANNED");
 });
 
+test("a right written just before the database went away is not called undone, and comes by itself", async () => {
+  const add = registry.addGrant.bind(registry);
+  registry.addGrant = async (item) => {
+    await add(item);
+    registry.isDown = true;
+  };
+  assert.equal(await grant("mimir"), "NOT_PUBLISHED");
+  assert.equal(await mayRead("mimir"), "NO_RIGHT");
+  await assert.rejects(core.synchronize(), { code: "DATABASE_UNAVAILABLE" });
+  registry.isDown = false;
+  await core.synchronize();
+  assert.equal(await mayRead("mimir"), "OK");
+  assert.equal(registry.grants.size, 1);
+});
+
 test("two people deciding at once, one agent collecting twice", async () => {
   const { id } = await apply();
   const decisions = await Promise.all([approve(id), reject(id), approve(id)]);

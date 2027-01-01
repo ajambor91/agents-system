@@ -58,14 +58,29 @@ test("the registry in memory keeps the contract", () => contract(new MemoryRegis
 test("the registry in MongoDB keeps the contract", { skip: url === undefined && "no TEST_MONGO_URL" }, async () => {
   const address = new URL(url!);
   address.pathname = `/${name}`;
+  const door = new Forwarder(address);
+  await door.open();
+  const direct = address.href;
+  address.host = `127.0.0.1:${door.port}`;
   const registry = new MongoRegistry(address.href);
   after(async () => {
     await registry.close(); // also after a failure: an open connection would keep the process alive
-    const client = await new MongoClient(address.href).connect();
+    await door.shut();
+    const client = await new MongoClient(direct).connect();
     await client.db().dropDatabase();
     await client.close();
   });
   await contract(registry);
+  door.assertDurable();
+
+  // The line breaks when the database has already written: nobody may hear that nothing happened.
+  door.loseAnswerTo = "g-lost";
+  await assert.rejects(registry.addGrant({ ...grant, grantId: "g-lost" }), { code: "UNKNOWN_OUTCOME" });
+  door.loseAnswerTo = "b-lost";
+  await assert.rejects(registry.addBan({ ...ban, banId: "b-lost" }), { code: "UNKNOWN_OUTCOME" });
+  door.loseAnswerTo = undefined;
+  assert.ok((await registry.standingGrants(1)).some((item) => item.grantId === "g-lost"));
+  assert.ok((await registry.bans()).some((item) => item.banId === "b-lost"));
 });
 
 test("a database that was away is heard again, also when it was away at the start", { skip: url === undefined && "no TEST_MONGO_URL" }, async () => {

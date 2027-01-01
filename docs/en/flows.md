@@ -78,6 +78,22 @@ Example: Mimir types `agents-services send --to hugin --subject "A question" --t
 5. `app-office` saves the right in MongoDB and puts a signed copy on disk.
 6. All services decide from the copy on disk, so the right works even when the database is down.
 
+## When the database goes down
+
+A change of a right goes to the database first and to the disk second. The database confirms it only when it has it in its own journal on the disk, so a confirmed change survives a sudden stop. The office brings the disk in line with the database when it starts and every half a minute.
+
+| When | What happens |
+| --- | --- |
+| The database is down | Granted rights and bans keep working. A change of rights and a letter get `DATABASE_UNAVAILABLE`; nothing has happened. |
+| The database dies after the entry, before the disk is written | The human sees `NOT_PUBLISHED`. The change is saved and takes effect by itself when the database returns. |
+| The connection breaks during the entry | `UNKNOWN_OUTCOME`. Before repeating, check whether the thing happened. |
+| The office dies between the database and the disk | After it starts it finishes the writing itself. |
+| The database's data is lost | The office restores rights and bans from the disk. Applications, the journal and letters are gone. |
+
+While the database is down, a single right cannot be revoked. You can, however, revoke the agent's key and with it every right granted to the agent: `sudo asystem data-office rotate-keys --run --account mimir --stolen`.
+
+The IPC office keeps everything in files, so a database failure does not concern it.
+
 ## Installing and undoing
 
 1. The installer checks everything it can check without changes: who is calling, what is already there and whose it is.
