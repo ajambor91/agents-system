@@ -32,7 +32,8 @@ czynność, zasób wyliczony z argumentów i to, co ma zrobić:
 box: { action: "read", resource: ({ account }) => `data/mail/box/${account}`, run: ({ account }) => letters.list(account) }
 ```
 
-Usługa bez pieczęci nie przyjmuje niczego. Sprawdzenie typów i testy:
+Usługa bez pieczęci nie przyjmuje niczego. `node_modules` nie leży w repozytorium; po
+sklonowaniu: `npm ci` w `docker/docker_files`. Sprawdzenie typów i testy:
 `npm run check` oraz `python3 internal_scripts/run_tests.py --level 1 shared_auth`; testy na
 prawdziwej bazie włącza `TEST_MONGO_URL`.
 

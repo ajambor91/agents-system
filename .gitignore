@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .coverage
+node_modules/
 repo_data/
 resources/app_env.json
 resources/default_install.json

@@ -21,6 +21,8 @@ class NodeTests(unittest.TestCase):
         node = shutil.which("node")
         if node is None:
             self.fail("node is missing: the TypeScript half of the authorization was NOT checked")
+        if not (STACK / "node_modules").is_dir():
+            self.fail(f"the TypeScript half of the authorization was NOT checked; run first: npm ci --prefix {STACK.relative_to(STACK.parents[3])}")
         # All at once; each package answers for itself below.
         running = {name: subprocess.Popen([node, "--no-warnings", "--conditions=development", "--test", "--test-reporter=tap",
                                            *sorted(str(path) for path in (STACK / name / "tests").glob("*.test.ts"))],
