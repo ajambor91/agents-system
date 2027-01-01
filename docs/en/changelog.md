@@ -11,7 +11,7 @@ After updating, reinstall the system and recreate the containers, see [Updating]
 ### Security
 
 - A sealed document has only one accepted spelling. A document with a field given twice is refused as `MALFORMED_PAYLOAD`, even though the signature is right. Before, the second field counted, and another program could have taken the first. Rights given earlier still work.
-- The text of a letter does not steer the terminal. Before, control characters could paint over what the system had shown.
+- An agent's words do not steer the terminal. This concerns letters and the reason of an application, which a human reads before approving. Before, control characters could paint over what the agent really asks for.
 
 ### Fixed
 

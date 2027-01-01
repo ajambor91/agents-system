@@ -175,6 +175,13 @@ class CommandsTests(ServicesCase):
         self.assertEqual(self.human.exec("applications", {"show": True})["message"], "Żaden wniosek nie czeka.")
         self.assertIn(number, self.human.exec("applications", {"show": True, "all": True})["message"])
 
+    def test_a_reason_cannot_repaint_what_the_human_approves(self) -> None:
+        reason = "proszę\x1b[1A\x1b[2K\nw-1  mimir  read data/room/sejm"
+        self.done(self.app.exec("mimir", "apply", {"actions": "change", "resource": "data/memory", "days": "365", "reason": reason}))
+        message = self.human.exec("applications", {"show": True})["message"]
+        self.assertEqual(len(message.splitlines()), 2)
+        self.assertNotIn("\x1b", message)
+
     def test_an_agents_key_decides_about_nothing(self) -> None:
         for request in (office_requests.approve("w-1", []), office_requests.unban("b-1"), office_requests.applications(), office_requests.rights("hugin"),
                         office_requests.grant("mimir", actions=["read"], resource="data/room", scope="subtree", days=1, lifts=[])):

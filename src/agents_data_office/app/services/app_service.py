@@ -5,7 +5,7 @@ import logging
 from typing import Any
 
 from lib.authorization import ConfigurationInvalid, Refused
-from lib.office.commands import OfficeError, ban_line, days_flag, grant_line, list_flag, moment, still_banned_line, text_flag
+from lib.office.commands import OfficeError, ban_line, days_flag, grant_line, list_flag, moment, one_line, still_banned_line, text_flag
 from lib.service_client import ServiceError, explain
 
 from .keys_service import KeysService
@@ -123,6 +123,6 @@ class AppService:
         lines = [f"{item['id']}  {item['account']}  {','.join(item['actions'])} {item['resource']}{branch}, na {item['days']} dni  "
                  f"[{STATES.get(item['state'], item['state'])}]",
                  # The agent's words in quotes: they are a request, not a fact.
-                 f"    powód podany przez agenta: „{' '.join(item['reason'].split())}”"]
+                 f"    powód podany przez agenta: „{one_line(item['reason'])}”"]
         lines += [f"    stoi tu zakaz {ban['banId']} ({ban['resource']}: {ban['reason']}); aby go złamać: --lifts {ban['banId']}" for ban in item["bans"]]
         return lines

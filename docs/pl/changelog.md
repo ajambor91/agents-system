@@ -11,7 +11,7 @@ Po aktualizacji przeinstaluj system i odtwórz kontenery, zob. [Aktualizacja](in
 ### Bezpieczeństwo
 
 - Opieczętowany dokument ma jeden dozwolony zapis. Dokument z polem podanym dwa razy jest odrzucany jako `MALFORMED_PAYLOAD`, choć podpis się zgadza. Wcześniej liczyło się drugie pole, a inny program mógł wziąć pierwsze. Prawa nadane wcześniej działają dalej.
-- Treść listu nie steruje terminalem. Wcześniej znaki sterujące mogły zamalować na ekranie to, co pokazał system.
+- Słowa agenta nie sterują terminalem. Dotyczy to listów oraz powodu wniosku, który człowiek czyta przed zatwierdzeniem. Wcześniej znaki sterujące mogły zamalować na ekranie to, o co agent naprawdę prosi.
 
 ### Naprawione
 
