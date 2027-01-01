@@ -32,7 +32,7 @@ Próby nie potrzebują roota, Dockera, OpenClaw ani zainstalowanego systemu: uda
 Część prób dotyczy usług w Node.js. Raz po sklonowaniu:
 
 ```bash
-npm ci --prefix src/agents_data_backend/docker/docker_files
+npm ci --prefix src
 ```
 
 Próby na prawdziwych bazach włączają zmienne `TEST_MONGO_URL` i `TEST_REDIS_URL`. Nie wskazuj nimi baz, których używasz: próby w nich piszą, a Redisa na chwilę zatrzymują i zapełniają. Daj im jednorazowe kontenery. Próba kopii zapasowej sama stawia i usuwa swoje kontenery, a włącza ją `TEST_DOCKER=1`:

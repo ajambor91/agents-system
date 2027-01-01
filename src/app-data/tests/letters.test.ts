@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { MongoClient } from "mongodb";
 import { MongoLetters, type Letter, type LetterHead, type Letters } from "../src/letters.ts";
 import { Mongo } from "../src/mongo.ts";
-import { Forwarder } from "../../shared-service/tests/forwarder.ts";
+import { Forwarder } from "../../shared/lib/service/tests/forwarder.ts";
 import { MemoryLetters } from "./memory-letters.ts";
 
 const url = process.env.TEST_MONGO_URL;

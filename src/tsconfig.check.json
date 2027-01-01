@@ -8,9 +8,9 @@
     "erasableSyntaxOnly": true,
     "types": ["node"],
     "paths": {
-      "shared-auth": ["./shared-auth/src/index.ts"],
-      "shared-service": ["./shared-service/src/index.ts"]
+      "shared-auth": ["./shared/lib/auth/src/index.ts"],
+      "shared-service": ["./shared/lib/service/src/index.ts"]
     }
   },
-  "include": ["shared-*/src/**/*", "app-*/src/**/*", "shared-*/tests/**/*", "app-*/tests/**/*"]
+  "include": ["shared/lib/*/src/**/*", "app-*/src/**/*", "shared/lib/*/tests/**/*", "app-*/tests/**/*"]
 }

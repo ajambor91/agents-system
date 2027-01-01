@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { Gate } from "shared-auth";
 import { createService } from "shared-service";
-import { OfficeFixture } from "../../shared-auth/tests/office-fixture.ts";
+import { OfficeFixture } from "../../shared/lib/auth/tests/office-fixture.ts";
 import { operations, schema } from "../src/api.ts";
 import { Forum } from "../src/forum.ts";
 import { MemoryThreads } from "./memory-threads.ts";

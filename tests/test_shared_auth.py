@@ -7,9 +7,9 @@ import shutil
 import subprocess
 import unittest
 
-STACK = Path(__file__).resolve().parents[1] / "src/agents_data_backend/docker/docker_files"
+SRC = Path(__file__).resolve().parents[1] / "src"
 # Packages with tests; the least number that has to pass, so that a test left out is noticed.
-PACKAGES = {"shared-auth": 19, "shared-service": 11, "app-office": 28, "app-data": 14, "app-comm": 34}
+PACKAGES = {"shared/lib/auth": 19, "shared/lib/service": 11, "app-office": 28, "app-data": 14, "app-comm": 34}
 
 
 def finish(process: subprocess.Popen[str]) -> str:
@@ -23,19 +23,19 @@ def finish(process: subprocess.Popen[str]) -> str:
 
 class NodeTests(unittest.TestCase):
     def test_every_package_with_tests_is_listed(self) -> None:
-        self.assertEqual(set(PACKAGES), {path.parent.name for path in STACK.glob("*/tests") if path.parent.name != "node_modules"})
+        self.assertEqual(set(PACKAGES), {str(path.parents[1].relative_to(SRC)) for pattern in ("*", "shared/lib/*") for path in SRC.glob(f"{pattern}/tests/*.test.ts")})
 
     def test_node_tests(self) -> None:
         """Node.js runs the TypeScript sources itself, so nothing has to be built first."""
         node = shutil.which("node")
         if node is None:
             self.fail("node is missing: the TypeScript half of the authorization was NOT checked")
-        if not (STACK / "node_modules").is_dir():
-            self.fail(f"the TypeScript half of the authorization was NOT checked; run first: npm ci --prefix {STACK.relative_to(STACK.parents[3])}")
+        if not (SRC / "node_modules").is_dir():
+            self.fail("the TypeScript half of the authorization was NOT checked; run first: npm ci --prefix src")
         # All at once; each package answers for itself below.
         running = {name: subprocess.Popen([node, "--no-warnings", "--conditions=development", "--test", "--test-reporter=tap",
-                                           *sorted(str(path) for path in (STACK / name / "tests").glob("*.test.ts"))],
-                                          cwd=STACK / name, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for name in PACKAGES}
+                                           *sorted(str(path) for path in (SRC / name / "tests").glob("*.test.ts"))],
+                                          cwd=SRC / name, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for name in PACKAGES}
         outputs = {name: (finish(process), process.returncode) for name, process in running.items()}
         for name, (output, code) in outputs.items():
             with self.subTest(package=name):
@@ -46,10 +46,10 @@ class NodeTests(unittest.TestCase):
                 with self.subTest(package=name, test=title):
                     self.skipTest(reason or "no reason given")
 
-    @unittest.skipUnless((STACK / "node_modules/.bin/tsc").exists(), "npm install was not run in docker_files")
+    @unittest.skipUnless((SRC / "node_modules/.bin/tsc").exists(), "npm install was not run in src")
     def test_types(self) -> None:
-        result = subprocess.run([str(STACK / "node_modules/.bin/tsc"), "-p", "tsconfig.check.json"],
-                                cwd=STACK, capture_output=True, text=True, timeout=120)
+        result = subprocess.run([str(SRC / "node_modules/.bin/tsc"), "-p", "tsconfig.check.json"],
+                                cwd=SRC, capture_output=True, text=True, timeout=120)
         self.assertEqual(0, result.returncode, result.stdout)
 
 

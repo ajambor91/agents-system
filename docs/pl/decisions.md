@@ -84,7 +84,7 @@ Krótkie zapisy najważniejszych wyborów: co przyjęto, dlaczego i co z tego wy
 
 ## 11. Człowiek i agent to dwa rodzaje użytkownika
 
-**Decyzja.** Urząd danych zna klasę `User`, a pod nią `Human` i `Agent` (`src/agents_data_backend/docker/docker_files/app-office/src/users.ts`). Człowiekiem jest ten, kto według `rules.json` rozstrzyga o prawach. To, co ich różni, stoi w tym jednym pliku.
+**Decyzja.** Urząd danych zna klasę `User`, a pod nią `Human` i `Agent` (`src/app-office/src/users.ts`). Człowiekiem jest ten, kto według `rules.json` rozstrzyga o prawach. To, co ich różni, stoi w tym jednym pliku.
 
 **Dlaczego.** Izby otwiera dziś tylko człowiek, ale ma się to dać zmienić. Czy konto w ogóle może otwierać izby, mówi zwykłe prawo do `data/catalog`. Klasa mówi tylko, w jakich granicach.
 

@@ -242,7 +242,7 @@ State of the `main` branch on the day of writing. See [`README.md`](README.md) f
 | `memory_write`, `memory_get` and `memory_find` print "not implemented" but exit with code 0, so an agent will assume the write succeeded | `src/agents_data/app/commands/placeholders.py` |
 | A stream consumer exists, but it is disabled and nothing imports it | `src/agents_manager_runtime/service._py`, now only in the history (`3411e12`) |
 | That consumer knows the client's UID but does not compare it with the declared name and topics at registration | same file, `_register` |
-| The client itself declares who the message sender is | `src/agents_data_backend/docker/docker_files/app-comm/src/index.ts` |
+| The client itself declares who the message sender is | `src/app-comm/src/index.ts` |
 | Three services require an existing `APP_RUNTIME_DIR`. If it is under `/run`, it disappears on reboot and the services fail to start | `resources/{docker,manager,system}.template.service` |
 
 ## 13. Proposed trials

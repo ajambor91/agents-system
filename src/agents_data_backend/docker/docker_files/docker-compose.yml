@@ -4,10 +4,13 @@
 # ${DATA_OFFICE_DIR} is a value of app_env.json. The data office (sudo asystem
 # data-office init --run) keeps there the rules, keys, rights and passwords; every
 # service gets only its own part.
+#
+# The context of the images is src/, where the Node.js packages lie; src/.dockerignore
+# lets nothing else in.
 services:
   app-office:
     build:
-      context: .
+      context: ../../..
       dockerfile: app-office/Dockerfile
     ports:
       - "127.0.0.1:3003:3003"
@@ -32,7 +35,7 @@ services:
 
   app-data:
     build: 
-      context: .
+      context: ../../..
       dockerfile: app-data/Dockerfile
     ports:
       - "127.0.0.1:3000:3000"
@@ -56,7 +59,7 @@ services:
 
   app-comm:
     build: 
-      context: .
+      context: ../../..
       dockerfile: app-comm/Dockerfile
     ports:
       - "127.0.0.1:3001:3001"
@@ -81,7 +84,7 @@ services:
 
   app-sync:
     build: 
-      context: .
+      context: ../../..
       dockerfile: app-sync/Dockerfile
     ports:
       - "127.0.0.1:3002:3002"

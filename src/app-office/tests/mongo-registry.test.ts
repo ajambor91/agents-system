@@ -7,7 +7,7 @@ import { MongoClient } from "mongodb";
 import { parseBan, type Room } from "shared-auth";
 import type { SignedApplication } from "../src/applications.ts";
 import { MongoRegistry, type Registry, type StoredGrant } from "../src/registry.ts";
-import { Forwarder } from "../../shared-service/tests/forwarder.ts";
+import { Forwarder } from "../../shared/lib/service/tests/forwarder.ts";
 import { MemoryRegistry } from "./memory-registry.ts";
 
 const url = process.env.TEST_MONGO_URL;

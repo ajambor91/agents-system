@@ -15,12 +15,12 @@ from lib.office import DATA_OFFICE, OfficeFiles
 from lib.service_client import ServiceClient
 
 ME = pwd.getpwuid(os.geteuid()).pw_name
-DOCKER_FILES = Path(__file__).resolve().parents[2] / "agents_data_backend" / "docker" / "docker_files"
+SRC = Path(__file__).resolve().parents[2]
 
 
 def node_runs_typescript() -> bool:
     node = shutil.which("node")
-    if node is None or not (DOCKER_FILES / "node_modules" / "graphql").is_dir():
+    if node is None or not (SRC / "node_modules" / "graphql").is_dir():
         return False
     major = subprocess.run([node, "--version"], capture_output=True, text=True, check=False).stdout.lstrip("v").split(".")[0]
     return major.isdigit() and int(major) >= 23
@@ -61,7 +61,7 @@ class ServedOfficeCase(DataOfficeCase):
 
     def _serve(self, name: str) -> subprocess.Popen[str]:
         process = subprocess.Popen(
-            ["node", "--no-warnings", "--conditions=development", str(DOCKER_FILES / name / "tests" / "serve.ts"), str(self.directory)],
+            ["node", "--no-warnings", "--conditions=development", str(SRC / name / "tests" / "serve.ts"), str(self.directory)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         self.addCleanup(process.wait, 10)
         self.addCleanup(process.stdout.close)

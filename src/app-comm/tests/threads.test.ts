@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { createClient } from "redis";
-import { Forwarder } from "../../shared-service/tests/forwarder.ts";
+import { Forwarder } from "../../shared/lib/service/tests/forwarder.ts";
 import { RedisThreads } from "../src/redis-threads.ts";
 import { compareMessages, MAX_BYTES_A_DAY, MAX_REFERENCES, MAX_WRITES_A_MINUTE, rankOf, TALK_RETENTION_MS, talkOf, timeOf, type NewMessage, type Order, type Place, type Posted, type ThreadEdit, type Threads } from "../src/threads.ts";
 import { MemoryThreads } from "./memory-threads.ts";

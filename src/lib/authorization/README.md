@@ -1,7 +1,7 @@
 # lib.authorization
 
 Sprawdzanie podpisów i praw według [AUTHORIZATION_CONTRACT.md](../../../AUTHORIZATION_CONTRACT.md).
-Bliźniak w TypeScripcie: `src/agents_data_backend/docker/docker_files/shared-auth/`.
+Bliźniak w TypeScripcie: `src/shared/lib/auth/`.
 Obie biblioteki rozstrzygają te same przypadki z `resources/vectors.json`.
 
 | Funkcja | Co robi |

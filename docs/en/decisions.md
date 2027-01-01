@@ -84,7 +84,7 @@ Short records of the most important choices: what was adopted, why, and what fol
 
 ## 11. A human and an agent are two kinds of user
 
-**Decision.** The data office knows a class `User`, and under it `Human` and `Agent` (`src/agents_data_backend/docker/docker_files/app-office/src/users.ts`). A human is whoever decides about rights according to `rules.json`. What they differ in stands in this one file.
+**Decision.** The data office knows a class `User`, and under it `Human` and `Agent` (`src/app-office/src/users.ts`). A human is whoever decides about rights according to `rules.json`. What they differ in stands in this one file.
 
 **Why.** Today only a human opens rooms, but that is meant to be changeable. Whether an account may open rooms at all is said by an ordinary right to `data/catalog`. The class only says within what bounds.
 

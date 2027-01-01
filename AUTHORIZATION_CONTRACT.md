@@ -8,8 +8,7 @@ Trzy zasady nad wszystkim:
 2. Twardej bariery z konfiguracji serwera nie łamie nic.
 3. Każda usługa sprawdza pieczęć sama. Nie wierzy innej usłudze na słowo.
 
-Biblioteki: `src/lib/authorization` (Python) i
-`src/agents_data_backend/docker/docker_files/shared-auth` (TypeScript).
+Biblioteki: `src/lib/authorization` (Python) i `src/shared/lib/auth` (TypeScript).
 Obie przechodzą te same próby z `src/lib/authorization/resources/vectors.json`.
 Zmiana kontraktu to zmiana tego pisma, obu bibliotek i prób naraz.
 

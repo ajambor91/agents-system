@@ -76,16 +76,19 @@ def reset_singletons() -> None:
 
 class StackTestCase(unittest.TestCase):
     compose_text = COMPOSE
+    # Where the compose file lies, seen from the context of its images.
+    compose_directory = "."
 
     def setUp(self) -> None:
         reset_singletons()
         self.addCleanup(reset_singletons)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.compose_path = Path(self.tmp.name) / "docker-compose.yml"
+        self.compose_path = Path(self.tmp.name, self.compose_directory, "docker-compose.yml")
+        self.compose_path.parent.mkdir(parents=True, exist_ok=True)
         self.compose_path.write_text(self.compose_text)
-        # As in docker_files: the compose file is no part of the images.
-        (self.compose_path.parent / ".dockerignore").write_text("docker-compose.yml\n")
+        # The compose file is no part of the images.
+        Path(self.tmp.name, ".dockerignore").write_text("docker-compose.yml\n")
         self.client = FakeDockerClient()
         for patcher in (
             patch("docker.from_env", return_value=self.client),
@@ -104,7 +107,8 @@ class StackTestCase(unittest.TestCase):
 class ShippedStackTests(StackTestCase):
     """docker-compose.yml of this repository through the real deploying code."""
 
-    compose_text = (SRC / "agents_data_backend/docker/docker_files/docker-compose.yml").read_text(encoding="utf-8")
+    compose_directory = "agents_data_backend/docker/docker_files"
+    compose_text = (SRC / compose_directory / "docker-compose.yml").read_text(encoding="utf-8")
 
     def setUp(self) -> None:
         self.office = Path(tempfile.mkdtemp())

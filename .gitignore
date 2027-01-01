@@ -5,6 +5,9 @@ __pycache__/
 .pytest_cache/
 .coverage
 node_modules/
+# Built inside the images; Node.js runs the sources directly in tests.
+src/app-*/dist/
+src/shared/lib/*/dist/
 build/
 repo_data/
 resources/app_env.json

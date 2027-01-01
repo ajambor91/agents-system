@@ -1,4 +1,4 @@
-"""Constants of AUTHORIZATION_CONTRACT.md, version 1. Keep equal to shared-auth/src/consts.ts."""
+"""Constants of AUTHORIZATION_CONTRACT.md, version 1. Keep equal to shared/lib/auth/src/consts.ts."""
 
 import re
 

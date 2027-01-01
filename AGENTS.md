@@ -147,7 +147,12 @@ Pozostałe stałe katalogi aplikacji to:
 - `src/agents_manager/` — wyłącznie desktopowa aplikacja Pythona,
 - `src/agents_data/` — lokalny klient danych i wiadomości agenta,
 - `src/agents_manager_runtime/` — osobny runtime komunikacji i dostarczania wiadomości,
-- `src/agents_data_backend/` — backend trwałych danych, cache i streamów,
+- `src/agents_data_backend/` — zarządca stacka Dockera; w `docker/docker_files/` stoi plik
+  compose i ustawienia MongoDB,
+- `src/app-office/`, `src/app-data/`, `src/app-comm/`, `src/app-sync/` — usługi danych
+  w TypeScripcie, a w `src/shared/lib/` ich biblioteki (`auth`, `service`). Razem są
+  jednym obszarem roboczym npm z plikiem `src/package.json`. Kontekstem obrazów jest całe `src/`,
+  ale `src/.dockerignore` wpuszcza do nich tylko te pakiety,
 - `src/agents_shell/` — wspólna powłoka w osobnym root runtime
   (`src/agents_shell/runtime/`): wykonuje polecenie jako użytkownik, który je
   wysłał (`SO_PEERCRED`), z rozszerzalną polityką `CommandPolicy`. Klient
@@ -170,7 +175,7 @@ Pozostałe stałe katalogi aplikacji to:
   instalator kopiuje go poza katalog aplikacji (`AGENTS_SERVICES_PATH`).
 
 Nowa operacja usługi Node.js powstaje wyłącznie przez `createService` z
-`docker_files/shared-service/`: podaje czynność i zasób wyliczony z argumentów. Razem
+`src/shared/lib/service/`: podaje czynność i zasób wyliczony z argumentów. Razem
 z nią powstaje zapytanie w `lib.service_client` i polecenie w manifeście
 `agents_services_runtime`. Otwartych endpointów poza `/health` nie ma.
 

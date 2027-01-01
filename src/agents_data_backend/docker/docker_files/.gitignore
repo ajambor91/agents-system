@@ -1,3 +1,0 @@
-# Built inside the images; Node.js runs the sources directly in tests.
-/app-*/dist/
-/shared-*/dist/

@@ -15,6 +15,9 @@ stack nie wstanie.
 
 ### Usługi
 
+Ich kod leży obok tego modułu, w `src/`, jako jeden obszar roboczy npm (`src/package.json`). Kontekstem
+obrazów jest całe `src/`, a `src/.dockerignore` wpuszcza do nich tylko pakiety Node.js.
+
 | Usługa | Rola |
 | --- | --- |
 | `app-office` :3003 | [urząd danych](../agents_data_office/README.md): wnioski, prawa, zakazy, spis izb |
@@ -23,8 +26,8 @@ stack nie wstanie.
 | `app-sync` :3002 | szkielet |
 | `mongodb`, `redis-streams`, `redis-cache` | dane; każda z własnym hasłem z `DATA_OFFICE_DIR/secrets` |
 
-`shared-auth/` sprawdza pieczęcie i prawa według
-[AUTHORIZATION_CONTRACT.md](../../AUTHORIZATION_CONTRACT.md), a `shared-service/` daje usłudze
+[`shared/lib/auth`](../shared/lib/auth) sprawdza pieczęcie i prawa według
+[AUTHORIZATION_CONTRACT.md](../../AUTHORIZATION_CONTRACT.md), a [`shared/lib/service`](../shared/lib/service) daje usłudze
 gotową ramę: jeden strzeżony `POST /graphql` i `/health`. Operacja podaje tylko
 czynność, zasób wyliczony z argumentów i to, co ma zrobić:
 
@@ -33,8 +36,8 @@ box: { action: "read", resource: ({ account }) => `data/mail/box/${account}`, ru
 ```
 
 Usługa bez pieczęci nie przyjmuje niczego. `node_modules` nie leży w repozytorium; po
-sklonowaniu: `npm ci` w `docker/docker_files`. Sprawdzenie typów i testy:
-`npm run check` oraz `python3 internal_scripts/run_tests.py --level 1 shared_auth`; testy na
+sklonowaniu: `npm ci --prefix src`. Sprawdzenie typów i testy:
+`npm run check --prefix src` oraz `python3 internal_scripts/run_tests.py --level 1 shared_auth`; testy na
 prawdziwych bazach włączają `TEST_MONGO_URL` i `TEST_REDIS_URL`.
 
 Plan migracji usług danych: [COMMUNICATION_STACK_MERGE.md](../../docs/archive/COMMUNICATION_STACK_MERGE.md).

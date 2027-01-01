@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "shared-auth",
-    "shared-service",
+    "shared/lib/auth",
+    "shared/lib/service",
     "app-office",
     "app-data",
     "app-comm",

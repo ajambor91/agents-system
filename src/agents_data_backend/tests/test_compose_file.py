@@ -9,6 +9,7 @@ import unittest
 SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC))
 
+from docker.utils.build import exclude_paths
 import yaml
 
 from agents_data_office.app.services.service_secrets import ServiceSecrets
@@ -48,6 +49,21 @@ class ComposeFileTests(unittest.TestCase):
                     if "/secrets/" in volume:
                         source = Path(directory, volume.split(":")[0].removeprefix("${DATA_OFFICE_DIR}/"))
                         self.assertTrue(any(source.iterdir()), f"{name}: {volume}")
+
+    def test_only_the_node_packages_enter_the_images(self) -> None:
+        """The context is the whole src, where Python and its settings lie too: they may neither enter an image nor make it out of date."""
+        patterns = [line for line in (SRC / ".dockerignore").read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
+        entering = {path for path in exclude_paths(str(SRC), patterns) if (SRC / path).is_file()}
+        apps = {path.parent.name for path in SRC.glob("app-*/package.json")}
+        self.assertEqual({Path(path).parts[0] for path in entering}, apps | {"shared", "package.json", "package-lock.json", "tsconfig.base.json", ".dockerignore"})
+        self.assertEqual([path for path in entering if path.startswith("shared/") and not path.startswith("shared/lib/")], [], "shared is a Python package too")
+        self.assertEqual([path for path in entering if {"tests", "dist", "node_modules"} & set(Path(path).parts)], [])
+        built = {name: service["build"] for name, service in self.services.items() if "build" in service}
+        self.assertEqual(set(built), apps)
+        for name, build in built.items():
+            self.assertEqual((COMPOSE.parent / build["context"]).resolve(), SRC)
+            self.assertEqual(build["dockerfile"], f"{name}/Dockerfile")
+            self.assertIn(build["dockerfile"], entering)
 
     def test_awaited_services_have_a_healthcheck(self) -> None:
         for name, service in self.services.items():

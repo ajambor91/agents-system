@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { ConfigurationInvalid, Gate, Refused } from "shared-auth";
 import { createService } from "shared-service";
-import { BASIC_RIGHTS, OfficeFixture, TestKey } from "../../shared-auth/tests/office-fixture.ts";
+import { BASIC_RIGHTS, OfficeFixture, TestKey } from "../../shared/lib/auth/tests/office-fixture.ts";
 import { operations, schema } from "../src/api.ts";
 import { DiskCopies } from "../src/copies.ts";
 import { Office } from "../src/office.ts";

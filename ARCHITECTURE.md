@@ -279,7 +279,7 @@ runtime'u. Zasady: `AUTHORIZATION_CONTRACT.md`.
 Urząd danych: klucze agentów, wnioski, prawa i zakazy w usługach Node.js. Klucze trzyma
 moduł w `DATA_OFFICE_DIR` (tylko root), a rejestr praw prowadzi usługa `app-office`
 w MongoDB, z podpisanymi kopiami na dysku. Usługi rozstrzygają z kopii biblioteką
-`docker_files/shared-auth/`, więc działają także bez bazy.
+`src/shared/lib/auth/`, więc działają także bez bazy.
 
 ### `src/agents_services_runtime/`
 

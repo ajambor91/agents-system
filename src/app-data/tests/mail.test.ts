@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { Gate } from "shared-auth";
 import { createService } from "shared-service";
-import { OfficeFixture } from "../../shared-auth/tests/office-fixture.ts";
+import { OfficeFixture } from "../../shared/lib/auth/tests/office-fixture.ts";
 import { operations, schema } from "../src/api.ts";
 import { MemoryAnnouncements } from "./memory-announcements.ts";
 import { MemoryLetters } from "./memory-letters.ts";

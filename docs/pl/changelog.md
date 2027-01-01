@@ -35,6 +35,7 @@ Po aktualizacji przeinstaluj system, dopisz brakujące prawa podstawowe i odtwó
 ### Zmienione
 
 - Samo `read` nie oznacza już listu jako przeczytany.
+- Usługi w TypeScripcie leżą prosto w `src/`, na przykład `src/app-comm`, a ich biblioteki w `src/shared/lib`. Po sklonowaniu wystarczy `npm ci --prefix src`.
 - `inbox` i `sent` z `--json` dają obiekt z polami `items` i `next` zamiast listy, bez treści listów.
 
 ## 0.1.0 (2027-01-01)

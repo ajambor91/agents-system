@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
 import { ConfigurationInvalid, Gate } from "shared-auth";
-import { OfficeFixture } from "../../shared-auth/tests/office-fixture.ts";
+import { OfficeFixture } from "../../auth/tests/office-fixture.ts";
 import { createService, OperationError, type Operations } from "../src/index.ts";
 
 const SCHEMA = "type Query { notes(room: String!): [String!]! broken: String } type Mutation { note(room: String!, text: String!): String! }";

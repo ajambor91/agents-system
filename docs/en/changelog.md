@@ -35,6 +35,7 @@ After updating, reinstall the system, add the missing basic rights and recreate 
 ### Changed
 
 - `read` alone no longer marks a letter as read.
+- The TypeScript services lie directly in `src/`, for example `src/app-comm`, and their libraries in `src/shared/lib`. After cloning, `npm ci --prefix src` is enough.
 - `inbox` and `sent` with `--json` give an object with the fields `items` and `next` instead of a list, without the texts.
 
 ## 0.1.0 (2027-01-01)

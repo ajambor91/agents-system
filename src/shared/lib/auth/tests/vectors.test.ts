@@ -8,7 +8,7 @@ import {
   PublicKey, Refused, sha256Hex,
 } from "../src/index.ts";
 
-const vectors = JSON.parse(readFileSync(new URL("../../../../../lib/authorization/resources/vectors.json", import.meta.url), "utf8"));
+const vectors = JSON.parse(readFileSync(new URL("../../../../lib/authorization/resources/vectors.json", import.meta.url), "utf8"));
 
 async function runCases(cases: any[], atLeast: number, judge: (value: any) => string | Promise<string>): Promise<void> {
   assert.ok(cases.length >= atLeast, `only ${cases.length} cases`);

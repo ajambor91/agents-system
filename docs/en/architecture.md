@@ -44,7 +44,9 @@ Being able to connect is not the same as being allowed. The guard still asks abo
 | `src/agents_ipc_office` | The IPC office: `asystem office`. |
 | `src/agents_data_office` | The data office: `asystem data-office`. |
 | `src/agents_services_runtime` | The signing runtime and the `agents-services` client. |
-| `src/agents_data_backend` | The manager of the Docker stack and the code of the Node.js services. |
+| `src/agents_data_backend` | The manager of the Docker stack, with the compose file inside. |
+| `src/app-office`, `src/app-data`, `src/app-comm`, `src/app-sync` | The [data services](#data-services) in TypeScript, each with an image of its own. |
+| `src/shared/lib` | Their libraries, in TypeScript too: `auth` is seals and rights, `service` is the frame of a service. |
 | `src/agents_data` | The former message client, being moved out; letters already work without it. |
 | `src/manifests` | Models and validation of manifests. |
 | `src/_runtime` | The shared runtime, which loads modules. |
@@ -67,7 +69,7 @@ Being able to connect is not the same as being allowed. The guard still asks abo
 
 ## Data services
 
-The containers are described in [docker-compose.yml](../../src/agents_data_backend/docker/docker_files/docker-compose.yml).
+The containers are described in [docker-compose.yml](../../src/agents_data_backend/docker/docker_files/docker-compose.yml). The images of the services are made from the packages in `src/`, and [src/.dockerignore](../../src/.dockerignore) lets nothing else in.
 
 | Container | Address on the computer | Work |
 | --- | --- | --- |
@@ -81,7 +83,7 @@ The containers are described in [docker-compose.yml](../../src/agents_data_backe
 
 The databases have no address on the computer: only the containers reach them, each with its own password. Both Redis instances run without saving to disk, so a restart empties them.
 
-Every data service is built on a common frame, `shared-service`: it has one guarded entrance, `POST /graphql`, and an open `/health`. An operation without a stated action and resource cannot be exposed, because the service then refuses to start.
+Every data service is built on a common frame, `src/shared/lib/service`: it has one guarded entrance, `POST /graphql`, and an open `/health`. An operation without a stated action and resource cannot be exposed, because the service then refuses to start.
 
 ## Working in parallel
 

@@ -32,7 +32,7 @@ The tests need no root, Docker, OpenClaw or installed system: they fake them. A 
 Some tests concern the Node.js services. Once after cloning:
 
 ```bash
-npm ci --prefix src/agents_data_backend/docker/docker_files
+npm ci --prefix src
 ```
 
 The `TEST_MONGO_URL` and `TEST_REDIS_URL` variables switch on the tests against real databases. Do not point them at databases you use: the tests write to them, and for a moment they stop Redis and fill it up. Give them disposable containers. The backup test starts and removes containers of its own, and `TEST_DOCKER=1` switches it on:

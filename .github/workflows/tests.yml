@@ -44,13 +44,13 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: src/agents_data_backend/docker/docker_files/package-lock.json
+          cache-dependency-path: src/package-lock.json
       - name: Install the packages that the tests use
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends acl python3-cryptography python3-docker python3-dotenv \
             python3-markdown-it python3-setuptools python3-yaml
-          npm ci --prefix src/agents_data_backend/docker/docker_files
+          npm ci --prefix src
       - name: Run all tests, none left out
         run: /usr/bin/python3 internal_scripts/run_tests.py --level all --no-skips
         env:

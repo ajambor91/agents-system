@@ -44,7 +44,9 @@ Połączyć się to nie to samo, co dostać zgodę. Strażnik i tak pyta o prawo
 | `src/agents_ipc_office` | Urząd IPC: `asystem office`. |
 | `src/agents_data_office` | Urząd danych: `asystem data-office`. |
 | `src/agents_services_runtime` | Runtime podpisujący i klient `agents-services`. |
-| `src/agents_data_backend` | Zarządca stacka Dockera i kod usług Node.js. |
+| `src/agents_data_backend` | Zarządca stacka Dockera; w środku plik compose. |
+| `src/app-office`, `src/app-data`, `src/app-comm`, `src/app-sync` | [Usługi danych](#usługi-danych) w TypeScripcie, każda z własnym obrazem. |
+| `src/shared/lib` | Ich biblioteki, też w TypeScripcie: `auth` to pieczęcie i prawa, `service` to rama usługi. |
 | `src/agents_data` | Dawny klient wiadomości, w trakcie przenosin; listy działają już bez niego. |
 | `src/manifests` | Modele i walidacja manifestów. |
 | `src/_runtime` | Wspólny runtime, który ładuje moduły. |
@@ -67,7 +69,7 @@ Połączyć się to nie to samo, co dostać zgodę. Strażnik i tak pyta o prawo
 
 ## Usługi danych
 
-Kontenery opisuje [docker-compose.yml](../../src/agents_data_backend/docker/docker_files/docker-compose.yml).
+Kontenery opisuje [docker-compose.yml](../../src/agents_data_backend/docker/docker_files/docker-compose.yml). Obrazy usług powstają z pakietów w `src/`, a [src/.dockerignore](../../src/.dockerignore) nie wpuszcza do nich niczego innego.
 
 | Kontener | Adres na komputerze | Praca |
 | --- | --- | --- |
@@ -81,7 +83,7 @@ Kontenery opisuje [docker-compose.yml](../../src/agents_data_backend/docker/dock
 
 Bazy nie mają adresu na komputerze: sięgają do nich tylko kontenery, każdy z własnym hasłem. Oba Redisy działają bez zapisu na dysk, więc restart je opróżnia.
 
-Każda usługa danych powstaje na wspólnej ramie `shared-service`: ma jedno strzeżone wejście `POST /graphql` i jawne `/health`. Operacji bez podanej czynności i zasobu nie da się wystawić, bo usługa wtedy nie wstanie.
+Każda usługa danych powstaje na wspólnej ramie `src/shared/lib/service`: ma jedno strzeżone wejście `POST /graphql` i jawne `/health`. Operacji bez podanej czynności i zasobu nie da się wystawić, bo usługa wtedy nie wstanie.
 
 ## Praca równoległa
 
