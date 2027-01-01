@@ -93,6 +93,7 @@ Tests make sure that both languages have the same chapters, and that the lists o
 ## Customs
 
 - One change, one purpose, one commit that explains why.
+- A change that a user will notice goes into the [Changelog](changelog.md) in both languages, in the same commit.
 - Modules talk through sockets and explicit interfaces. An application imports from `lib`, never from another application.
 - System commands are passed as a list of arguments, never as text glued together.
 - An operation that may already have been carried out is not silently repeated.

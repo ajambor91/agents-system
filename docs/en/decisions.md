@@ -40,7 +40,7 @@ Short records of the most important choices: what was adopted, why, and what fol
 
 **Why.** A database gives order and history, but it must not be a condition of every answer.
 
-**Consequence.** Without the database, granted rights still work; they just cannot be changed. When the two differ, the database is right. An entry in the database alone, without the office's signature, gives nothing.
+**Consequence.** Without the database, granted rights still work; they just cannot be changed. When the two differ, the database is right, so it confirms a change only after writing it to its journal on the disk. An entry in the database alone, without the office's signature, gives nothing.
 
 ## 6. Three stores, three roles
 

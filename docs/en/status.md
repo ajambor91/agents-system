@@ -28,7 +28,8 @@ The project is an experiment. This page says what you can rely on today and what
 - **The shell's default policy lets every command through.** Only the account's rights and the unit's hardening protect you.
 - **The containers do not start by themselves after the computer boots.**
 - **The console's messages are in Polish only.**
-- **There are no numbered releases.**
+- **When MongoDB freezes instead of stopping, a change of rights may wait about 40 seconds.** Granted rights work normally during that time.
+- **There are no numbered releases.** The [Changelog](changelog.md) says what has changed.
 
 ## Plans
 

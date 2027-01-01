@@ -46,7 +46,8 @@ def commands() -> dict[str, dict[str, set[str]]]:
 class DocumentationTests(unittest.TestCase):
     def test_no_page_is_missing_and_no_link_is_dead(self) -> None:
         self.assertEqual(build_docs.problems(), [])
-        self.assertEqual(build_docs.dead_links(ROOT / README), [])
+        for name in (README, "CHANGELOG.md"):
+            self.assertEqual(build_docs.dead_links(ROOT / name), [])
 
     def test_both_languages_have_the_same_chapters_and_examples(self) -> None:
         for name in build_docs.page_names():

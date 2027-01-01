@@ -93,6 +93,7 @@ Próby pilnują, żeby oba języki miały te same rozdziały, a spis poleceń i 
 ## Zwyczaje
 
 - Jedna zmiana, jeden cel, jeden commit z wyjaśnieniem dlaczego.
+- Zmianę, którą zauważy użytkownik, dopisz do [Dziennika zmian](changelog.md) w obu językach, w tym samym commicie.
 - Moduły porozumiewają się przez gniazda i jawne interfejsy. Aplikacja importuje z `lib`, nigdy z innej aplikacji.
 - Polecenia systemu przekazuje się jako listę argumentów, nigdy jako sklejony tekst.
 - Operacji, która mogła się już wykonać, nie powtarza się po cichu.

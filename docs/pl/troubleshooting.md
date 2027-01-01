@@ -80,6 +80,9 @@ sudo systemctl restart 'agents-system*'
 | --- | --- |
 | `Missing on this host` | Nie ma urzędu danych: `sudo asystem data-office init --run`. |
 | `SERVICE_UNAVAILABLE` | Kontenery nie stoją. Po rozruchu komputera wydaj `sudo asystem agents_data_backend docker_up --run`. |
+| `DATABASE_UNAVAILABLE` | Baza nie odpowiada i nic się nie zmieniło. Obejrzyj `docker_status`, a polecenie powtórz, gdy baza wróci. |
+| `NOT_PUBLISHED` | Zmiana prawa jest zapisana i sama wejdzie w życie. Nie powtarzaj jej. |
+| `UNKNOWN_OUTCOME` | Nie wiadomo, czy rzecz się stała. Zanim powtórzysz, sprawdź: prawa przez `sudo asystem data-office list --show`, listy przez `agents-services sent --show`. |
 | konto nie ma klucza | `sudo asystem data-office register --account NAZWA` |
 | `foreign` w `docker_status` | Istnieje cudzy kontener, sieć albo wolumen o tej samej nazwie. Usuń go sam, jeśli jest zbędny. |
 | `drifted` w `docker_status` | Zmieniła się definicja lub kod: `sudo asystem agents_data_backend docker_up --run --recreate`. |

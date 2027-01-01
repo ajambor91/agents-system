@@ -45,4 +45,5 @@ asystem system modules --running
 | naprawić coś, co nie działa | [Gdy nie działa](troubleshooting.md) |
 | sprawdzić flagę polecenia | [Polecenia](commands.md) |
 | zmienić kod | [Rozwój](development.md) |
+| sprawdzić, co się zmieniło | [Dziennik zmian](changelog.md) |
 | wiedzieć, skąd te urzędy i pieczęcie | [Rodowód i źródła](heritage.md) |

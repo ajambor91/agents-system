@@ -28,7 +28,8 @@ Projekt jest eksperymentem. Ta strona mówi, na co można liczyć dziś, a na co
 - **Domyślna polityka powłoki przepuszcza każde polecenie.** Chronią tylko prawa konta i zabezpieczenia jednostki.
 - **Kontenery nie wstają same po rozruchu komputera.**
 - **Komunikaty konsoli są tylko po polsku.**
-- **Nie ma numerowanych wydań.**
+- **Gdy MongoDB zamarznie, zamiast się zatrzymać, zmiana praw może czekać około 40 sekund.** Nadane prawa działają w tym czasie normalnie.
+- **Nie ma numerowanych wydań.** Co się zmieniło, mówi [Dziennik zmian](changelog.md).
 
 ## Plany
 

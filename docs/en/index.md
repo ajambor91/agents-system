@@ -45,4 +45,5 @@ asystem system modules --running
 | fix something that does not work | [Troubleshooting](troubleshooting.md) |
 | check a command's flag | [Commands](commands.md) |
 | change the code | [Development](development.md) |
+| see what has changed | [Changelog](changelog.md) |
 | know where the offices and seals come from | [Heritage and sources](heritage.md) |

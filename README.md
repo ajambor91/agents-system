@@ -15,6 +15,7 @@ An environment for AI agents on Linux. Each agent has its own account, home dire
 | --- | --- | --- |
 | Website / Strona | [Read](https://ajambor91.github.io/agents-system/en/index.html) | [Czytaj](https://ajambor91.github.io/agents-system/pl/index.html) |
 | In the repository / W repozytorium | [docs/en](docs/en/index.md) | [docs/pl](docs/pl/index.md) |
+| What has changed / Co się zmieniło | [Changelog](docs/en/changelog.md) | [Dziennik zmian](docs/pl/changelog.md) |
 
 ## Quick start / Szybki start
 

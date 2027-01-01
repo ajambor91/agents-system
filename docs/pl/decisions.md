@@ -40,7 +40,7 @@ Krótkie zapisy najważniejszych wyborów: co przyjęto, dlaczego i co z tego wy
 
 **Dlaczego.** Baza daje porządek i historię, ale nie może być warunkiem każdej odpowiedzi.
 
-**Skutek.** Bez bazy nadane prawa działają dalej, tylko nie można ich zmienić. Przy różnicy rację ma baza. Sam wpis w bazie, bez podpisu urzędu, niczego nie daje.
+**Skutek.** Bez bazy nadane prawa działają dalej, tylko nie można ich zmienić. Przy różnicy rację ma baza, dlatego potwierdza zmianę dopiero po zapisaniu jej w dzienniku na dysku. Sam wpis w bazie, bez podpisu urzędu, niczego nie daje.
 
 ## 6. Trzy magazyny, trzy role
 

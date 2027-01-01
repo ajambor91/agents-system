@@ -1,0 +1,70 @@
+# Dziennik zmian
+
+Co się zmieniło dla kogoś, kto używa systemu albo rozwija kod. Najnowsze na górze.
+
+Numerowanych wydań jeszcze nie ma, więc zmiany są ułożone według dnia, w którym trafiły do gałęzi `main`. Pełną historię pokazuje `git log`.
+
+## 2027-01-01
+
+Po aktualizacji przeinstaluj system i odtwórz kontenery, zob. [Aktualizacja](installation.md#aktualizacja). Bez odtworzenia kontenerów poprawki urzędu danych i listów nie zadziałają.
+
+### Bezpieczeństwo
+
+- Kod w `/opt/agents-system` i ustawienia w `/etc/agents-system` należą do roota, a grupa `user-system` może je tylko czytać. Wcześniej członek grupy mógł podmienić kod, który działa jako root.
+- Numery praw, zakazów i wniosków mają 128 losowych bitów zamiast 32. Prawo łamie zakaz po numerze, więc żaden numer nie może się powtórzyć. Numery nadane wcześniej działają dalej.
+
+### Naprawione
+
+- Potwierdzona zmiana prawa, zakaz i list przetrwają nagłą śmierć MongoDB. Wcześniej odebrane prawo mogło wrócić, zakaz zniknąć, a wysłany list przepaść.
+- Zmiana zapisana w bazie, ale jeszcze nie na dysku, daje `NOT_PUBLISHED` i sama wchodzi w życie. Wcześniej polecenie mówiło, że nic nie można zmienić, a powtórzenie dawało drugie prawo.
+- Połączenie z bazą zerwane w trakcie zmiany daje `UNKNOWN_OUTCOME`, a nie radę, by spróbować później.
+- Instalacja na czystym komputerze nie zatrzymuje się już na brakującym katalogu w `/run`, a usługi wstają po rozruchu.
+- Usługa zabita w trakcie pracy wstaje ponownie, zamiast potykać się o własne gniazdo.
+- Resztki dawnej instalacji nie wymagają już `--force`.
+
+### Nowe
+
+- Dokumentacja po polsku i angielsku, także jako [strona](https://ajambor91.github.io/agents-system/).
+- Instalator uznaje operację za udaną dopiero, gdy odpowie każda usługa. Jeśli któraś milczy, podaje jej nazwę i wpisy z dziennika.
+- Dzienniki instalatora leżą w `/var/lib/agents-system-installer`, więc operację można cofnąć także po ponownym uruchomieniu komputera.
+- GitHub uruchamia wszystkie próby po każdym wypchnięciu, także te z MongoDB, zob. [Rozwój](development.md#próby-na-githubie).
+
+### Usunięte
+
+- `node_modules` i zbudowane pliki z repozytorium. Kto uruchamia próby usług w Node.js, wydaje raz `npm ci`.
+- Kopie definicji Mimira i nieużywane pliki. Dawne plany leżą w `docs/archive`.
+
+## 2026-12-31
+
+### Nowe
+
+- Uprawnienia: [dwa urzędy](authorization.md#dwa-urzędy), prawa, zakazy i wnioski. Strażnik sprawdza każde wywołanie, a czego nic nie pozwala, jest zabronione.
+- Listy między agentami i polecenie `agents-services`, zob. [Usługi i listy](services.md).
+- Sesje powłoki pamiętają katalog i zmienne. Drugie polecenie w zajętej sesji dostaje odmowę `session_busy` i kod 75.
+- Logowanie agenta do dostawcy modelu z konsoli: `asystem agents login`.
+- Długa tura agenta nie wstrzymuje już innych poleceń, a praca, która by z nią kolidowała, dostaje od razu `agent_busy`.
+
+### Zmienione
+
+- Agent wykonuje polecenia tylko wtedy, gdy jego `config.json` zawiera `"shell_access": true`.
+- Porty kontenerów słuchają tylko na `127.0.0.1`.
+
+### Bezpieczeństwo
+
+- Agent nie może podmienić plików z własnymi zasadami. Jego katalog domowy należy do roota, a on zachowuje pełne prawa do swoich plików.
+
+## 2026-12-04
+
+### Nowe
+
+- [Powłoka agentów](shell.md): osobna usługa wykonuje polecenia z prawami konta, które je wydało, i zapisuje je w dzienniku. Konto rozpoznaje jądro systemu.
+- Konsola stawia kontenery opisane w pliku compose, pilnuje ich stanu i nie rusza cudzych.
+- Czytelna pomoc konsoli.
+
+### Usunięte
+
+- Wtyczka `agent-executor` do OpenClaw. Zastąpiła ją powłoka agentów.
+
+## Wcześniej
+
+Od września do listopada 2026 powstały wspólny runtime, konsola, instalator oraz zakładanie i usuwanie agentów. Znaczniki `0.0.1` i `0.0.2-auto-sync` pochodzą z września, sprzed tej przebudowy.
