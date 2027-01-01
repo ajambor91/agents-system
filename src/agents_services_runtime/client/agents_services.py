@@ -32,7 +32,7 @@ SOCKET_PATH = "{{SYSTEM_SERVICES_RUNTIME_SOCKET}}"
 MODULE_NAME = "agents_services_runtime"
 TIMEOUT_SECONDS = 60
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
-SENDING_COMMANDS = ("send",)
+SENDING_COMMANDS = ("send", "post")
 
 
 class UsageError(Exception):

@@ -161,3 +161,37 @@ test("bans that cannot be read close the service, they do not open it", async ()
   rmSync(join(office.registryDirectory, "bans.json"));
   await assert.rejects(pass(target), ConfigurationInvalid);
 });
+
+test("a caller may ask about other deeds, and asking uses nothing up", async () => {
+  office.writeGrant("mimir", { actions: ["read", "manage"] });
+  office.writeBans([{ banId: "b-1", subject: "mimir", actions: ["*"], resource: "data/room/sejm/thread/43", reason: "zamknięte" }]);
+  const caller = gate().open(office.request("mimir", "app-comm", "read", THREAD, BODY), Buffer.from(BODY));
+  const asked = () => [["read", THREAD], ["manage", THREAD], ["append", THREAD], ["read", "data/room/sejm/thread/43"], ["read", "data/room"], ["read", "../x"]]
+    .map(([action, resource]) => caller.may(action!, resource!));
+  assert.deepEqual(asked(), [true, true, false, false, false, false]);
+  assert.equal(await caller.authorize("read", THREAD), "g-1");
+  // One request is judged by one state; the next one sees the change.
+  office.writeBans([]);
+  assert.equal(caller.may("read", "data/room/sejm/thread/43"), false);
+  assert.equal(gate().open(office.request("mimir", "app-comm", "read", THREAD, BODY), Buffer.from(BODY)).may("read", "data/room/sejm/thread/43"), true);
+});
+
+test("a right with a limit or to one exact text is not a right to look around", () => {
+  for (const change of [{ maxUses: 1 }, { bodySha256: "a".repeat(64) }]) {
+    office.writeGrant("mimir", change);
+    assert.equal(gate().open(office.request("mimir", "app-comm", "read", THREAD, BODY), Buffer.from(BODY)).may("read", THREAD), false);
+  }
+});
+
+test("only a well described room gets into the catalogue", () => {
+  office.writeRooms([{ place: "market/rynek" }, { place: "room/rada", retentionHours: 72, state: "closed", openedBy: "mimir" }]);
+  assert.deepEqual(office.files.rooms().map(({ place, state }) => [place, state]), [["market/rynek", "open"], ["room/rada", "closed"]]);
+  for (const wrong of [{ place: "rynek" }, { place: "market/" }, { place: "market/Rynek" }, { place: "market/rynek/x" }, { place: "mail/box" }, { place: "market/rynek\n" },
+    { retentionHours: 0 }, { retentionHours: 73 }, { retentionHours: 1.5 }, { retentionHours: "24" }, { state: "ajar" }, { purpose: " " }, { purpose: "x".repeat(201) },
+    { openedBy: "Root" }, { extra: 1 }]) {
+    office.writeRooms([{ place: "market/rynek", ...wrong }]);
+    assert.throws(() => office.files.rooms(), ConfigurationInvalid, JSON.stringify(wrong));
+  }
+  rmSync(join(office.registryDirectory, "rooms.json"));
+  assert.throws(() => office.files.rooms(), ConfigurationInvalid);
+});

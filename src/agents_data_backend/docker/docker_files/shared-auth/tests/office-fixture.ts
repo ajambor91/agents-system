@@ -40,6 +40,9 @@ export const BASIC_RIGHTS = [
   { subject: "*", actions: ["append"], scope: "subtree", resource: "data/mail/box" },
   { subject: "*", actions: ["read", "change"], scope: "exact", resource: "data/mail/box/{subject}" },
   { subject: "*", actions: ["read"], scope: "exact", resource: "data/mail/sent/{subject}" },
+  { subject: "root", actions: ["append", "change"], scope: "subtree", resource: "data/catalog" },
+  { subject: "*", actions: ["read"], scope: "exact", resource: "data/catalog" },
+  { subject: "*", actions: ["read", "append"], scope: "subtree", resource: "data/market" },
 ];
 
 export class OfficeFixture {
@@ -62,6 +65,7 @@ export class OfficeFixture {
     this.writeRules();
     this.writeKeys();
     this.writeBans([]);
+    this.writeRooms([]);
   }
 
   remove(): void {
@@ -86,6 +90,12 @@ export class OfficeFixture {
 
   writeBans(bans: object[]): void {
     this.write("registry/bans.json", { schema_version: 1, kind: "data-bans", bans });
+  }
+
+  /** Only what matters in a test; the rest is filled in. */
+  writeRooms(rooms: object[]): void {
+    const filled = rooms.map((room) => ({ purpose: "Swobodne spotkania", retentionHours: 24, state: "open", openedBy: "root", ...room }));
+    this.write("registry/rooms.json", { schema_version: 1, kind: "data-rooms", rooms: filled });
   }
 
   writeGrant(account: string, changes: object = {}, key = this.officeKey): void {

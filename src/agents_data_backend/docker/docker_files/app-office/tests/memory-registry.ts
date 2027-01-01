@@ -1,4 +1,4 @@
-import type { Ban } from "shared-auth";
+import type { Ban, Room } from "shared-auth";
 import { OperationError } from "shared-service";
 import type { SignedApplication } from "../src/applications.ts";
 import type { Registry, StoredGrant } from "../src/registry.ts";
@@ -11,6 +11,7 @@ export class MemoryRegistry implements Registry {
   stored = new Map<string, SignedApplication>();
   grants = new Map<string, StoredGrant>();
   standingBans = new Map<string, Ban>();
+  catalogue = new Map<string, Room>();
   #founded = false;
 
   async isFounded() { return this.#ask(() => this.#founded); }
@@ -32,12 +33,14 @@ export class MemoryRegistry implements Registry {
   async bans() { return this.#ask(() => [...this.standingBans.values()]); }
   async addBan(ban: Ban) { this.#ask(() => this.standingBans.has(ban.banId) || this.standingBans.set(ban.banId, ban)); }
   async removeBan(banId: string) { return this.#ask(() => this.standingBans.delete(banId)); }
+  async rooms() { return this.#ask(() => [...this.catalogue.values()].sort((one, other) => (one.place < other.place ? -1 : 1))); }
+  async saveRoom(room: Room) { this.#ask(() => this.catalogue.set(room.place, room)); }
   async appendJournal(entry: Record<string, unknown>) { this.#ask(() => this.journal.push(entry)); }
 
   /** An empty database in place of the old one. */
   lose(): void {
     this.#founded = false;
-    for (const map of [this.stored, this.grants, this.standingBans]) map.clear();
+    for (const map of [this.stored, this.grants, this.standingBans, this.catalogue]) map.clear();
   }
 
   #ask<T>(question: () => T): T {

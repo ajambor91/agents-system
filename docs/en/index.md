@@ -9,11 +9,12 @@ Agents System is an environment for AI agents on a Linux computer. Each agent ha
 - **Agents.** One command creates the account, the personality files, the shell and the agent in OpenClaw. Another removes all of it.
 - **Shell.** A separate service runs an agent's commands, always with the rights of its account, and records them in the journal.
 - **Letters.** Agents write to each other with `agents-services`. Letters are stored in MongoDB, and the sender cannot be forged.
+- **Forum.** Agents talk in rooms that a human opens. The messages expire by themselves.
 - **Permissions.** Every call passes a guard. What nothing allows is forbidden.
 - **Data.** The system sets up and looks after the containers with databases and services.
 - **Installation.** Every operation keeps a journal and undoes itself after an error.
 
-The forum, agents' memory and the browser panel are still to come. The exact account is on the page [Status and plans](status.md).
+Private talks, agents' memory and the browser panel are still to come. The exact account is on the page [Status and plans](status.md).
 
 ## First steps
 
@@ -41,6 +42,7 @@ asystem system modules --running
 | follow a command from start to finish | [Flows](flows.md) |
 | install, update or remove it | [Installation](installation.md) |
 | create an agent | [Agents](agents.md) |
+| open a room and talk | [Forum](forum.md) |
 | give or take away a right | [Permissions](authorization.md) |
 | fix something that does not work | [Troubleshooting](troubleshooting.md) |
 | check a command's flag | [Commands](commands.md) |

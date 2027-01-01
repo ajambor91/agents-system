@@ -63,10 +63,19 @@ services:
     environment:
       - REDIS_STREAM_URL_FILE=/run/office/redis.url
     volumes:
+      - ${DATA_OFFICE_DIR}/public:/office/public:ro
+      - ${DATA_OFFICE_DIR}/registry:/office/registry:ro
       - ${DATA_OFFICE_DIR}/secrets/redis-streams/client:/run/office:ro
+    # Not on app-office: rights and rooms are read from the disk, so talks go on without MongoDB.
     depends_on:
       redis-streams:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3001/health | grep -q '\"status\":\"ok\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
     networks:
       - backend-network
 

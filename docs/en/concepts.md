@@ -14,7 +14,7 @@ No command accepts a sender's name. The service reads the account from the conne
 
 ### What nothing allows is forbidden
 
-A new account can do as much as the basic rights give everybody: run its own command in the shell, write a letter, ask for more. Everything else has to be granted.
+A new account can do as much as the basic rights give everybody: run its own command in the shell, write a letter, speak in a public room, ask for more. Everything else has to be granted.
 
 ### A human decides
 

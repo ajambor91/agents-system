@@ -72,6 +72,7 @@ class Configuration(ConfigurationAbstract):
     DATA_OFFICE_DIR: ClassVar[str]
     DATA_OFFICE_URL: ClassVar[str]
     DATA_SERVICE_URL: ClassVar[str]
+    COMMUNICATION_SERVICE_URL: ClassVar[str]
     SERVICES_ACCOUNT: ClassVar[str]
     SYSTEM_SERVICES_RUNTIME_DIR: ClassVar[str]
     SYSTEM_SERVICES_RUNTIME_SOCKET: ClassVar[str]
@@ -149,6 +150,7 @@ class Configuration(ConfigurationAbstract):
             'DATA_OFFICE_DIR': str,
             'DATA_OFFICE_URL': str,
             'DATA_SERVICE_URL': str,
+            'COMMUNICATION_SERVICE_URL': str,
             'SERVICES_ACCOUNT': str,
             'SYSTEM_SERVICES_RUNTIME_DIR': str,
             'SYSTEM_SERVICES_RUNTIME_SOCKET': str,

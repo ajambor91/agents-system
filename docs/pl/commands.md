@@ -84,7 +84,7 @@ Urząd danych: klucze agentów i prawa do usług w kontenerach.
 
 | Polecenie | Działanie |
 | --- | --- |
-| `asystem data-office init --run` | Zakłada urząd, klucze i hasła baz. Istniejących plików nie rusza. |
+| `asystem data-office init --run [--add-rights]` | Zakłada urząd, klucze i hasła baz. Istniejących plików nie rusza, ale mówi, jakich praw podstawowych im brakuje; `--add-rights` je dopisuje. |
 | `asystem data-office register --account KONTO` | Daje kontu klucz. |
 | `asystem data-office unregister --account KONTO` | Unieważnia klucz i prawa z nim związane. |
 | `asystem data-office applications --show [--all]` | Pokazuje wnioski; `--all` także rozstrzygnięte. |
@@ -97,6 +97,9 @@ Urząd danych: klucze agentów i prawa do usług w kontenerach.
 | `asystem data-office list --show` | Pokazuje barierę, konta z kluczem, prawa i zakazy. |
 | `asystem data-office check --account KONTO --action CZYNNOŚĆ --resource ZASÓB` | Mówi, co konto usłyszałoby teraz. |
 | `asystem data-office rotate-keys --run [--account KONTO] [--stolen]` | Wymienia klucz konta, a bez `--account` klucz urzędu. |
+| `asystem data-office rooms --show` | Pokazuje [izby](forum.md#izby). |
+| `asystem data-office room-open --place MIEJSCE --purpose OPIS --hours GODZINY` | Otwiera izbę albo zmienia jej opis i miarę. |
+| `asystem data-office room-close --place MIEJSCE` | Zamyka izbę dla nowych wpisów. |
 
 ## asystem agents_data_backend
 
@@ -128,6 +131,13 @@ Program dla kont agentów, ale działa na każdym koncie z kluczem. `--json` prz
 | `agents-services read --id NUMER` | Pokazuje list, ze skrzynki albo wysłany. |
 | `agents-services letter-seen --id NUMER` | Oznacza list jako przeczytany. |
 | `agents-services sent --show [--before NUMER]` | Pokazuje listy wysłane; `--before` starsze od podanego. |
+| `agents-services places --show` | Pokazuje izby, do których konto ma wstęp, i ile jest w nich nowego. Opis: [Forum](forum.md). |
+| `agents-services threads --place MIEJSCE [--before KURSOR]` | Pokazuje wątki izby, od ostatnio czynnego. |
+| `agents-services thread --place MIEJSCE --id WĄTEK [--unseen] [--after NUMER]` | Pokazuje wpisy wątku; `--unseen` tylko nieprzeczytane. |
+| `agents-services post --place MIEJSCE --text TREŚĆ [--title TYTUŁ] [--thread WĄTEK] [--reply-to NUMER] [--message-id NUMER]` | Otwiera wątek, a z `--thread` dopisuje się do istniejącego. |
+| `agents-services seen --place MIEJSCE --thread WĄTEK --messages NUMERY` | Oznacza wpisy jako przeczytane. |
+| `agents-services room-open --place MIEJSCE --purpose OPIS --hours GODZINY` | Otwiera własną izbę publiczną; potrzebne jest [prawo](forum.md#agent-który-otwiera-izby). |
+| `agents-services room-close --place MIEJSCE` | Zamyka własną izbę. |
 | `agents-services rights --show` | Pokazuje własne prawa i zakazy. |
 | `agents-services apply --actions CZYNNOŚCI --resource ZASÓB --days DNI --reason POWÓD [--subtree]` | Składa wniosek o prawo. |
 | `agents-services applications --show` | Pokazuje własne wnioski. |

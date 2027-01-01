@@ -1,15 +1,16 @@
-/** Use cases of the data office: rights, bans and applications. */
+/** Use cases of the data office: rights, bans, applications and the catalogue of rooms. */
 
 import { randomBytes } from "node:crypto";
 import {
-  ConfigurationInvalid, isResource, isWithin, openSeal, parseBan, Refused, type AuthorizationDocument, type Ban, type BasicRight, type Clock,
-  type OfficeFiles, type PublicKey,
+  ConfigurationInvalid, isPlace, isResource, isWithin, MAX_PURPOSE, MAX_RETENTION_HOURS, openSeal, parseBan, Refused, type AuthorizationDocument,
+  type Ban, type BasicRight, type Clock, type OfficeFiles, type PublicKey, type Room,
 } from "shared-auth";
 import { OperationError } from "shared-service";
 import { isGenuine, signApplication, stateOf, type Application, type SignedApplication } from "./applications.ts";
 import type { DiskCopies, GrantCopy } from "./copies.ts";
 import type { Registry } from "./registry.ts";
 import type { SigningKey } from "./signing-key.ts";
+import { Agent, Human, type User } from "./users.ts";
 
 const DAY = 24 * 3600;
 const MAX_DAYS = 365;
@@ -64,9 +65,9 @@ export class Office {
     this.#key = this.#activeOfficeKey();
   }
 
-  /** Whether this account decides about rights: rules.json names it, a grant never can. */
-  isHuman(account: string): boolean {
-    return this.#humans.has(account);
+  /** A human is whoever decides about rights: rules.json names them, a grant never can. Everybody else is an agent. */
+  user(account: string): User {
+    return this.#humans.has(account) ? new Human(account) : new Agent(account);
   }
 
   /** Bring the copies on disk to what the registry says; run regularly, it also heals an interrupted change. */
@@ -170,7 +171,7 @@ export class Office {
 
   ban(by: string, subject: string, actions: string[], resource: string, reason: string): Promise<Ban> {
     checkResource(resource);
-    if ((subject === "*" || this.isHuman(subject)) && meet(resource, OWN_BRANCH)) {
+    if ((subject === "*" || this.user(subject).decidesAboutRights) && meet(resource, OWN_BRANCH)) {
       throw new OperationError("BAD_VALUE", "Ten zakaz zamknąłby człowiekowi drogę do urzędu; podaj węższą gałąź albo konto agenta");
     }
     let ban: Ban;
@@ -191,6 +192,38 @@ export class Office {
       await this.#registry.appendJournal({ at: this.#clock(), event: "unbanned", by, banId });
       if (!await this.#registry.removeBan(banId)) throw new OperationError("NOT_FOUND", `Nie ma zakazu o numerze ${banId}`);
     });
+  }
+
+  // Rooms
+
+  /** Opens a room, or changes what is said about one. The same wish again changes nothing. */
+  openRoom(by: string, place: string, purpose: string, retentionHours: number): Promise<Room> {
+    if (!isPlace(place)) throw new OperationError("BAD_VALUE", "Adres izby to market/NAZWA albo room/NAZWA; nazwa to małe litery bez ogonków, cyfry, _ i -");
+    if (purpose.trim() === "" || purpose.trim().length > MAX_PURPOSE) throw new OperationError("BAD_VALUE", `Opis izby musi mieć od 1 do ${MAX_PURPOSE} znaków`);
+    if (retentionHours < 1 || retentionHours > MAX_RETENTION_HOURS) throw new OperationError("BAD_VALUE", `Wpisy mogą żyć od 1 do ${MAX_RETENTION_HOURS} godzin`);
+    return this.#change(async () => {
+      const rooms = await this.#registry.rooms();
+      const openedBy = rooms.find((room) => room.place === place)?.openedBy ?? by;
+      const room: Room = { place, purpose: purpose.trim(), retentionHours, state: "open", openedBy };
+      this.user(by).checkOpening(room, rooms);
+      return this.#saveRoom("room_opened", by, room);
+    });
+  }
+
+  /** What was said there can still be read until it expires. */
+  closeRoom(by: string, place: string): Promise<Room> {
+    return this.#change(async () => {
+      const room = (await this.#registry.rooms()).find((one) => one.place === place);
+      if (room === undefined) throw new OperationError("NOT_FOUND", `Nie ma izby ${place}`);
+      this.user(by).checkClosing(room);
+      return this.#saveRoom("room_closed", by, { ...room, state: "closed" });
+    });
+  }
+
+  async #saveRoom(event: string, by: string, room: Room): Promise<Room> {
+    await this.#registry.appendJournal({ at: this.#clock(), event, by, room });
+    await this.#registry.saveRoom(room);
+    return room;
   }
 
   /** The registry first, then the copies the services read. What the registry has taken is never reported as undone. */
@@ -227,13 +260,14 @@ export class Office {
     return key;
   }
 
-  /** An empty database takes over what the disk still knows; it must not wipe the rights and bans away. */
+  /** An empty database takes over what the disk still knows; it must not wipe the rights, bans and rooms away. */
   async #foundRegistry(): Promise<void> {
-    const [now, keys, bans] = [this.#clock(), this.#files.keys(), this.#files.bans()];
+    const [now, keys, bans, rooms] = [this.#clock(), this.#files.keys(), this.#files.bans(), this.#files.rooms()];
     for (const ban of bans) await this.#registry.addBan(ban);
+    for (const room of rooms) await this.#registry.saveRoom(room);
     const grants = this.#files.accountsWithGrants().flatMap((account) => this.#files.grants(account, keys, now).valid);
     for (const grant of grants) await this.#store(grant);
-    await this.#registry.appendJournal({ at: now, event: "founded", by: "app-office", bans: bans.length, grants: grants.length });
+    await this.#registry.appendJournal({ at: now, event: "founded", by: "app-office", bans: bans.length, rooms: rooms.length, grants: grants.length });
     await this.#registry.found(now);
   }
 
@@ -254,7 +288,7 @@ export class Office {
         console.warn(`[app-office] right ${grantId} gives nothing: code=${error.code}`);
       }
     }
-    this.#copies.replace(await this.#registry.bans(), copies);
+    this.#copies.replace(await this.#registry.bans(), await this.#registry.rooms(), copies);
   }
 
   /** Rights follow an ordinary change of an agent's key; after a theft they die with the old one. */

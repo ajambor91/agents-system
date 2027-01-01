@@ -35,19 +35,20 @@ Some tests concern the Node.js services. Once after cloning:
 npm ci --prefix src/agents_data_backend/docker/docker_files
 ```
 
-The `TEST_MONGO_URL` variable switches on the tests against a real database. Do not point it at a database you use, because the tests write to it. Give them a disposable container. The backup test starts and removes containers of its own, and `TEST_DOCKER=1` switches it on:
+The `TEST_MONGO_URL` and `TEST_REDIS_URL` variables switch on the tests against real databases. Do not point them at databases you use: the tests write to them, and for a moment they stop Redis and fill it up. Give them disposable containers. The backup test starts and removes containers of its own, and `TEST_DOCKER=1` switches it on:
 
 ```bash
 docker run --rm --detach --name test-mongo --publish 127.0.0.1:27018:27017 mongo:6
-TEST_DOCKER=1 TEST_MONGO_URL=mongodb://127.0.0.1:27018 python3 internal_scripts/run_tests.py --level all --no-skips
-docker stop test-mongo
+docker run --rm --detach --name test-redis --publish 127.0.0.1:6381:6379 redis:7-alpine
+TEST_DOCKER=1 TEST_MONGO_URL=mongodb://127.0.0.1:27018 TEST_REDIS_URL=redis://127.0.0.1:6381 python3 internal_scripts/run_tests.py --level all --no-skips
+docker stop test-mongo test-redis
 ```
 
 A test that lacks something is skipped, and the runner names it with the reason at the end. With the `--no-skips` flag a skipped test is a failure.
 
 ### Tests on GitHub
 
-The workflow [tests.yml](../../.github/workflows/tests.yml) runs both levels after every push and in every pull request, with MongoDB and with `--no-skips`. The runs are in the [Actions](https://github.com/ajambor91/agents-system/actions/workflows/tests.yml) tab.
+The workflow [tests.yml](../../.github/workflows/tests.yml) runs both levels after every push and in every pull request, with MongoDB, Redis and `--no-skips`. The runs are in the [Actions](https://github.com/ajambor91/agents-system/actions/workflows/tests.yml) tab.
 
 The workflow only warns. To keep a failing change out of `main`, the repository's owner has to switch on a branch rule that requires the `All tests` check.
 

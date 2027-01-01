@@ -155,6 +155,9 @@ osobne poświadczenie nic by nie dodało.
 Czynność i zasób usługa wyprowadza sama z argumentów operacji. Gdy różnią się od tych
 w pieczęci, odmawia (`BODY_MISMATCH`).
 
+Usługa może też zapytać o inne prawo tego samego konta (`Caller.may`), na przykład żeby pominąć
+w spisie zakazany wątek. Takie pytanie niczego nie zużywa i nie zastępuje rozstrzygnięcia o czynie.
+
 Człowiekiem jest dla urzędu danych ten, komu `rules.json` daje prawo podstawowe
 `manage` do `data/office`. Wpis `*` w tym miejscu urząd odrzuca.
 

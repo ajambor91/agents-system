@@ -1,4 +1,4 @@
-# Every test on every change, also those that need MongoDB. A test left out fails the run.
+# Every test on every change, also those that need MongoDB and Redis. A test left out fails the run.
 name: Tests
 
 on:
@@ -30,6 +30,14 @@ jobs:
           --health-interval 5s
           --health-timeout 10s
           --health-retries 12
+      redis:
+        image: redis:7-alpine  # the same as in docker-compose.yml
+        ports: ["127.0.0.1:6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -48,3 +56,4 @@ jobs:
         env:
           TEST_DOCKER: 1
           TEST_MONGO_URL: mongodb://127.0.0.1:27017
+          TEST_REDIS_URL: redis://127.0.0.1:6379

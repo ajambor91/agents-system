@@ -4,6 +4,7 @@
  *   <public>/rules.json                hard barrier and basic rights; read once, when a service starts
  *   <public>/keys.json                 public keys
  *   <registry>/bans.json               bans
+ *   <registry>/rooms.json              rooms of the forum
  *   <registry>/grants/<account>/       sealed authorizations, one file each
  *
  * Every service reads them itself, for every request: a ban works at once, and
@@ -18,6 +19,7 @@ import { parseBan, parseBasicRight, type Ban, type BasicRight } from "./decision
 import type { AuthorizationDocument } from "./documents.ts";
 import { ConfigurationInvalid, Refused } from "./errors.ts";
 import { KeyRegistry } from "./keys.ts";
+import { parseRoom, type Room } from "./rooms.ts";
 import { openSeal } from "./seal.ts";
 import { hasExactly, matches } from "./values.ts";
 
@@ -55,6 +57,10 @@ export class OfficeFiles {
 
   bans(): Ban[] {
     return listOf(readDocument(join(this.#registry, "bans.json"), "data-bans", ["bans"]).bans, "bans").map(parseBan);
+  }
+
+  rooms(): Room[] {
+    return listOf(readDocument(join(this.#registry, "rooms.json"), "data-rooms", ["rooms"]).rooms, "rooms").map(parseRoom);
   }
 
   grants(subject: string, keys: KeyRegistry, now: number): Grants {

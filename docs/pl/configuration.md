@@ -55,6 +55,7 @@ Katalogi instalacji, ustawień, danych i gniazd wybiera się przy instalacji (`-
 | `SYSTEM_SHELL_RUNTIME_SOCKET` | gniazdo powłoki |
 | `SYSTEM_SERVICES_RUNTIME_SOCKET` | gniazdo usług agentów |
 | `DATA_SERVICE_URL` | `app-data`, domyślnie `http://127.0.0.1:3000` |
+| `COMMUNICATION_SERVICE_URL` | `app-comm`, domyślnie `http://127.0.0.1:3001` |
 | `DATA_OFFICE_URL` | `app-office`, domyślnie `http://127.0.0.1:3003` |
 
 ## Programy agentów

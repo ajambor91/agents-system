@@ -129,7 +129,7 @@ class ShippedStackTests(StackTestCase):
             "app-office": {("/office/public", "public", True), ("/office/registry", "registry", False), ("/office/private", "private", True),
                            ("/run/office", "secrets/app-office", True)},
             "app-data": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/app-data", True)},
-            "app-comm": {("/run/office", "secrets/redis-streams/client", True)},
+            "app-comm": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/redis-streams/client", True)},
             "app-sync": set(),
             "redis-streams": {("/run/office", "secrets/redis-streams/server", True)},
             "redis-cache": {("/run/office", "secrets/redis-cache/server", True)},

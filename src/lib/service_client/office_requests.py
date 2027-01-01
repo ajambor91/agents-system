@@ -6,9 +6,11 @@ from .service_request import ServiceRequest
 SERVICE = "app-office"
 APPLICATIONS = "data/office/applications"
 RIGHTS = "data/office/rights"
+CATALOG = "data/catalog"
 
 _BAN = "banId subject actions resource reason"
 _GRANT = "grantId subject actions resource scope requestId overrides iat exp"
+_ROOM = "place purpose retentionHours state openedBy"
 _APPLICATION = ("id account actions resource scope days reason state createdAt expiresAt decidedAt note lifts grantId "
                 f"bans {{ {_BAN} }}")
 
@@ -74,6 +76,19 @@ def ban(account: str, *, actions: list[str], resource: str, reason: str) -> Serv
 
 def unban(ban_id: str) -> ServiceRequest:
     return ServiceRequest(SERVICE, "manage", RIGHTS, "mutation($banId: ID!) { unban(banId: $banId) }", {"banId": ban_id})
+
+
+def open_room(place: str, *, purpose: str, hours: int) -> ServiceRequest:
+    """Opens a room, or changes what is said about one. For a human, or an agent given the right to data/catalog."""
+    return ServiceRequest(
+        SERVICE, "append", f"{CATALOG}/{place}",
+        "mutation($place: ID!, $purpose: String!, $retentionHours: Int!) "
+        f"{{ openRoom(place: $place, purpose: $purpose, retentionHours: $retentionHours) {{ {_ROOM} }} }}",
+        {"place": place, "purpose": purpose, "retentionHours": hours})
+
+
+def close_room(place: str) -> ServiceRequest:
+    return ServiceRequest(SERVICE, "change", f"{CATALOG}/{place}", f"mutation($place: ID!) {{ closeRoom(place: $place) {{ {_ROOM} }} }}", {"place": place})
 
 
 def _under(branch: str, account: str | None) -> str:

@@ -5,7 +5,7 @@ import stat
 import unittest
 from pathlib import Path
 
-from agents_data_office.app.services import AppService, KeysService, RightsService
+from agents_data_office.app.services import AppService, HumanClient, KeysService, RightsService, RoomsService
 from agents_data_office.tests.data_office_case import ME, DataOfficeCase
 from lib.authorization import ConfigurationInvalid
 from lib.office import OfficeError
@@ -21,8 +21,32 @@ class KeysTests(DataOfficeCase):
 
     def test_founding_again_changes_nothing(self) -> None:
         before = {path: path.read_bytes() for path in self.directory.rglob("*") if path.is_file()}
-        self.assertEqual(self.keys.init(), {"created": []})
+        self.assertEqual(self.keys.init(), {"created": [], "missing_rights": [], "added_rights": []})
         self.assertEqual({path: path.read_bytes() for path in self.directory.rglob("*") if path.is_file()}, before)
+
+    def test_an_older_office_learns_of_new_rights_and_takes_them_only_when_told(self) -> None:
+        path = self.directory / "public/rules.json"
+        rules = json.loads(path.read_text())
+        rules["hard_barrier"] = {"enabled": True, "rules": [{"resource": "data/x", "actions": ["*"], "who": "everyone", "reason": "moje"}]}
+        own = {"subject": "mimir", "actions": ["read"], "scope": "exact", "resource": "data/room/rada"}
+        rules["basic_rights"] = [right for right in rules["basic_rights"] if right["resource"] not in ("data/catalog", "data/market")] + [own]
+        path.write_text(json.dumps(rules))
+        (self.directory / "registry/rooms.json").unlink()
+        before, commands = path.read_bytes(), self.commands()
+
+        message = commands.exec("init", {"run": True})["message"]
+        self.assertIn("dołożone: rooms", message)
+        self.assertIn("root  append,change data/catalog i wszystko pod nim", message)
+        self.assertIn("każde konto  read,append data/market i wszystko pod nim", message)
+        self.assertIn("init --run --add-rights", message)
+        self.assertEqual(path.read_bytes(), before)
+
+        self.assertIn("Dopisane prawa podstawowe:", commands.exec("init", {"run": True, "add_rights": True})["message"])
+        after = json.loads(path.read_text())
+        self.assertEqual(after["hard_barrier"], rules["hard_barrier"])
+        self.assertEqual(after["basic_rights"][:len(rules["basic_rights"])], rules["basic_rights"])
+        self.assertEqual(len(after["basic_rights"]), len(rules["basic_rights"]) + 3)
+        self.assertEqual(commands.exec("init", {"run": True})["message"], "Urząd usług już jest, niczego nie zmieniam.")
 
     def test_private_keys_are_private_and_the_rest_is_readable(self) -> None:
         self.keys.register("mimir")
@@ -70,12 +94,13 @@ class KeysTests(DataOfficeCase):
 
     def test_without_sudo_nothing_changes(self) -> None:
         plain = KeysService(self.files, ME, effective_uid=lambda: 1000, root_account=ME)
-        rights = RightsService(self.files, ServiceClient({}), effective_uid=lambda: 1000)
-        commands = AppService(plain, rights)
-        given = {"account": "mimir", "id": "w-1", "reason": "x", "actions": "read", "action": "read", "resource": "data/room", "days": "1"}
+        human = HumanClient(self.files, ServiceClient({}), effective_uid=lambda: 1000)
+        commands = AppService(plain, RightsService(self.files, human), RoomsService(self.files, human))
+        given = {"account": "mimir", "id": "w-1", "reason": "x", "actions": "read", "action": "read", "resource": "data/room", "days": "1",
+                 "place": "market/rynek", "purpose": "x", "hours": "24"}
         for name in AppService.COMMANDS:
             answer = commands.exec(name, given)
-            if name in ("list", "check"):
+            if name in ("list", "check", "rooms"):
                 self.assertTrue(answer["status"], answer)
             else:
                 self.assertFalse(answer["status"], name)

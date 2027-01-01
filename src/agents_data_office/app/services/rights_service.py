@@ -1,47 +1,44 @@
 """Decisions go to the office's service, sealed with the human's key; what stands is read from the disk, as the services read it."""
 from __future__ import annotations
 
-import os
 import time
 from collections.abc import Callable
 from typing import Any
 
 from lib.authorization import AUTHORIZATION, KeyRegistry, Question, Refused, decide, is_resource, open_seal
 from lib.office import OfficeError, OfficeFiles
-from lib.service_client import ServiceClient, ServiceRequest, office_requests
+from lib.service_client import office_requests
 
-from .keys_service import HUMAN, HUMAN_KEYS
+from .human_client import HumanClient
 
 
 class RightsService:
-    def __init__(self, files: OfficeFiles, client: ServiceClient, *, clock: Callable[[], float] = time.time,
-                 effective_uid: Callable[[], int] = os.geteuid) -> None:
+    def __init__(self, files: OfficeFiles, human: HumanClient, *, clock: Callable[[], float] = time.time) -> None:
         self._files = files
-        self._client = client
+        self._human = human
         self._clock = clock
-        self._effective_uid = effective_uid
 
     def applications(self) -> list[dict[str, Any]]:
-        return self._ask(office_requests.applications())
+        return self._human.ask(office_requests.applications())
 
     def approve(self, application_id: str, lifts: list[str]) -> dict[str, Any]:
-        return self._ask(office_requests.approve(application_id, lifts))
+        return self._human.ask(office_requests.approve(application_id, lifts))
 
     def reject(self, application_id: str, reason: str) -> dict[str, Any]:
-        return self._ask(office_requests.reject(application_id, reason))
+        return self._human.ask(office_requests.reject(application_id, reason))
 
     def grant(self, account: str, *, actions: list[str], resource: str, subtree: bool, days: int, lifts: list[str]) -> dict[str, Any]:
-        return self._ask(office_requests.grant(account, actions=actions, resource=resource, scope="subtree" if subtree else "exact",
-                                               days=days, lifts=lifts))
+        return self._human.ask(office_requests.grant(
+            account, actions=actions, resource=resource, scope="subtree" if subtree else "exact", days=days, lifts=lifts))
 
     def revoke(self, grant_id: str) -> str:
-        return self._ask(office_requests.revoke(grant_id))
+        return self._human.ask(office_requests.revoke(grant_id))
 
     def ban(self, account: str, *, actions: list[str], resource: str, reason: str) -> dict[str, Any]:
-        return self._ask(office_requests.ban(account, actions=actions, resource=resource, reason=reason))
+        return self._human.ask(office_requests.ban(account, actions=actions, resource=resource, reason=reason))
 
     def unban(self, ban_id: str) -> None:
-        self._ask(office_requests.unban(ban_id))
+        self._human.ask(office_requests.unban(ban_id))
 
     def list(self) -> dict[str, Any]:
         keys = self._files.keys()
@@ -88,8 +85,3 @@ class RightsService:
     @staticmethod
     def _active_kid(account: str, keys: KeyRegistry) -> str | None:
         return next((key.kid for key in keys if (key.role, key.owner, key.state) == ("agent", account, "active")), None)
-
-    def _ask(self, request: ServiceRequest) -> Any:
-        if self._effective_uid() != 0:
-            raise OfficeError("O prawach rozstrzyga człowiek: uruchom to polecenie przez sudo")
-        return self._client.send(request, HUMAN, self._files.signing_key(HUMAN, HUMAN_KEYS))

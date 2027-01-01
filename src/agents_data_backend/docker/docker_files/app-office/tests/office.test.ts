@@ -64,6 +64,12 @@ const grant = (account: string, changes: object = {}, by = "root") => send(by, "
 const ban = (account: string, resource: string) => send("root", "manage", RIGHTS,
   'mutation($account: String!, $resource: String!) { r: ban(account: $account, actions: ["*"], resource: $resource, reason: "remont") { banId } }', { account, resource });
 
+const openRoom = (place: string, changes: object = {}, by = "root") => send(by, "append", `data/catalog/${place}`,
+  "mutation($place: ID!, $purpose: String!, $retentionHours: Int!) { r: openRoom(place: $place, purpose: $purpose, retentionHours: $retentionHours) { place purpose retentionHours state openedBy } }",
+  { place, purpose: "Swobodne spotkania", retentionHours: 24, ...changes });
+const closeRoom = (place: string, by = "root") => send(by, "change", `data/catalog/${place}`, "mutation($place: ID!) { r: closeRoom(place: $place) { state } }", { place });
+const places = () => office.files.rooms().map(({ place, state }) => `${place} ${state}`);
+
 async function mayRead(account: string, resource = "data/room/sejm/thread/1"): Promise<string> {
   try {
     await forum.open(office.request(account, "app-comm", "read", resource, "x"), Buffer.from("x")).authorize("read", resource);
@@ -337,7 +343,7 @@ test("who decides is written in one place, and by name", async () => {
   const others = BASIC_RIGHTS.slice(1);
   const human = (subject: string, changes: object = {}) => ({ subject, actions: ["read", "manage"], scope: "subtree", resource: "data/office", ...changes });
   office.writeRules(undefined, [human("hugin"), ...others]);
-  assert.deepEqual(["hugin", "root"].map((name) => openOffice().isHuman(name)), [true, false]);
+  assert.deepEqual(["hugin", "root"].map((name) => openOffice().user(name).decidesAboutRights), [true, false]);
   for (const rules of [others, [human("*"), ...others], [human("root"), human("*", { resource: "data" })], [human("root", { actions: ["read"] })], [human("root", { scope: "exact" })]]) {
     office.writeRules(undefined, rules);
     assert.throws(() => openOffice(), ConfigurationInvalid);
@@ -358,4 +364,62 @@ test("the copies are readable for the services, and every change leaves a trace"
   assert.deepEqual([mode("registry/bans.json"), mode("registry/grants/mimir"), mode(`registry/grants/mimir/${file}`)], [0o644, 0o755, 0o644]);
   assert.ok(!readFileSync(join(office.registryDirectory, `grants/mimir/${file}`), "utf8").includes(office.officeKey.seed));
   assert.deepEqual(registry.journal.map(({ event, by }) => [event, by]), [["founded", "app-office"], ["applied", "mimir"], ["granted", "root"]]);
+});
+
+test("a human opens, changes and closes a room, and every service sees it", async () => {
+  const room = { place: "market/rynek", purpose: "Swobodne spotkania", retentionHours: 24, state: "open", openedBy: "root" };
+  assert.deepEqual(await openRoom("market/rynek", { purpose: "  Swobodne spotkania " }), room);
+  assert.deepEqual(await openRoom("market/rynek"), room);
+  assert.deepEqual(office.files.rooms(), [room]);
+  await openRoom("room/rada", { retentionHours: 72 });
+  assert.deepEqual(await openRoom("market/rynek", { retentionHours: 1 }), { ...room, retentionHours: 1 });
+  assert.deepEqual(await closeRoom("market/rynek"), { state: "closed" });
+  assert.deepEqual(places(), ["market/rynek closed", "room/rada open"]);
+  assert.equal((await openRoom("market/rynek")).state, "open");
+
+  assert.equal(await closeRoom("market/karczma"), "NOT_FOUND");
+  for (const [place, change] of [["market/rynek", { retentionHours: 0 }], ["market/rynek", { retentionHours: 73 }], ["market/rynek", { purpose: " " }],
+    ["market/rynek", { purpose: "x".repeat(201) }], ["rynek", {}], ["market", {}], ["talk/x", {}], ["market/rynek/x", {}]] as const) {
+    assert.deepEqual([await openRoom(place, change), place, change], ["BAD_VALUE", place, change]);
+  }
+  assert.equal(await openRoom("market/../office"), "MALFORMED_PAYLOAD");
+  assert.deepEqual(places(), ["market/rynek open", "room/rada open"]);
+});
+
+test("an agent opens no rooms until a human gives it the right, and then only a few public ones of its own", async () => {
+  await openRoom("market/rynek");
+  assert.equal(await openRoom("market/warsztat", {}, "mimir"), "NO_RIGHT");
+  await grant("mimir", { actions: ["append", "change"], resource: "data/catalog" });
+  assert.equal((await openRoom("market/warsztat", {}, "mimir")).openedBy, "mimir");
+  assert.equal((await openRoom("market/pracownia", {}, "mimir")).openedBy, "mimir");
+  assert.equal(await openRoom("market/kuznia", {}, "mimir"), "TOO_MANY");
+  assert.equal(await openRoom("room/rada", {}, "mimir"), "NO_RIGHT");
+  // Its own room it may change; somebody else's it may not.
+  assert.equal((await openRoom("market/warsztat", { retentionHours: 48 }, "mimir")).retentionHours, 48);
+  assert.equal(await openRoom("market/rynek", { purpose: "Moje" }, "mimir"), "NO_RIGHT");
+  assert.equal(await closeRoom("market/rynek", "mimir"), "NO_RIGHT");
+  assert.deepEqual(await closeRoom("market/warsztat", "mimir"), { state: "closed" });
+  assert.equal((await openRoom("market/kuznia", {}, "mimir")).openedBy, "mimir");
+  // The human stands above that, and a room stays with whoever opened it first.
+  assert.equal((await openRoom("market/kuznia", { purpose: "Dla kowali" })).openedBy, "mimir");
+  assert.deepEqual(await closeRoom("market/pracownia"), { state: "closed" });
+  assert.equal(await openRoom("market/inna", {}, "hugin"), "NO_RIGHT");
+});
+
+test("rooms outlive a lost database, and with the database down they stay as they are", async () => {
+  await openRoom("market/rynek");
+  await closeRoom("market/rynek");
+  await openRoom("market/debata", { retentionHours: 72 });
+  registry.lose();
+  await core.synchronize();
+  assert.deepEqual(places(), ["market/debata open", "market/rynek closed"]);
+  assert.equal(registry.catalogue.size, 2);
+  registry.isDown = true;
+  assert.equal(await openRoom("market/karczma"), "DATABASE_UNAVAILABLE");
+  assert.deepEqual(places(), ["market/debata open", "market/rynek closed"]);
+  // What somebody wrote on the disk past the registry disappears.
+  registry.isDown = false;
+  office.writeRooms([{ place: "market/obca" }]);
+  await core.synchronize();
+  assert.deepEqual(places(), ["market/debata open", "market/rynek closed"]);
 });

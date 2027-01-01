@@ -67,7 +67,14 @@ git pull
 sudo ./install/reinstall.sh --yes
 ```
 
-Po zmianie kodu usług danych odtwórz też kontenery:
+Nowa wersja może znać prawa podstawowe, których starszy urząd danych nie ma. Pierwsze polecenie je pokaże, a drugie dopisze; niczego innego w regułach nie zmienia:
+
+```bash
+sudo asystem data-office init --run
+sudo asystem data-office init --run --add-rights
+```
+
+Po zmianie reguł albo kodu usług danych odtwórz też kontenery:
 
 ```bash
 sudo asystem agents_data_backend docker_up --run --recreate

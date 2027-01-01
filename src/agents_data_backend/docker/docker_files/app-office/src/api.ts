@@ -5,6 +5,8 @@ import type { Office } from "./office.ts";
 
 const APPLICATIONS = "data/office/applications";
 const RIGHTS = "data/office/rights";
+/** Outside data/office, so that a human may give an agent the right to open rooms. */
+const CATALOG = "data/catalog";
 
 export const schema = /* GraphQL */ `
   type Application {
@@ -18,6 +20,7 @@ export const schema = /* GraphQL */ `
   type Ban { banId: ID!, subject: String!, actions: [String!]!, resource: String!, reason: String! }
   type Rights { grants: [Grant!]!, dead: [DeadGrant!]!, bans: [Ban!]! }
   type Given { grant: Grant!, stillBanned: [Ban!]! }
+  type Room { place: ID!, purpose: String!, retentionHours: Int!, state: String!, openedBy: String! }
   type Query {
     "Without an account: everybody's."
     applications(account: String): [Application!]!
@@ -32,6 +35,9 @@ export const schema = /* GraphQL */ `
     revoke(grantId: ID!): String!
     ban(account: String!, actions: [String!]!, resource: String!, reason: String!): Ban!
     unban(banId: ID!): Boolean!
+    "Opens a room or changes its purpose and the life of what is said there."
+    openRoom(place: ID!, purpose: String!, retentionHours: Int!): Room!
+    closeRoom(place: ID!): Room!
   }
 `;
 
@@ -42,7 +48,7 @@ export function operations(office: Office): Operations {
     action: "manage",
     resource: () => resource,
     run: (args, caller: Caller) => {
-      if (!office.isHuman(caller.subject)) throw new Refused("NO_RIGHT", "Only a human decides about rights");
+      if (!office.user(caller.subject).decidesAboutRights) throw new Refused("NO_RIGHT", "Only a human decides about rights");
       return run(args, caller.subject);
     },
   });
@@ -80,6 +86,16 @@ export function operations(office: Office): Operations {
     revoke: humanOnly(RIGHTS, ({ grantId }, by) => office.revoke(by, grantId)),
     ban: humanOnly(RIGHTS, async ({ account, actions, resource, reason }, by) => banView(await office.ban(by, account, actions, resource, reason))),
     unban: humanOnly(RIGHTS, async ({ banId }, by) => (await office.unban(by, banId), true)),
+    openRoom: {
+      action: "append",
+      resource: ({ place }) => `${CATALOG}/${place}`,
+      run: ({ place, purpose, retentionHours }, { subject }) => office.openRoom(subject, place, purpose, retentionHours),
+    },
+    closeRoom: {
+      action: "change",
+      resource: ({ place }) => `${CATALOG}/${place}`,
+      run: ({ place }, { subject }) => office.closeRoom(subject, place),
+    },
   };
 }
 

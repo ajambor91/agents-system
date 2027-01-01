@@ -67,7 +67,14 @@ git pull
 sudo ./install/reinstall.sh --yes
 ```
 
-After a change in the code of the data services, recreate the containers too:
+A new version may know basic rights that an older data office does not have. The first command shows them and the second adds them; nothing else in the rules changes:
+
+```bash
+sudo asystem data-office init --run
+sudo asystem data-office init --run --add-rights
+```
+
+After a change of the rules or of the code of the data services, recreate the containers too:
 
 ```bash
 sudo asystem agents_data_backend docker_up --run --recreate

@@ -23,10 +23,14 @@ def text_flag(flags: Mapping[str, Any], name: str) -> str:
 
 
 def days_flag(flags: Mapping[str, Any]) -> int:
+    return number_flag(flags, "days", "liczbę dni")
+
+
+def number_flag(flags: Mapping[str, Any], name: str, meaning: str) -> int:
     try:
-        return int(flags.get("days"))  # type: ignore[arg-type]
+        return int(flags.get(name))  # type: ignore[arg-type]
     except (TypeError, ValueError):
-        raise OfficeError("Podaj --days, liczbę dni") from None
+        raise OfficeError(f"Podaj --{name}, {meaning}") from None
 
 
 def list_flag(flags: Mapping[str, Any], name: str) -> list[str]:
@@ -50,6 +54,12 @@ def ban_line(ban: Mapping[str, Any]) -> str:
 def still_banned_line(ban: Mapping[str, Any]) -> str:
     return (f"Uwaga, zakaz {ban['banId']} dalej tu stoi ({ban['resource']}: {ban['reason']}). "
             f"Aby to prawo go łamało, nadaj je z --lifts {ban['banId']}.")
+
+
+def room_line(room: Mapping[str, Any], news: str = "") -> str:
+    """news: what else to say about it, before its purpose."""
+    closed = ", zamknięta" if room["state"] == "closed" else ""
+    return f"{room['place']}  {room['retentionHours']} h{closed}{news}: {one_line(room['purpose'])}"
 
 
 def moment(seconds: int) -> str:

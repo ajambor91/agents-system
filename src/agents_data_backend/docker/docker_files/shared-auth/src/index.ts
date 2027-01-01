@@ -16,4 +16,5 @@ export { Caller, Gate, systemClock, type Clock } from "./gate.ts";
 export { KeyRegistry, kidOf, PublicKey } from "./keys.ts";
 export { OfficeFiles, type Grants, type OfficeDirectories } from "./office-files.ts";
 export { isResource, isWithin } from "./resources.ts";
+export { isPlace, MAX_PURPOSE, MAX_RETENTION_HOURS, parseRoom, type Room } from "./rooms.ts";
 export { openSeal, type Opened } from "./seal.ts";

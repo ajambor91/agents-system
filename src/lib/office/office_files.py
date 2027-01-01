@@ -3,6 +3,7 @@
   rules.json            hard barrier and basic rights; written by a human, read when a process starts
   keys.json             public keys
   bans.json             bans
+  rooms.json            rooms of the forum; only the data office has them
   grants/<account>/     sealed authorizations, one file each
   <keys>/<name>.key     private keys, each readable only by the account whose process signs with it
 
@@ -27,6 +28,7 @@ from .layout import IPC_OFFICE, OfficeLayout
 RULES_FILE = "rules.json"
 KEYS_FILE = "keys.json"
 BANS_FILE = "bans.json"
+ROOMS_FILE = "rooms.json"
 GRANTS_DIRECTORY = "grants"
 MAX_FILE_BYTES = 1024 * 1024
 
@@ -46,10 +48,16 @@ class OfficeFiles:
         self.rules_path = self.directory / layout.public / RULES_FILE
         self.keys_path = self.directory / layout.public / KEYS_FILE
         self.bans_path = self.directory / layout.registry / BANS_FILE
+        self.rooms_path = self.directory / layout.registry / ROOMS_FILE
         self.grants_directory = self.directory / layout.registry / GRANTS_DIRECTORY
 
-    def rules(self) -> Rules:
+    def rules_document(self) -> dict[str, Any]:
+        """As it is written, for a change that keeps the rest."""
         document = self._document(self.rules_path, "rules", {"hard_barrier", "basic_rights"})
+        return {"hard_barrier": document["hard_barrier"], "basic_rights": document["basic_rights"]}
+
+    def rules(self) -> Rules:
+        document = self.rules_document()
         if not isinstance(document["basic_rights"], list):
             raise ConfigurationInvalid("basic_rights must be a list")
         return Rules(HardBarrier(document["hard_barrier"]), tuple(map(BasicRight.from_mapping, document["basic_rights"])))
@@ -59,6 +67,10 @@ class OfficeFiles:
 
     def bans(self) -> list[Ban]:
         return [Ban.from_mapping(entry) for entry in self._entries(self.bans_path, "bans")]
+
+    def rooms(self) -> list[dict[str, Any]]:
+        """To be shown; the services judge for themselves whether a room is well described."""
+        return self._entries(self.rooms_path, "rooms")
 
     def grants(self, account: str) -> Iterator[tuple[str, Any]]:
         """(file name, sealed authorization) of one account. The seals are not checked here."""

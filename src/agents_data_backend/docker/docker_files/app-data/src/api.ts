@@ -1,5 +1,5 @@
 import type { Clock, Gate } from "shared-auth";
-import { OperationError, type Operations } from "shared-service";
+import { checkMessageId, OperationError, type Operations } from "shared-service";
 import type { Letter, LetterHead, Letters, Side } from "./letters.ts";
 
 const BOX = "data/mail/box";
@@ -7,8 +7,6 @@ const SENT = "data/mail/sent";
 const MAX_SUBJECT = 200;
 const MAX_TEXT = 100_000;
 const MAX_PAGE = 100;
-/** Without a colon, which parts the sender from the number in the id of a letter. */
-const MESSAGE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 export const schema = /* GraphQL */ `
   type LetterHead { id: ID!, from: String!, to: String!, subject: String!, sentAt: Int!, seenAt: Int }
@@ -50,9 +48,7 @@ export function operations(letters: Letters, gate: Pick<Gate, "knows">, clock: C
       action: "append",
       resource: ({ to }) => `${BOX}/${to}`,
       run: async ({ to, subject, text, clientMessageId }, caller) => {
-        if (!MESSAGE_ID.test(clientMessageId)) {
-          throw new OperationError("BAD_VALUE", "Numer wiadomości może mieć do 64 znaków: litery bez ogonków, cyfry, kropki, podkreślenia i myślniki, a na początku literę albo cyfrę");
-        }
+        checkMessageId(clientMessageId);
         if (subject.trim() === "" || subject.length > MAX_SUBJECT) throw new OperationError("BAD_VALUE", `Temat musi mieć od 1 do ${MAX_SUBJECT} znaków`);
         if (text.trim() === "" || text.length > MAX_TEXT) throw new OperationError("BAD_VALUE", `List musi mieć od 1 do ${MAX_TEXT} znaków`);
         if (!gate.knows(to)) throw new OperationError("NO_SUCH_AGENT", `Nie ma tu konta ${to}, więc nikt by tego listu nie odebrał`);

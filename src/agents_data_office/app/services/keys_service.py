@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from lib.authorization import PublicKey, SigningKey, is_subject
+from lib.authorization import BasicRight, PublicKey, SigningKey, is_subject
 from lib.office import OfficeError, OfficeFiles, OfficeStorage
 
 from .service_secrets import ServiceSecrets
@@ -30,6 +30,11 @@ DEFAULT_RULES: dict[str, Any] = {
         {"subject": "*", "actions": ["append"], "scope": "subtree", "resource": "data/mail/box"},
         {"subject": "*", "actions": ["read", "change"], "scope": "exact", "resource": "data/mail/box/{subject}"},
         {"subject": "*", "actions": ["read"], "scope": "exact", "resource": "data/mail/sent/{subject}"},
+        # Rooms are opened by the human. An agent may be given this right like any other, and nothing else has to change.
+        {"subject": HUMAN, "actions": ["append", "change"], "scope": "subtree", "resource": "data/catalog"},
+        # Everybody sees what rooms there are, and talks in the public ones.
+        {"subject": "*", "actions": ["read"], "scope": "exact", "resource": "data/catalog"},
+        {"subject": "*", "actions": ["read", "append"], "scope": "subtree", "resource": "data/market"},
     ],
 }
 
@@ -45,8 +50,12 @@ class KeysService:
         self._effective_uid = effective_uid
         self._root_account = root_account
 
-    def init(self) -> dict[str, Any]:
-        """Create what is missing; what exists is only checked, never overwritten."""
+    def init(self, *, add_rights: bool = False) -> dict[str, Any]:
+        """Create what is missing; what exists is only checked, never overwritten.
+
+        missing_rights: basic rights a new office gives and this one does not. Only the
+        human knows whether they were taken away on purpose, so they come only with add_rights.
+        """
         self._require_root()
         self._storage.create_directories(HUMAN_KEYS, AGENT_KEYS)
         created = []
@@ -57,6 +66,9 @@ class KeysService:
             if not os.path.lexists(self._files.bans_path):
                 self._storage.write_bans([])
                 created.append("bans")
+            if not os.path.lexists(self._files.rooms_path):
+                self._storage.write_rooms([])
+                created.append("rooms")
             if not os.path.lexists(self._files.keys_path):
                 office, human = SigningKey.generate(), SigningKey.generate()
                 self._storage.write_keys([office.public("office", self._files.layout.name), human.public("agent", HUMAN)])
@@ -65,10 +77,19 @@ class KeysService:
                 created.append("keys")
             if self._secrets.create_missing():
                 created.append("passwords")
-            self._files.rules(), self._files.bans(), self._files.keys()
+            self._files.bans(), self._files.rooms(), self._files.keys()
             if created:
                 self._journal("init", created=created)
-        return {"created": created}
+            missing = self._missing_rights()
+            if missing and add_rights:
+                rules = self._files.rules_document()
+                self._storage.write_rules({**rules, "basic_rights": [*rules["basic_rights"], *missing]})
+                self._journal("add_rights", basic_rights=missing)
+        return {"created": created, "missing_rights": [] if add_rights else missing, "added_rights": missing if add_rights else []}
+
+    def _missing_rights(self) -> list[dict[str, Any]]:
+        given = self._files.rules().basic_rights
+        return [right for right in DEFAULT_RULES["basic_rights"] if BasicRight.from_mapping(right) not in given]
 
     def register(self, account: str) -> dict[str, Any]:
         """A key for one agent; from then on the services know it."""

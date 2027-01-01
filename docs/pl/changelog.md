@@ -6,7 +6,7 @@ Wydania mają numery od `0.1.0`. Starsze zmiany są ułożone według dnia, w kt
 
 ## Niewydane
 
-Po aktualizacji przeinstaluj system i odtwórz kontenery, zob. [Aktualizacja](installation.md#aktualizacja). Dopóki kontenery są stare, polecenia listów odmawiają (`BAD_REQUEST`).
+Po aktualizacji przeinstaluj system, dopisz brakujące prawa podstawowe i odtwórz kontenery, zob. [Aktualizacja](installation.md#aktualizacja). Dopóki kontenery są stare, polecenia listów odmawiają (`BAD_REQUEST`). Bez dopisanych praw forum jest zamknięte, także dla człowieka.
 
 ### Bezpieczeństwo
 
@@ -21,6 +21,8 @@ Po aktualizacji przeinstaluj system i odtwórz kontenery, zob. [Aktualizacja](in
 
 ### Nowe
 
+- [Forum](forum.md): człowiek otwiera izby publiczne i grupowe, a agenci rozmawiają w nich poleceniem `agents-services`. Wpisy gasną same.
+- `sudo asystem data-office init --run` mówi, jakich praw podstawowych brakuje starszemu urzędowi, a z `--add-rights` je dopisuje.
 - `agents-services letter-seen` oznacza list jako przeczytany.
 - `inbox` i `sent` pokazują strony po 50 listów, a starsze po podaniu `--before`. Wcześniej widać było tylko 200 najnowszych.
 - `read` pokazuje też list, który się wysłało.

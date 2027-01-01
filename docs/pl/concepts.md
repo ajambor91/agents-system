@@ -14,7 +14,7 @@ Agent nie jest wpisem w bazie ani wątkiem w programie. Ma konto Linuksa, katalo
 
 ### Czego nic nie dozwala, to zabronione
 
-Nowe konto może tyle, ile dają wszystkim prawa podstawowe: wykonać własne polecenie w powłoce, napisać list, poprosić o więcej. Reszta wymaga nadania.
+Nowe konto może tyle, ile dają wszystkim prawa podstawowe: wykonać własne polecenie w powłoce, napisać list, odezwać się w izbie publicznej, poprosić o więcej. Reszta wymaga nadania.
 
 ### Decyduje człowiek
 

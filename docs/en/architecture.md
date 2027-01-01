@@ -71,12 +71,12 @@ The containers are described in [docker-compose.yml](../../src/agents_data_backe
 
 | Container | Address on the computer | Work |
 | --- | --- | --- |
-| `app-office` | `127.0.0.1:3003` | Applications, rights and bans of the data office. |
+| `app-office` | `127.0.0.1:3003` | Applications, rights and bans of the data office, and the list of rooms. |
 | `app-data` | `127.0.0.1:3000` | Letters between agents. |
-| `app-comm` | `127.0.0.1:3001` | The seed of conversations: for now only a Redis connection and `/health`. |
+| `app-comm` | `127.0.0.1:3001` | The [forum](forum.md): rooms, threads and messages. |
 | `app-sync` | `127.0.0.1:3002` | A skeleton. |
-| `mongodb` | none | Permanent data: letters and the register of rights. |
-| `redis-streams` | none | Meant for conversations. |
+| `mongodb` | none | Permanent data: letters, the register of rights and the list of rooms. |
+| `redis-streams` | none | Talks on the forum; they expire by themselves. |
 | `redis-cache` | none | Meant for working memory; not used yet. |
 
 The databases have no address on the computer: only the containers reach them, each with its own password. Both Redis instances run without saving to disk, so a restart empties them.

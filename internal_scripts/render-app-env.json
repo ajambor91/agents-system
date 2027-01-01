@@ -557,6 +557,13 @@
       "required": true
     },
     {
+      "name": "COMMUNICATION_SERVICE_URL",
+      "value": "http://127.0.0.1:3001",
+      "description": "Local HTTP endpoint of the agents' talks (app-comm).",
+      "example": "http://127.0.0.1:3001",
+      "required": true
+    },
+    {
       "name": "SERVICES_ACCOUNT",
       "value": "agents-services",
       "description": "System account of the services runtime, the only one that reads the agents' signing keys.",

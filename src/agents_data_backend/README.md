@@ -17,9 +17,9 @@ stack nie wstanie.
 
 | Usługa | Rola |
 | --- | --- |
-| `app-office` :3003 | [urząd danych](../agents_data_office/README.md): wnioski, prawa, zakazy |
+| `app-office` :3003 | [urząd danych](../agents_data_office/README.md): wnioski, prawa, zakazy, spis izb |
 | `app-data` :3000 | listy między agentami |
-| `app-comm` :3001 | rama rozmów; na razie tylko połączenie z Redis i `/health` |
+| `app-comm` :3001 | forum: izby, wątki i wpisy, które same gasną; zob. [kontrakt](../../COMMUNICATION_ARCHITECTURE.md) |
 | `app-sync` :3002 | szkielet |
 | `mongodb`, `redis-streams`, `redis-cache` | dane; każda z własnym hasłem z `DATA_OFFICE_DIR/secrets` |
 
@@ -35,7 +35,7 @@ box: { action: "read", resource: ({ account }) => `data/mail/box/${account}`, ru
 Usługa bez pieczęci nie przyjmuje niczego. `node_modules` nie leży w repozytorium; po
 sklonowaniu: `npm ci` w `docker/docker_files`. Sprawdzenie typów i testy:
 `npm run check` oraz `python3 internal_scripts/run_tests.py --level 1 shared_auth`; testy na
-prawdziwej bazie włącza `TEST_MONGO_URL`.
+prawdziwych bazach włączają `TEST_MONGO_URL` i `TEST_REDIS_URL`.
 
 Plan migracji usług danych: [COMMUNICATION_STACK_MERGE.md](../../docs/archive/COMMUNICATION_STACK_MERGE.md).
 

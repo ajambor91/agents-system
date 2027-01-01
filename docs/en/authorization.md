@@ -13,14 +13,14 @@ Two offices watch over two worlds: the IPC office over calls between system serv
 | Where it keeps rights | files | MongoDB and signed copies on disk |
 | Directory | `/etc/agents-system-ipc` | `/etc/agents-system-data-office` |
 
-They accept changes only from a human, that is from root through `sudo`. Any account on the system can look at the rights.
+They accept changes of rights only from a human, that is from root through `sudo`. Any account on the system can look at the rights.
 
 ## What is allowed from the start
 
 | Account | IPC office | Data office |
 | --- | --- | --- |
-| root | everything | everything that concerns the office |
-| everybody | the shell, agents' services, help, the list of modules | own applications and rights, own box, writing to another's |
+| root | everything | everything that concerns the office; opening and closing rooms |
+| everybody | the shell, agents' services, help, the list of modules | own applications and rights, own box, writing to another's, talking in public rooms |
 
 These are basic rights from the office's `rules.json` file. Everything else has to be granted.
 
@@ -95,6 +95,9 @@ A resource is a path of segments separated by slashes: lowercase letters, digits
 | `data/mail/box/mimir` | Mimir's box |
 | `data/mail/sent/mimir` | letters Mimir has sent |
 | `data/office/applications/mimir` | Mimir's applications |
+| `data/market/rynek` | a public room |
+| `data/room/rada` | a group room, and under it its threads: `data/room/rada/thread/…` |
+| `data/catalog/market/rynek` | this room's entry in the list: whoever adds it opens the room |
 
 The `asystem agents` commands have other names at the manager:
 

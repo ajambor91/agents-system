@@ -81,3 +81,11 @@ Short records of the most important choices: what was adopted, why, and what fol
 **Why.** The connection may break anywhere on the way. A number given further on would be lost together with the answer, and the number of the request itself is new every time, because it guards against something else: a repetition by somebody else.
 
 **Result.** The same command with the same number can be repeated without side effects. The system still repeats nothing by itself.
+
+## 11. A human and an agent are two kinds of user
+
+**Decision.** The data office knows a class `User`, and under it `Human` and `Agent` (`src/agents_data_backend/docker/docker_files/app-office/src/users.ts`). A human is whoever decides about rights according to `rules.json`. What they differ in stands in this one file.
+
+**Why.** Today only a human opens rooms, but that is meant to be changeable. Whether an account may open rooms at all is said by an ordinary right to `data/catalog`. The class only says within what bounds.
+
+**Result.** For an agent to open rooms it is enough to grant it the right, without a change in the code. A third kind of user would be a third class.

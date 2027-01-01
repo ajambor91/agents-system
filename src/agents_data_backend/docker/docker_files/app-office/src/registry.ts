@@ -1,7 +1,7 @@
-/** The office's registry in MongoDB: the source of truth about rights, bans and applications. */
+/** The office's registry in MongoDB: the source of truth about rights, bans, applications and rooms. */
 
 import { MongoClient, type Collection, type Db } from "mongodb";
-import type { Ban } from "shared-auth";
+import type { Ban, Room } from "shared-auth";
 import { DatabaseLine, DURABLE } from "shared-service";
 import type { SignedApplication } from "./applications.ts";
 import type { Sealed } from "./signing-key.ts";
@@ -34,6 +34,9 @@ export interface Registry {
   bans(): Promise<Ban[]>;
   addBan(ban: Ban): Promise<void>;
   removeBan(banId: string): Promise<boolean>;
+  rooms(): Promise<Room[]>;
+  /** In place of the room that has this address, if there is one. */
+  saveRoom(room: Room): Promise<void>;
   appendJournal(entry: Record<string, unknown>): Promise<void>;
 }
 
@@ -112,6 +115,14 @@ export class MongoRegistry implements Registry {
 
   removeBan(banId: string): Promise<boolean> {
     return this.#line.change(async () => (await this.#collection("bans").deleteOne({ _id: { $eq: banId } })).deletedCount === 1);
+  }
+
+  rooms(): Promise<Room[]> {
+    return this.#line.ask(() => this.#collection("rooms").find({}, { projection: { _id: 0 } }).sort({ _id: 1 }).toArray());
+  }
+
+  saveRoom(room: Room): Promise<void> {
+    return this.#line.change(async () => void (await this.#collection("rooms").replaceOne({ _id: { $eq: room.place } }, { ...room }, { upsert: true })));
   }
 
   appendJournal(entry: Record<string, unknown>): Promise<void> {

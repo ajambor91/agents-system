@@ -60,6 +60,9 @@ class OfficeStorage:
     def write_bans(self, bans: list[dict[str, Any]]) -> None:
         self._write_document(self._files.bans_path, "bans", {"bans": bans})
 
+    def write_rooms(self, rooms: list[dict[str, Any]]) -> None:
+        self._write_document(self._files.rooms_path, "rooms", {"rooms": rooms})
+
     def write_signing_key(self, name: str, key: SigningKey, account: str, directory: str | None = None) -> None:
         """Readable only by the account whose process signs with it."""
         self._write(self._files.key_path(name, directory), key.to_text().encode("ascii"), PRIVATE_MODE, pwd.getpwnam(account).pw_uid)

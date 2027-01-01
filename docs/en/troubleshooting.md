@@ -84,6 +84,9 @@ sudo systemctl restart 'agents-system*'
 | `NOT_PUBLISHED` | The change of a right is saved and will take effect by itself. Do not repeat it. |
 | `UNKNOWN_OUTCOME` | It is not known whether the thing happened. Repeat a letter with the same `--message-id`. Before you repeat a change of rights, check them: `sudo asystem data-office list --show`. |
 | `BAD_REQUEST` | The system and the containers are of different versions: `sudo asystem agents_data_backend docker_up --run --recreate`. |
+| `COMMUNICATION_UNAVAILABLE` | The forum's Redis does not answer and nothing has happened. Look at `docker_status`. Letters keep working. |
+| `CAPACITY_EXCEEDED` | The forum's Redis is full and nothing was saved. Wait until old messages expire, or shorten a room's time. |
+| `NO_RIGHT` at `sudo asystem data-office room-open` | The office is older than the forum, see [An older office](forum.md#an-older-office). |
 | the account has no key | `sudo asystem data-office register --account NAME` |
 | `foreign` in `docker_status` | Somebody else's container, network or volume has the same name. Remove it yourself if it is not needed. |
 | `drifted` in `docker_status` | The definition or the code has changed: `sudo asystem agents_data_backend docker_up --run --recreate`. |

@@ -9,7 +9,7 @@ import unittest
 
 STACK = Path(__file__).resolve().parents[1] / "src/agents_data_backend/docker/docker_files"
 # Packages with tests; the least number that has to pass, so that a test left out is noticed.
-PACKAGES = {"shared-auth": 16, "shared-service": 11, "app-office": 25, "app-data": 12}
+PACKAGES = {"shared-auth": 19, "shared-service": 11, "app-office": 28, "app-data": 12, "app-comm": 18}
 
 
 def finish(process: subprocess.Popen[str]) -> str:

@@ -5,11 +5,14 @@ import logging
 from typing import Any
 
 from lib.authorization import ConfigurationInvalid, Refused
-from lib.office.commands import OfficeError, ban_line, days_flag, grant_line, list_flag, moment, one_line, still_banned_line, text_flag
+from lib.office.commands import (
+    OfficeError, ban_line, days_flag, grant_line, list_flag, moment, number_flag, one_line, room_line, still_banned_line, text_flag,
+)
 from lib.service_client import ServiceError, explain
 
 from .keys_service import KeysService
 from .rights_service import RightsService
+from .rooms_service import RoomsService
 
 LOGGER = logging.getLogger(__name__)
 STATES = {"OPEN": "czeka na decyzję", "APPROVED": "zatwierdzony, czeka na odbiór", "REJECTED": "odrzucony", "COLLECTED": "odebrany", "EXPIRED": "przeterminowany"}
@@ -17,11 +20,13 @@ STATES = {"OPEN": "czeka na decyzję", "APPROVED": "zatwierdzony, czeka na odbi�
 
 class AppService:
     # Only these methods are commands: the name comes from the caller.
-    COMMANDS = ("init", "register", "unregister", "rotate_keys", "applications", "approve", "reject", "grant", "revoke", "ban", "unban", "list", "check")
+    COMMANDS = ("init", "register", "unregister", "rotate_keys", "applications", "approve", "reject", "grant", "revoke", "ban", "unban", "list", "check",
+                "rooms", "room_open", "room_close")
 
-    def __init__(self, keys: KeysService, rights: RightsService) -> None:
+    def __init__(self, keys: KeysService, rights: RightsService, catalogue: RoomsService) -> None:
         self._keys = keys
         self._rights = rights
+        self._catalogue = catalogue
 
     def exec(self, method_name: str, flags: dict[str, Any] | None = None) -> dict[str, Any]:
         try:
@@ -40,8 +45,26 @@ class AppService:
             return {"status": False, "message": f"Nie udało się: {exc}"}
 
     def _init(self, flags: dict[str, Any]) -> tuple[str, Any]:
-        result = self._keys.init()
-        return ("Urząd usług założony." if result["created"] else "Urząd usług już jest, niczego nie zmieniam."), result
+        result = self._keys.init(add_rights=bool(flags.get("add_rights")))
+        lines = []
+        if "keys" in result["created"]:
+            lines.append("Urząd usług założony.")
+        elif result["created"]:
+            lines.append(f"Urząd usług już był; dołożone: {', '.join(result['created'])}.")
+        elif not result["added_rights"]:
+            lines.append("Urząd usług już jest, niczego nie zmieniam.")
+        if result["added_rights"]:
+            lines += ["Dopisane prawa podstawowe:", *map(self._basic_right_line, result["added_rights"]),
+                      "Zadziałają po ponownym uruchomieniu kontenerów: sudo asystem agents_data_backend docker_restart --run"]
+        if result["missing_rights"]:
+            lines += ["Nowy urząd daje też te prawa podstawowe, a ten nie:", *map(self._basic_right_line, result["missing_rights"]),
+                      "Jeśli mają tu być, dopisz je: sudo asystem data-office init --run --add-rights"]
+        return "\n".join(lines), result
+
+    @staticmethod
+    def _basic_right_line(right: dict[str, Any]) -> str:
+        who = "każde konto" if right["subject"] == "*" else right["subject"]
+        return f"  {who}  {','.join(right['actions'])} {right['resource']}{' i wszystko pod nim' if right['scope'] == 'subtree' else ''}"
 
     def _register(self, flags: dict[str, Any]) -> tuple[str, Any]:
         result = self._keys.register(text_flag(flags, "account"))
@@ -109,6 +132,18 @@ class AppService:
         if not result["allowed"]:
             return f"Nie wolno ({result['code']}): {result['reason']}", result
         return ("Wolno, na mocy " + (f"prawa {result['grant_id']}" if result["grant_id"] else "praw podstawowych")), result
+
+    def _rooms(self, flags: dict[str, Any]) -> tuple[str, Any]:
+        result = self._catalogue.list()
+        return "\n".join(f"{room_line(room)}  (otwarta przez: {room['openedBy']})" for room in result) or "Nie ma jeszcze żadnej izby.", result
+
+    def _room_open(self, flags: dict[str, Any]) -> tuple[str, Any]:
+        result = self._catalogue.open(text_flag(flags, "place"), purpose=text_flag(flags, "purpose"), hours=number_flag(flags, "hours", "ile godzin żyje wpis"))
+        return f"Izba otwarta: {room_line(result)}", result
+
+    def _room_close(self, flags: dict[str, Any]) -> tuple[str, Any]:
+        result = self._catalogue.close(text_flag(flags, "place"))
+        return f"Izba zamknięta dla nowych wpisów: {result['place']}", result
 
     @staticmethod
     def _actions(flags: dict[str, Any]) -> list[str]:

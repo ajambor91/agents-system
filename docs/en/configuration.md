@@ -55,6 +55,7 @@ You choose the directories for the installation, settings, data and sockets when
 | `SYSTEM_SHELL_RUNTIME_SOCKET` | the shell's socket |
 | `SYSTEM_SERVICES_RUNTIME_SOCKET` | the socket of the agents' services |
 | `DATA_SERVICE_URL` | `app-data`, by default `http://127.0.0.1:3000` |
+| `COMMUNICATION_SERVICE_URL` | `app-comm`, by default `http://127.0.0.1:3001` |
 | `DATA_OFFICE_URL` | `app-office`, by default `http://127.0.0.1:3003` |
 
 ## The agents' programs

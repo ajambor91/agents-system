@@ -1,7 +1,8 @@
 /**
- * Copies on disk of the rights and bans that stand, for every service to read:
+ * Copies on disk of the rights, bans and rooms that stand, for every service to read:
  *
  *   <registry>/bans.json
+ *   <registry>/rooms.json
  *   <registry>/grants/<account>/<number>.json
  *
  * They keep the services judging while the database is down. Files are replaced
@@ -11,7 +12,7 @@
 import { randomBytes } from "node:crypto";
 import { chmodSync, closeSync, existsSync, fchmodSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { Ban } from "shared-auth";
+import type { Ban, Room } from "shared-auth";
 import type { Sealed } from "./signing-key.ts";
 
 export interface GrantCopy {
@@ -27,11 +28,14 @@ export class DiskCopies {
     this.#directory = directory;
     makeDirectory(join(directory, "grants"));
     if (!existsSync(join(directory, "bans.json"))) this.#writeBans([]);
+    // An office founded before there were rooms has no such file.
+    if (!existsSync(join(directory, "rooms.json"))) this.#writeRooms([]);
   }
 
   /** Make the disk say exactly this. A new ban comes before a new right. */
-  replace(bans: readonly Ban[], grants: readonly GrantCopy[]): void {
+  replace(bans: readonly Ban[], rooms: readonly Room[], grants: readonly GrantCopy[]): void {
     this.#writeBans(bans);
+    this.#writeRooms(rooms);
     const wanted = new Set<string>();
     for (const { account, grantId, sealed } of grants) {
       const directory = join(this.#directory, "grants", account);
@@ -50,6 +54,10 @@ export class DiskCopies {
 
   #writeBans(bans: readonly Ban[]): void {
     write(join(this.#directory, "bans.json"), { schema_version: 1, kind: "data-bans", bans: bans.map((ban) => ({ ...ban, actions: [...ban.actions] })) });
+  }
+
+  #writeRooms(rooms: readonly Room[]): void {
+    write(join(this.#directory, "rooms.json"), { schema_version: 1, kind: "data-rooms", rooms });
   }
 }
 

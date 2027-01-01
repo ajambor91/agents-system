@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, test } from "node:test";
 import { MongoClient } from "mongodb";
-import { parseBan } from "shared-auth";
+import { parseBan, type Room } from "shared-auth";
 import type { SignedApplication } from "../src/applications.ts";
 import { MongoRegistry, type Registry, type StoredGrant } from "../src/registry.ts";
 import { Forwarder } from "../../shared-service/tests/forwarder.ts";
@@ -50,6 +50,12 @@ async function contract(registry: Registry): Promise<void> {
   assert.deepEqual(await registry.bans(), [ban]);
   assert.equal(await registry.removeBan("b-1"), true);
   assert.equal(await registry.removeBan("b-1"), false);
+
+  const room: Room = { place: "market/rynek", purpose: "Spotkania", retentionHours: 24, state: "open", openedBy: "root" };
+  await registry.saveRoom(room);
+  await registry.saveRoom({ ...room, place: "market/debata" });
+  await registry.saveRoom({ ...room, state: "closed" });
+  assert.deepEqual(await registry.rooms(), [{ ...room, place: "market/debata" }, { ...room, state: "closed" }]);
   await registry.appendJournal({ event: "x" });
 }
 

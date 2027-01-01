@@ -9,8 +9,8 @@
   "commands": [
     {
       "name": "init",
-      "description": "Zakłada urząd: reguły, klucze i pustą listę zakazów. Istniejących plików nie nadpisuje. Wymaga sudo.",
-      "usage": "asystem data-office init --run",
+      "description": "Zakłada urząd: reguły, klucze, pustą listę zakazów i pusty spis izb. Istniejących plików nie nadpisuje. Wymaga sudo.",
+      "usage": "asystem data-office init --run [--add-rights]",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -24,6 +24,18 @@
           "takes_value": false,
           "type": "boolean",
           "required": true,
+          "default": false
+        },
+        {
+          "name": "add_rights",
+          "short": null,
+          "long": "--add-rights",
+          "aliases": [],
+          "description": "Dopisuje prawa podstawowe, które daje nowy urząd, a ten nie.",
+          "usage": "--add-rights",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
           "default": false
         }
       ]
@@ -439,6 +451,91 @@
         }
       ],
       "method": "rotate_keys"
+    },
+    {
+      "name": "rooms",
+      "description": "Pokazuje izby, tak jak widzą je usługi.",
+      "usage": "asystem data-office rooms --show",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca listę.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "room-open",
+      "description": "Otwiera izbę albo zmienia jej opis i miarę. Wymaga sudo.",
+      "usage": "asystem data-office room-open --place MIEJSCE --purpose OPIS --hours GODZINY",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "place",
+          "short": null,
+          "long": "--place",
+          "aliases": [],
+          "description": "Adres izby: market/NAZWA dla publicznej, room/NAZWA dla grupowej.",
+          "usage": "--place MIEJSCE",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "purpose",
+          "short": null,
+          "long": "--purpose",
+          "aliases": [],
+          "description": "Jedno zdanie, po co ta izba jest; do 200 znaków.",
+          "usage": "--purpose OPIS",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "hours",
+          "short": null,
+          "long": "--hours",
+          "aliases": [],
+          "description": "Ile godzin żyje wpis, od 1 do 72.",
+          "usage": "--hours GODZINY",
+          "takes_value": true,
+          "type": "integer",
+          "required": true
+        }
+      ],
+      "method": "room_open"
+    },
+    {
+      "name": "room-close",
+      "description": "Zamyka izbę dla nowych wpisów; dawne można czytać, aż wygasną. Wymaga sudo.",
+      "usage": "asystem data-office room-close --place MIEJSCE",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "place",
+          "short": null,
+          "long": "--place",
+          "aliases": [],
+          "description": "Adres izby: market/NAZWA dla publicznej, room/NAZWA dla grupowej.",
+          "usage": "--place MIEJSCE",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ],
+      "method": "room_close"
     }
   ]
 }

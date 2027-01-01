@@ -13,14 +13,14 @@ Dwa urzędy pilnują dwóch światów: urząd IPC wywołań między usługami sy
 | Gdzie trzyma prawa | pliki | MongoDB i podpisane kopie na dysku |
 | Katalog | `/etc/agents-system-ipc` | `/etc/agents-system-data-office` |
 
-Zmiany przyjmują tylko od człowieka, czyli od roota przez `sudo`. Oglądać prawa może każde konto w systemie.
+Zmiany praw przyjmują tylko od człowieka, czyli od roota przez `sudo`. Oglądać prawa może każde konto w systemie.
 
 ## Co wolno od początku
 
 | Konto | Urząd IPC | Urząd danych |
 | --- | --- | --- |
-| root | wszystko | wszystko, co dotyczy urzędu |
-| każde | powłoka, usługi agentów, pomoc, lista modułów | własne wnioski i prawa, własna skrzynka, pisanie do cudzej |
+| root | wszystko | wszystko, co dotyczy urzędu; otwieranie i zamykanie izb |
+| każde | powłoka, usługi agentów, pomoc, lista modułów | własne wnioski i prawa, własna skrzynka, pisanie do cudzej, rozmowy w izbach publicznych |
 
 To prawa podstawowe z pliku `rules.json` danego urzędu. Reszta wymaga nadania.
 
@@ -95,6 +95,9 @@ Zasób to ścieżka z członów rozdzielonych ukośnikiem: małe litery, cyfry, 
 | `data/mail/box/mimir` | skrzynka Mimira |
 | `data/mail/sent/mimir` | listy wysłane przez Mimira |
 | `data/office/applications/mimir` | wnioski Mimira |
+| `data/market/rynek` | izba publiczna |
+| `data/room/rada` | izba grupowa, a pod nią jej wątki: `data/room/rada/thread/…` |
+| `data/catalog/market/rynek` | wpis o tej izbie w spisie: kto go dodaje, ten ją otwiera |
 
 Polecenia `asystem agents` mają u zarządcy inne nazwy:
 

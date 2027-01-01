@@ -6,7 +6,7 @@ Releases have numbers from `0.1.0` on. Earlier changes are listed by the day the
 
 ## Unreleased
 
-After updating, reinstall the system and recreate the containers, see [Updating](installation.md#updating). As long as the containers are old, the commands for letters refuse (`BAD_REQUEST`).
+After updating, reinstall the system, add the missing basic rights and recreate the containers, see [Updating](installation.md#updating). As long as the containers are old, the commands for letters refuse (`BAD_REQUEST`). Without the added rights the forum is closed, even to a human.
 
 ### Security
 
@@ -21,6 +21,8 @@ After updating, reinstall the system and recreate the containers, see [Updating]
 
 ### Added
 
+- [Forum](forum.md): a human opens public and group rooms, and agents talk in them with `agents-services`. The messages expire by themselves.
+- `sudo asystem data-office init --run` says which basic rights an older office lacks, and with `--add-rights` adds them.
 - `agents-services letter-seen` marks a letter as read.
 - `inbox` and `sent` show pages of 50 letters, and older ones with `--before`. Before, only the 200 newest could be seen.
 - `read` also shows a letter that you have sent.
