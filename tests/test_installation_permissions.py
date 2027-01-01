@@ -39,15 +39,19 @@ class InstallationPermissionsTests(unittest.TestCase):
             InstallationRollback()._reverse(journal, {'kind':'path_permissions', **mutation})
         self.assertEqual(path.stat().st_mode & 0o7777, 0o750)
 
-    def test_all_application_files_have_group_access(self):
+    def test_the_group_changes_a_dev_clone_and_only_reads_what_root_runs(self):
         plain, executable = self.root/'data.json', self.root/'command.sh'
         plain.write_text('{}')
         executable.write_text('#!/bin/bash\n')
         executable.chmod(0o700)
-        self.installer._set_ownership(self.root, os.getuid(), self.gid, 'system')
-        self.assertEqual(self.root.stat().st_mode & 0o7777, 0o2770)
-        self.assertEqual(plain.stat().st_mode & 0o777, 0o660)
-        self.assertEqual(executable.stat().st_mode & 0o777, 0o770)
+        for mode, expected in (('dev', [0o2770, 0o660, 0o770]), ('system', [0o2750, 0o640, 0o750])):
+            self.installer._set_ownership(self.root, os.getuid(), self.gid, mode)
+            self.assertEqual([path.stat().st_mode & 0o7777 for path in (self.root, plain, executable)], expected)
+
+    def test_root_owns_the_code_it_runs(self):
+        with patch('install.src.installer.os.geteuid', return_value=0):
+            self.assertEqual(self.installer._application_access('system', 980).owner, 0)
+            self.assertEqual(self.installer._application_access('dev', 980).owner, 980)
 
     def test_invoker_added_to_user_system_group_once_and_journaled(self):
         configuration = SimpleNamespace(invoker=SimpleNamespace(name='caller', gid=123), user_system='selected-user')

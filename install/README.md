@@ -194,6 +194,14 @@ potem agentów z `agents/NAME`, jako użytkownik wywołujący przez `asystem`.
 Instalator przygotowuje `APP_DATA_DIR` i `APP_RUNTIME_DIR`; aplikacja nie
 przygotowuje katalogu danych podczas listowania. Katalogi współdzielone mają
 tryb `2770` (dziedziczenie grupy), pliki `0660`, a pliki wykonywalne `0770`.
+
+W trybie system kod (`APP_DIR`) i ustawienia (`APP_CONFIG_DIR`) należą do roota, a
+grupa może je tylko czytać: katalogi `2750`, pliki `0640`, wykonywalne `0750`. Usługi
+działające jako root uruchamiają ten kod i słuchają tych ustawień, więc kto mógłby je
+zmienić, byłby rootem. Zmienia się je przez `sudo asystem-reconfigure` i
+`sudo asystem-reinstall`; obie operacje przywracają też właściciela i prawa. W trybie
+dev kod i ustawienia pozostają zapisywalne dla właściciela i grupy.
+
 Grupa dostępu ma nazwę rozwiązanego `USER_SYSTEM`, również gdy pierwotna grupa
 konta `USER_GROUP` ma inną nazwę. Konto aplikacji należy do grupy dostępu.
 

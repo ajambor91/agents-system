@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, NamedTuple
 
 from .errors import InstallationError
 from .journal import InstallJournal
@@ -46,6 +46,7 @@ from .consts import  (
     HELP_MANIFEST_FILES,
     RUNTIME_UNITS, RUNTIME_UNIT_TEMPLATES, RUNTIME_UNIT_SOCKETS, SERVICE_READY_SECONDS,
     APPLICATION_DIRECTORY_MODE, APPLICATION_FILE_MODE, APPLICATION_EXECUTABLE_MODE,
+    PROTECTED_DIRECTORY_MODE, PROTECTED_FILE_MODE, PROTECTED_EXECUTABLE_MODE,
 )
 
 
@@ -58,6 +59,13 @@ def answers(path: Path) -> bool:
         except OSError:
             return False
     return True
+
+
+class Access(NamedTuple):
+    owner: int
+    directory: int
+    file: int
+    executable: int
 
 
 class Installer(InstallerParent):
@@ -884,8 +892,9 @@ class Installer(InstallerParent):
             # A plain dev install points at the current checkout. Publishing a
             # command must not mutate files owned by the developer.
             if configuration.mode == "system" or configuration.clone_repo:
-                os.chmod(source, 0o770)
-                os.chown(source, owner_id, group_id)
+                access = self._application_access(configuration.mode, owner_id)
+                os.chmod(source, access.executable)
+                os.chown(source, access.owner, group_id)
             target = configuration.commands_dir / name
 
             def write_link(target: Path = target, source: Path = source) -> None:
@@ -977,10 +986,7 @@ class Installer(InstallerParent):
         self._replace(package_unit, journal, lambda: atomic_copy(rendered, package_unit, mode=0o640))
         account = pwd.getpwnam(configuration.user_system)
         group = grp.getgrnam(configuration.user_system)
-        package_unit.parent.chmod(APPLICATION_DIRECTORY_MODE)
-        os.chown(package_unit.parent, account.pw_uid, group.gr_gid)
-        os.chown(package_unit, account.pw_uid, group.gr_gid)
-        package_unit.chmod(APPLICATION_FILE_MODE)
+        self._set_ownership(package_unit.parent, account.pw_uid, group.gr_gid, configuration.mode)
         unit_path = self.unit_root / unit_name
         self._replace(
             unit_path,
@@ -1040,7 +1046,8 @@ class Installer(InstallerParent):
         content = f"ABSOLUTE_CONFIG_PATH={configured_path}\n"
 
         def write_env() -> None:
-            atomic_text(target, content, mode=APPLICATION_FILE_MODE, owner=(owner_id, group_id))
+            access = self._application_access(configuration.mode, owner_id)
+            atomic_text(target, content, mode=access.file, owner=(access.owner, group_id))
 
         self._replace(target, journal, write_env)
         return target
@@ -1058,21 +1065,30 @@ class Installer(InstallerParent):
         self._set_ownership(root, uid, gid, configuration.mode)
         journal.applied(index)
 
+    @staticmethod
+    def _application_access(mode: str, uid: int) -> Access:
+        """In the system mode root runs the code and obeys the settings: whoever could change them would be root."""
+        if mode == "system":
+            # Production always runs as root; tests fake effective_uid only.
+            return Access(0 if os.geteuid() == 0 else uid, PROTECTED_DIRECTORY_MODE, PROTECTED_FILE_MODE, PROTECTED_EXECUTABLE_MODE)
+        return Access(uid, APPLICATION_DIRECTORY_MODE, APPLICATION_FILE_MODE, APPLICATION_EXECUTABLE_MODE)
+
     def _set_ownership(self, root: Path, uid: int, gid: int, mode: str) -> None:
         if not root.exists():
             return
+        access = self._application_access(mode, uid)
         for path in [root, *root.rglob("*")]:
             if path.is_symlink():
-                os.lchown(path, uid, gid)
+                os.lchown(path, access.owner, gid)
                 continue
             current = path.stat().st_mode
-            os.chown(path, uid, gid)
+            os.chown(path, access.owner, gid)
             if path.is_dir():
-                path.chmod(APPLICATION_DIRECTORY_MODE)
+                path.chmod(access.directory)
             elif current & stat.S_IXUSR:
-                path.chmod(APPLICATION_EXECUTABLE_MODE)
+                path.chmod(access.executable)
             else:
-                path.chmod(APPLICATION_FILE_MODE)
+                path.chmod(access.file)
 
     def _verify(self, configuration: InstallConfiguration) -> dict[str, Any]:
         if configuration.mode == "dev" and not configuration.clone_repo:

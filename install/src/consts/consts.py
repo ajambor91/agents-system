@@ -81,3 +81,8 @@ LIFECYCLE_HOST_COMMANDS = {
 APPLICATION_DIRECTORY_MODE = 0o2770
 APPLICATION_FILE_MODE = 0o660
 APPLICATION_EXECUTABLE_MODE = 0o770
+# Code and settings of the system mode: root runs them, so the group only reads. The setgid bit
+# keeps that group on files written there later.
+PROTECTED_DIRECTORY_MODE = 0o2750
+PROTECTED_FILE_MODE = 0o640
+PROTECTED_EXECUTABLE_MODE = 0o750

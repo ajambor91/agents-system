@@ -347,7 +347,7 @@
     {
       "order": 16,
       "id": "verify",
-      "description": "Verify installed resources, command links and optional service, then add the invoker to the USER_SYSTEM group as the final installation action. Shared directories use 2770, files 0660 and executables 0770."
+      "description": "Verify installed resources, command links and optional service, then add the invoker to the USER_SYSTEM group as the final installation action. Shared directories use 2770, files 0660 and executables 0770. In system mode root owns the code and the settings and the group only reads them: 2750, 0640 and 0750."
     },
     {
       "order": 17,

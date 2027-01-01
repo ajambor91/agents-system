@@ -54,6 +54,8 @@ class Reconfigure(InstallerParent):
             self.installer._quiesce_service(configuration, journal)
             self.installer._render_resources(configuration, journal, environment_document=document)
             self.installer._generate_configuration(configuration, journal)
+            if configuration.mode == 'system' or configuration.clone_repo:
+                self.installer._set_ownership(configuration.install_dir, account.pw_uid, group.gr_gid, configuration.mode)
             self.installer._set_ownership(configuration.config_dir, account.pw_uid, group.gr_gid, configuration.mode)
             if configuration.mode == 'system':
                 self.installer._install_runtime_directories(configuration, journal)

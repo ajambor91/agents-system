@@ -300,6 +300,21 @@ class LifecycleTests(InstalledCase):
         self.assertIn(['systemctl', 'enable', '--now', 'agents-system-manager.service'], self.calls)
         self.assertIn(['systemctl', 'enable', '--now', 'agents-system.service'], self.calls)
 
+    def test_only_the_owner_can_write_what_root_runs_also_after_every_operation(self):
+        def writable_or_unreadable():
+            return [str(path) for root in (self.config.install_dir, self.config.config_dir) for path in (root, *root.rglob('*'))
+                    if not path.is_symlink() and (path.stat().st_mode & 0o027 or not path.stat().st_mode & 0o040)]
+
+        self.assertEqual(writable_or_unreadable(), [])
+        # A strict umask of the administrator must not lock the services out either.
+        self.addCleanup(os.umask, os.umask(0o077))
+        path = self.new_environment(MAX_MESSAGE_BYTES_BASE='2048')
+        Reconfigure(installer=self.installer).execute(self.arguments(InstallerMode.RECONFIGURE, '--envs', str(path)))
+        self.assertEqual(writable_or_unreadable(), [])
+        with patch.object(self.installer, '_prepare_account', return_value=(os.getuid(), os.getgid())):
+            Reinstaller(installer=self.installer).execute(self.arguments(InstallerMode.REINSTALL))
+        self.assertEqual(writable_or_unreadable(), [])
+
     def test_invalid_env_is_rejected_before_journal_or_service_access(self):
         path = self.new_environment(MAX_MESSAGE_BYTES_BASE='zero')
         before = len(self.calls)
