@@ -185,6 +185,43 @@ class RuntimeTests(unittest.TestCase):
             other.run()
 
 
+class DeadSocketTests(unittest.TestCase):
+    """A killed process leaves its socket; systemd starts the next one."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.path = Path(temporary.name, "runtime.sock")
+        self.started = threading.Event()
+        self.runtime = Runtime.for_application(Application(), RuntimeSettings(self.path), on_started=self.started.set)
+
+    def test_the_socket_of_a_dead_process_is_replaced(self) -> None:
+        with socket.socket(socket.AF_UNIX) as dead:
+            dead.bind(str(self.path))
+            dead.listen()
+        self.assertTrue(stat.S_ISSOCK(self.path.lstat().st_mode))
+        thread = threading.Thread(target=self.runtime.run)
+        with self.assertLogs("lib.runtime.runtime", "WARNING") as logs:
+            thread.start()
+            self.assertTrue(self.started.wait(5))
+        self.assertIn(f"Deleting the socket of a dead runtime: socket={self.path}", logs.output[-1])
+        with socket.socket(socket.AF_UNIX) as client:
+            client.connect(str(self.path))
+        self.runtime.stop()
+        thread.join(5)
+        self.assertFalse(self.path.exists())
+
+    def test_anything_that_is_not_a_dead_socket_stays(self) -> None:
+        target = self.path.with_name("target")
+        target.write_text("kept")
+        for make in (lambda: self.path.write_text("file"), lambda: self.path.symlink_to(target), lambda: self.path.symlink_to("missing")):
+            make()
+            with self.subTest(path=self.path.lstat()), self.assertRaises(FileExistsError):
+                self.runtime.run()
+            self.path.unlink()
+        self.assertEqual(target.read_text(), "kept")
+
+
 class RuntimeSettingsTests(unittest.TestCase):
     def test_from_configuration(self) -> None:
         class Configuration:

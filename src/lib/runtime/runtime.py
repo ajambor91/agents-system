@@ -6,9 +6,11 @@ import grp
 import logging
 import os
 import signal
+import socket
 import stat
 import threading
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from .abstract import AbstractRuntimeDispatcher, AbstractRuntimeGate
@@ -95,10 +97,14 @@ class Runtime:
 
             socket_path.parent.mkdir(parents=True, exist_ok=True)
 
-            if socket_path.exists():
-                raise FileExistsError(
-                    f"Socket path already exists: {socket_path}. Check whether another runtime is running."
-                )
+            if socket_path.exists() or socket_path.is_symlink():
+                if not self._left_by_a_dead_process(socket_path):
+                    raise FileExistsError(
+                        f"Socket path already exists: {socket_path}. Check whether another runtime is running."
+                    )
+                # A killed process cannot delete its socket; without this it would never start again.
+                LOGGER.warning("Deleting the socket of a dead runtime: socket=%s", socket_path)
+                socket_path.unlink()
 
             self._server = RuntimeServer(str(socket_path), self, self._settings.max_message_bytes)
             if self._settings.socket_group is not None:
@@ -140,6 +146,21 @@ class Runtime:
             LOGGER.info("Runtime stopped: socket=%s", socket_path)
             for signum, previous in old_handlers.items():
                 signal.signal(signum, previous)
+
+    @staticmethod
+    def _left_by_a_dead_process(path: Path) -> bool:
+        """Only a refused connection proves that nobody listens there."""
+        if not stat.S_ISSOCK(path.lstat().st_mode):
+            return False
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(1)
+            try:
+                client.connect(str(path))
+            except ConnectionRefusedError:
+                return True
+            except OSError:
+                return False
+        return False
 
     def stop(self) -> None:
         LOGGER.info("Stopping runtime: socket=%s", self._settings.socket_path)
