@@ -1,7 +1,6 @@
 /** Announcements for everybody. They last; a withdrawn one stays in the book with its date. */
 
-import type { Collection } from "mongodb";
-import { isDuplicate, olderThan, type Mongo } from "./mongo.ts";
+import { isDuplicate, olderThan, type Collection, type Mongo } from "shared-mongo";
 
 /** What a list shows; the text comes only with the announcement itself. */
 export interface AnnouncementHead {
@@ -42,7 +41,7 @@ export class MongoAnnouncements implements Announcements {
   }
 
   add({ id, ...content }: Omit<Announcement, "withdrawnAt" | "seenByMe">): Promise<Announcement> {
-    return this.#mongo.line.change(async () => {
+    return this.#mongo.change(async () => {
       const announcement = { _id: id, ...content, withdrawnAt: null, seenBy: [content.author] };
       try {
         await this.#announcements.insertOne(announcement);
@@ -55,7 +54,7 @@ export class MongoAnnouncements implements Announcements {
   }
 
   list(account: string, onlyUnseen: boolean, limit: number, last?: AnnouncementHead): Promise<AnnouncementHead[]> {
-    return this.#mongo.line.ask(async () => {
+    return this.#mongo.ask(async () => {
       const waiting = onlyUnseen ? { withdrawnAt: null, seenBy: { $ne: account } } : {};
       const found = await this.#announcements.find({ ...waiting, ...olderThan("at", last) }, { projection: { ...HEAD, ...seenBy(account) } })
         .sort({ at: -1, _id: -1 }).limit(limit).toArray();
@@ -64,18 +63,18 @@ export class MongoAnnouncements implements Announcements {
   }
 
   find(account: string, id: string): Promise<Announcement | null> {
-    return this.#mongo.line.ask(async () => {
+    return this.#mongo.ask(async () => {
       const found = await this.#announcements.findOne({ _id: { $eq: id } }, { projection: { ...HEAD, text: 1, ...seenBy(account) } });
       return found === null ? null : fromStore(found);
     });
   }
 
   markSeen(account: string, id: string): Promise<boolean> {
-    return this.#mongo.line.ask(async () => (await this.#announcements.updateOne({ _id: { $eq: id } }, { $addToSet: { seenBy: account } })).matchedCount === 1);
+    return this.#mongo.ask(async () => (await this.#announcements.updateOne({ _id: { $eq: id } }, { $addToSet: { seenBy: account } })).matchedCount === 1);
   }
 
   withdraw(id: string, at: number): Promise<boolean> {
-    return this.#mongo.line.ask(async () =>
+    return this.#mongo.ask(async () =>
       (await this.#announcements.updateOne({ _id: { $eq: id } }, [{ $set: { withdrawnAt: { $ifNull: ["$withdrawnAt", at] } } }])).matchedCount === 1);
   }
 }

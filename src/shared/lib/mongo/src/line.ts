@@ -1,17 +1,10 @@
-import { OperationError } from "./errors.ts";
+import { OperationError } from "shared-service";
 
-// By name, so that services without a database need no driver.
+// By name: not all of them are exported by the driver.
 /** The question never left, so nothing has happened. */
 const NOT_SENT = new Set(["MongoServerSelectionError", "MongoNotConnectedError", "MongoTopologyClosedError", "MongoPoolClearedError"]);
 /** The line broke; the database may have done what it was asked. */
 const BROKEN = new Set(["MongoNetworkError", "MongoNetworkTimeoutError", "PoolClearedOnNetworkError"]);
-
-/**
- * For every MongoClient: a change is confirmed only when it is in the journal on the
- * disk. By default MongoDB confirms up to 0.1 s earlier, and one that dies in that
- * moment forgets what it has confirmed: a revoked right would come back.
- */
-export const DURABLE = { w: 1, journal: true } as const;
 
 /** Questions to the database; when it is silent the caller gets DATABASE_UNAVAILABLE instead of a fault. */
 export class DatabaseLine {

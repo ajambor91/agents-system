@@ -1,0 +1,22 @@
+{
+  "name": "shared-redis",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node --conditions=development --test \"tests/*.test.ts\""
+  },
+  "dependencies": {
+    "redis": "^4.6.10",
+    "shared-service": "1.0.0"
+  }
+}

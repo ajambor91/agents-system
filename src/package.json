@@ -5,6 +5,8 @@
   "workspaces": [
     "shared/lib/auth",
     "shared/lib/service",
+    "shared/lib/mongo",
+    "shared/lib/redis",
     "app-office",
     "app-data",
     "app-comm",

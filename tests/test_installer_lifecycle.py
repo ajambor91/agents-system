@@ -425,7 +425,7 @@ class LifecycleTests(InstalledCase):
         checkout.mkdir()
         for directory in ('src', 'resources', 'internal_scripts', 'host_scripts', 'install'):
             shutil.copytree(ROOT / directory, checkout / directory,
-                            ignore=shutil.ignore_patterns('__pycache__', '*.egg-info', 'build'))
+                            ignore=shutil.ignore_patterns('__pycache__', '*.egg-info', 'build', 'node_modules'))
         shutil.copy2(ROOT / 'VERSION', checkout)
         installer = Installer(checkout, environment={}, effective_uid=0, unit_root=self.units)
         arguments = install_parser().parse_args([

@@ -1,17 +1,13 @@
-/** MongoRegistry over a real server (TEST_MONGO_URL), and without any. */
+/** The registry over a real MongoDB (TEST_MONGO_URL), and in memory. */
 
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
-import { after, test } from "node:test";
-import { MongoClient } from "mongodb";
+import { test } from "node:test";
 import { parseBan, type Room } from "shared-auth";
 import type { SignedApplication } from "../src/applications.ts";
 import { MongoRegistry, type Registry, type StoredGrant } from "../src/registry.ts";
-import { Forwarder } from "../../shared/lib/service/tests/forwarder.ts";
+import { disposableMongo, needsMongo } from "../../shared/lib/mongo/tests/disposable.ts";
 import { MemoryRegistry } from "./memory-registry.ts";
 
-const url = process.env.TEST_MONGO_URL;
-const name = `office_test_${randomBytes(4).toString("hex")}`;
 const sealed = { kid: "k", payload: "p", signature: "s" };
 const grant: StoredGrant = { grantId: "g-1", account: "mimir", sealed, expiresAt: 100, revokedAt: null };
 const application = { id: "w-1", account: "mimir", createdAt: 1, state: "OPEN" } as unknown as SignedApplication;
@@ -61,21 +57,9 @@ async function contract(registry: Registry): Promise<void> {
 
 test("the registry in memory keeps the contract", () => contract(new MemoryRegistry()));
 
-test("the registry in MongoDB keeps the contract", { skip: url === undefined && "no TEST_MONGO_URL" }, async () => {
-  const address = new URL(url!);
-  address.pathname = `/${name}`;
-  const door = new Forwarder(address);
-  await door.open();
-  const direct = address.href;
-  address.host = `127.0.0.1:${door.port}`;
-  const registry = new MongoRegistry(address.href);
-  after(async () => {
-    await registry.close(); // also after a failure: an open connection would keep the process alive
-    await door.shut();
-    const client = await new MongoClient(direct).connect();
-    await client.db().dropDatabase();
-    await client.close();
-  });
+test("the registry in MongoDB keeps the contract", needsMongo, async (context) => {
+  const { mongo, door } = await disposableMongo(context);
+  const registry = new MongoRegistry(mongo);
   await contract(registry);
   door.assertDurable();
 
@@ -87,29 +71,4 @@ test("the registry in MongoDB keeps the contract", { skip: url === undefined && 
   door.loseAnswerTo = undefined;
   assert.ok((await registry.standingGrants(1)).some((item) => item.grantId === "g-lost"));
   assert.ok((await registry.bans()).some((item) => item.banId === "b-lost"));
-});
-
-test("a database that was away is heard again, also when it was away at the start", { skip: url === undefined && "no TEST_MONGO_URL" }, async () => {
-  const address = new URL(url!);
-  const door = new Forwarder(address);
-  await door.open();
-  await door.shut();
-  address.host = `127.0.0.1:${door.port}`;
-  const registry = new MongoRegistry(address.href);
-  after(() => Promise.all([registry.close(), door.shut()]));
-  for (let time = 0; time < 2; time += 1) {
-    await assert.rejects(registry.bans(), { code: "DATABASE_UNAVAILABLE" });
-    assert.equal(registry.isAnswering, false);
-    await door.open();
-    await registry.bans();
-    assert.equal(registry.isAnswering, true);
-    await door.shut();
-  }
-});
-
-test("a server that is not there is reported, not waited for", async () => {
-  const registry = new MongoRegistry("mongodb://127.0.0.1:1/office");
-  await assert.rejects(registry.isFounded(), { code: "DATABASE_UNAVAILABLE" });
-  assert.equal(registry.isAnswering, false);
-  await registry.close();
 });

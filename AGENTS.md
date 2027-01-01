@@ -150,7 +150,7 @@ Pozostałe stałe katalogi aplikacji to:
 - `src/agents_data_backend/` — zarządca stacka Dockera; w `docker/docker_files/` stoi plik
   compose i ustawienia MongoDB,
 - `src/app-office/`, `src/app-data/`, `src/app-comm/`, `src/app-sync/` — usługi danych
-  w TypeScripcie, a w `src/shared/lib/` ich biblioteki (`auth`, `service`). Razem są
+  w TypeScripcie, a w `src/shared/lib/` ich biblioteki (`auth`, `service`, `mongo`, `redis`). Razem są
   jednym obszarem roboczym npm z plikiem `src/package.json`. Kontekstem obrazów jest całe `src/`,
   ale `src/.dockerignore` wpuszcza do nich tylko te pakiety,
 - `src/agents_shell/` — wspólna powłoka w osobnym root runtime

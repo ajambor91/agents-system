@@ -1,21 +1,17 @@
 /** Announcements over a real MongoDB (TEST_MONGO_URL), in memory, and behind the gate over real HTTP. */
 
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { MongoClient } from "mongodb";
 import { Gate } from "shared-auth";
 import { createService } from "shared-service";
 import { OfficeFixture } from "../../shared/lib/auth/tests/office-fixture.ts";
-import { Forwarder } from "../../shared/lib/service/tests/forwarder.ts";
+import { disposableMongo, needsMongo } from "../../shared/lib/mongo/tests/disposable.ts";
 import { MongoAnnouncements, type AnnouncementHead, type Announcements } from "../src/announcements.ts";
 import { operations, schema } from "../src/api.ts";
-import { Mongo } from "../src/mongo.ts";
 import { MemoryAnnouncements } from "./memory-announcements.ts";
 import { MemoryLetters } from "./memory-letters.ts";
 
-const url = process.env.TEST_MONGO_URL;
 const notice = { id: "root:1", author: "root", at: 10, title: "Przerwa", text: "Jutro\nnic nie działa" };
 
 async function contract(announcements: Announcements): Promise<void> {
@@ -56,22 +52,9 @@ async function contract(announcements: Announcements): Promise<void> {
 
 test("announcements in memory keep the contract", () => contract(new MemoryAnnouncements()));
 
-test("announcements in MongoDB keep the contract", { skip: url === undefined && "no TEST_MONGO_URL" }, async (context) => {
-  const address = new URL(url!);
-  address.pathname = `/announcements_test_${randomBytes(4).toString("hex")}`;
-  const door = new Forwarder(address);
-  await door.open();
-  const direct = address.href;
-  address.host = `127.0.0.1:${door.port}`;
-  const mongo = new Mongo(address.href);
+test("announcements in MongoDB keep the contract", needsMongo, async (context) => {
+  const { mongo, door } = await disposableMongo(context);
   const announcements = new MongoAnnouncements(mongo);
-  context.after(async () => {
-    await mongo.close();
-    await door.shut();
-    const client = await new MongoClient(direct).connect();
-    await client.db().dropDatabase();
-    await client.close();
-  });
   await mongo.check();
   await contract(announcements);
   door.assertDurable();

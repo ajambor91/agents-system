@@ -9,7 +9,9 @@
     "types": ["node"],
     "paths": {
       "shared-auth": ["./shared/lib/auth/src/index.ts"],
-      "shared-service": ["./shared/lib/service/src/index.ts"]
+      "shared-service": ["./shared/lib/service/src/index.ts"],
+      "shared-mongo": ["./shared/lib/mongo/src/index.ts"],
+      "shared-redis": ["./shared/lib/redis/src/index.ts"]
     }
   },
   "include": ["shared/lib/*/src/**/*", "app-*/src/**/*", "shared/lib/*/tests/**/*", "app-*/tests/**/*"]

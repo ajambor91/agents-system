@@ -21,8 +21,7 @@
  */
 
 import { createHash, randomBytes } from "node:crypto";
-import { createClient } from "redis";
-import { RedisLine } from "./redis-line.ts";
+import type { Redis } from "shared-redis";
 import { EDIT, LABEL, MARK_SEEN, POST, REFER, SUMMARIZE } from "./scripts.ts";
 import {
   compareMessages, MAX_BYTES_A_DAY, MAX_REFERENCES, MAX_WRITES_A_MINUTE, TALK_RETENTION_MS, talkOf, timeOf, type Change, type Edited, type Label, type Message,
@@ -37,39 +36,16 @@ type Fields = Record<string, string>;
 type Answer = [outcome: string, ...details: unknown[]];
 
 export class RedisThreads implements Threads {
-  readonly #client: ReturnType<typeof createClient>;
-  readonly #line = new RedisLine();
+  readonly #redis: Redis;
+  readonly #client: Redis["client"];
 
-  /** Connects by itself, and again whenever the line breaks. Nothing waits for it: until then every question is refused. */
-  constructor(url: string) {
-    this.#client = createClient({ url, disableOfflineQueue: true });
-    let isSilent = false;
-    this.#client.on("ready", () => {
-      isSilent = false;
-      this.check().catch(() => undefined); // so that health knows at once, not at the next regular check
-    });
-    this.#client.on("error", (error: Error) => {
-      if (!isSilent) console.error(`[app-comm] Redis does not answer: ${error.message}`);
-      isSilent = true;
-    });
-    void this.#client.connect().catch(() => undefined);
-  }
-
-  get isAnswering(): boolean {
-    return this.#line.isAnswering;
-  }
-
-  /** One small question, so that health tells the truth before anybody says anything. */
-  check(): Promise<void> {
-    return this.#line.ask(async () => void (await this.#client.ping()));
-  }
-
-  async close(): Promise<void> {
-    if (this.#client.isOpen) await this.#client.disconnect();
+  constructor(redis: Redis) {
+    this.#redis = redis;
+    this.#client = redis.client;
   }
 
   list(place: Place, order: Order, limit: number, before?: ThreadMark): Promise<Thread[]> {
-    return this.#line.ask(async () => {
+    return this.#redis.ask(async () => {
       const cut = await this.#cut(place);
       const key = `${prefix(place)}${order === "ACTIVITY" ? "active" : "priority"}`;
       // By activity the expired ones lie all at the end; by importance they lie among the others.
@@ -91,14 +67,14 @@ export class RedisThreads implements Threads {
   }
 
   find(place: Place, thread: string): Promise<Thread | null> {
-    return this.#line.ask(async () => {
+    return this.#redis.ask(async () => {
       const [cut, fields] = await Promise.all([this.#cut(place), this.#client.hGetAll(keysOf(place, thread).meta)]);
       return threadOf(thread, fields, cut);
     });
   }
 
   summary(place: Place, thread: string): Promise<Summary | null> {
-    return this.#line.ask(async () => {
+    return this.#redis.ask(async () => {
       const [cut, fields] = await Promise.all([this.#cut(place), this.#client.hGetAll(keysOf(place, thread).summary)]);
       const { text, editor, fromId, throughId, updatedAt } = fields as Fields;
       return fromId === undefined || timeOf(fromId) <= cut ? null : { text: text!, editor: editor!, fromId, throughId: throughId!, updatedAt: Number(updatedAt) };
@@ -106,7 +82,7 @@ export class RedisThreads implements Threads {
   }
 
   messages(place: Place, thread: string, limit: number, after?: string): Promise<Message[]> {
-    return this.#line.ask(async () => {
+    return this.#redis.ask(async () => {
       const cut = await this.#cut(place);
       const start = after === undefined || timeOf(after) <= cut ? `${cut + 1}-0` : `(${after}`;
       return (await this.#client.xRange(keysOf(place, thread).messages, start, "+", { COUNT: limit })).map(messageOf);
@@ -114,7 +90,7 @@ export class RedisThreads implements Threads {
   }
 
   unseenMessages(place: Place, thread: string, account: string, limit: number, after?: string): Promise<Message[]> {
-    return this.#line.ask(async () => {
+    return this.#redis.ask(async () => {
       const keys = keysOf(place, thread);
       const [cut, unseen] = await Promise.all([this.#cut(place), this.#client.zDiff([keys.ids, keys.seen(account)])]);
       const wanted = unseen.filter((id) => timeOf(id) > cut && (after === undefined || compareMessages(id, after) > 0)).sort(compareMessages).slice(0, limit);
@@ -123,7 +99,7 @@ export class RedisThreads implements Threads {
   }
 
   message(place: Place, thread: string, message: string): Promise<Message | null> {
-    return this.#line.ask(async () => {
+    return this.#redis.ask(async () => {
       const [cut, found] = await Promise.all([this.#cut(place), this.#client.xRange(keysOf(place, thread).messages, message, message)]);
       return found.length === 1 && timeOf(message) > cut ? messageOf(found[0]!) : null;
     });
@@ -132,7 +108,7 @@ export class RedisThreads implements Threads {
   notes(place: Place, thread: string, messages: readonly string[]): Promise<Notes[]> {
     if (messages.length === 0) return Promise.resolve([]);
     const keys = keysOf(place, thread);
-    return this.#line.ask(async () => {
+    return this.#redis.ask(async () => {
       const [cut, accounts] = await Promise.all([this.#cut(place), this.#client.sMembers(keys.readers)]);
       accounts.sort();
       const [seen, labels, references] = await Promise.all([
@@ -152,7 +128,7 @@ export class RedisThreads implements Threads {
   }
 
   countUnseen(place: Place, threads: readonly string[], account: string): Promise<number[]> {
-    return this.#line.ask(async () => {
+    return this.#redis.ask(async () => {
       const cut = await this.#cut(place);
       return Promise.all(threads.map(async (thread) => {
         const keys = keysOf(place, thread);
@@ -163,7 +139,7 @@ export class RedisThreads implements Threads {
   }
 
   talks(account: string, limit: number): Promise<Place[]> {
-    return this.#line.ask(async () => {
+    return this.#redis.ask(async () => {
       const cut = (await this.#client.time()).getTime() - TALK_RETENTION_MS;
       const threads = await this.#client.zRange(`${TALKS}${account}`, "+inf", `(${cut}`, { BY: "SCORE", REV: true, LIMIT: { offset: 0, count: limit } });
       return threads.map(talkOf);
@@ -171,7 +147,7 @@ export class RedisThreads implements Threads {
   }
 
   members(talk: Place): Promise<string[]> {
-    return this.#line.ask(async () => (await this.#client.sMembers(`${prefix(talk)}members`)).sort());
+    return this.#redis.ask(async () => (await this.#client.sMembers(`${prefix(talk)}members`)).sort());
   }
 
   post(place: Place, message: NewMessage): Promise<Posted> {
@@ -216,13 +192,13 @@ export class RedisThreads implements Threads {
 
   markSeen(place: Place, thread: string, account: string, messages: readonly string[]): Promise<number> {
     const keys = keysOf(place, thread);
-    return this.#line.ask(async () => await this.#client.eval(MARK_SEEN, {
+    return this.#redis.ask(async () => await this.#client.eval(MARK_SEEN, {
       keys: [keys.ids, keys.meta, keys.readers, keys.seen(account)], arguments: [account, `${place.retentionMs}`, ...new Set(messages)],
     }) as number);
   }
 
   changes(place: Place, from: string, limit: number): Promise<Change[]> {
-    return this.#line.ask(async () => {
+    return this.#redis.ask(async () => {
       const cut = await this.#cut(place);
       const found = await this.#client.xRange(`${prefix(place)}changes`, timeOf(from) > cut ? from : `${cut + 1}-0`, "+", { COUNT: limit });
       return found.map(({ id, message }) => ({ ...message, id, message: message.message || null }) as unknown as Change);
@@ -230,7 +206,7 @@ export class RedisThreads implements Threads {
   }
 
   moment(): Promise<{ now: number; memory: string }> {
-    return this.#line.ask(async () => {
+    return this.#redis.ask(async () => {
       const [time, memory] = await Promise.all([this.#client.time(), this.#client.get(MEMORY)]);
       if (memory !== null) return { now: time.getTime(), memory };
       const name = randomBytes(8).toString("hex");
@@ -241,7 +217,7 @@ export class RedisThreads implements Threads {
 
   /** Runs a script that writes; the first keys and arguments are common to all of them, see scripts.ts. */
   #write(script: string, place: Place, account: string, keys: string[], values: string[]): Promise<Answer> {
-    return this.#line.change(async () => await this.#client.eval(script, {
+    return this.#redis.change(async () => await this.#client.eval(script, {
       keys: [`comm:v1:rate:${account}:minute`, `comm:v1:rate:${account}:day`, `${prefix(place)}changes`, ...keys],
       arguments: [account, `${place.retentionMs}`, `${MAX_WRITES_A_MINUTE}`, `${MAX_BYTES_A_DAY}`, ...values],
     }) as Answer);

@@ -1,7 +1,14 @@
 /** What the forum says when it refuses. */
 
+import type { RedisRefusals } from "shared-redis";
 import { OperationError } from "shared-service";
 import { MAX_REFERENCES, type Refusal } from "./threads.ts";
+
+/** When Redis itself fails. */
+export const WITHOUT_REDIS: RedisRefusals = {
+  silent: { code: "COMMUNICATION_UNAVAILABLE", message: "Forum nie odpowiada; spróbuj później" },
+  full: "Nie ma już miejsca na nowe wpisy; niczego nie zapisano. Spróbuj, gdy część dawnych wygaśnie",
+};
 
 export function noThread(place: string, thread: string): OperationError {
   return new OperationError("NOT_FOUND", `W ${place} nie ma wątku ${thread}; mógł już wygasnąć`);

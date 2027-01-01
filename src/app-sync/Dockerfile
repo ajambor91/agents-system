@@ -5,6 +5,8 @@ WORKDIR /usr/src/app
 COPY package.json package-lock.json ./
 COPY shared/lib/auth/package.json ./shared/lib/auth/
 COPY shared/lib/service/package.json ./shared/lib/service/
+COPY shared/lib/mongo/package.json ./shared/lib/mongo/
+COPY shared/lib/redis/package.json ./shared/lib/redis/
 COPY app-office/package.json ./app-office/
 COPY app-data/package.json ./app-data/
 COPY app-comm/package.json ./app-comm/

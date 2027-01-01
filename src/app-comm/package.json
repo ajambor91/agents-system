@@ -9,8 +9,8 @@
     "test": "node --conditions=development --test \"tests/*.test.ts\""
   },
   "dependencies": {
-    "redis": "^4.6.10",
     "shared-auth": "1.0.0",
+    "shared-redis": "1.0.0",
     "shared-service": "1.0.0"
   },
   "private": true

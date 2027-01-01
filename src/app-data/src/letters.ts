@@ -1,7 +1,6 @@
 /** Letters between agents: inserted once, never overwritten, and kept until somebody decides otherwise. */
 
-import type { Collection } from "mongodb";
-import { isDuplicate, olderThan, type Mongo } from "./mongo.ts";
+import { isDuplicate, olderThan, type Collection, type Mongo } from "shared-mongo";
 
 /** What a list shows. The text comes only with the letter itself: a page of long ones would not fit in an answer. */
 export interface LetterHead {
@@ -40,21 +39,21 @@ export class MongoLetters implements Letters {
   }
 
   send(letter: Letter): Promise<Letter> {
-    return this.#mongo.line.change(async () => {
+    return this.#mongo.change(async () => {
       const { id, ...content } = letter;
       try {
         await this.#letters.insertOne({ _id: id, ...content });
         return letter;
       } catch (error) {
         if (!isDuplicate(error)) throw error;
-        // The refusal too came only after the journal was written (DURABLE), so the earlier letter is safe on the disk.
+        // The refusal too came only after the journal was written, so the earlier letter is safe on the disk.
         return fromStore(await this.#letters.findOne({ _id: id }));
       }
     });
   }
 
   list(side: Side, account: string, onlyUnseen: boolean, limit: number, last?: LetterHead): Promise<LetterHead[]> {
-    return this.#mongo.line.ask(async () => {
+    return this.#mongo.ask(async () => {
       const older = olderThan("sentAt", last && { id: last.id, at: last.sentAt });
       const found = await this.#letters.find({ [side]: { $eq: account }, ...(onlyUnseen ? { seenAt: null } : {}), ...older }, { projection: { text: 0 } })
         .sort({ sentAt: -1, _id: -1 }).limit(limit).toArray();
@@ -63,14 +62,14 @@ export class MongoLetters implements Letters {
   }
 
   find(side: Side, account: string, id: string): Promise<Letter | null> {
-    return this.#mongo.line.ask(async () => {
+    return this.#mongo.ask(async () => {
       const letter = await this.#letters.findOne({ _id: { $eq: id }, [side]: { $eq: account } });
       return letter === null ? null : fromStore(letter);
     });
   }
 
   markSeen(account: string, id: string, at: number): Promise<boolean> {
-    return this.#mongo.line.ask(async () => {
+    return this.#mongo.ask(async () => {
       const mine = { _id: { $eq: id }, to: { $eq: account } };
       return (await this.#letters.updateOne(mine, [{ $set: { seenAt: { $ifNull: ["$seenAt", at] } } }])).matchedCount === 1;
     });

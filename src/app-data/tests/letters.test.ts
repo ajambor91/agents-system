@@ -1,15 +1,11 @@
-/** Letters over a real MongoDB (TEST_MONGO_URL), in memory, and without any server. */
+/** Letters over a real MongoDB (TEST_MONGO_URL), and in memory. */
 
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
-import { after, test } from "node:test";
-import { MongoClient } from "mongodb";
+import { test } from "node:test";
 import { MongoLetters, type Letter, type LetterHead, type Letters } from "../src/letters.ts";
-import { Mongo } from "../src/mongo.ts";
-import { Forwarder } from "../../shared/lib/service/tests/forwarder.ts";
+import { disposableMongo, needsMongo } from "../../shared/lib/mongo/tests/disposable.ts";
 import { MemoryLetters } from "./memory-letters.ts";
 
-const url = process.env.TEST_MONGO_URL;
 const letter: Letter = { id: "l-1", from: "mimir", to: "hugin", subject: "Pokłon", text: "Czołem", sentAt: 10, seenAt: null };
 
 async function contract(letters: Letters): Promise<void> {
@@ -58,25 +54,10 @@ async function contract(letters: Letters): Promise<void> {
 
 test("letters in memory keep the contract", () => contract(new MemoryLetters()));
 
-test("letters in MongoDB keep the contract", { skip: url === undefined && "no TEST_MONGO_URL" }, async () => {
-  const address = new URL(url!);
-  address.pathname = `/letters_test_${randomBytes(4).toString("hex")}`;
-  const door = new Forwarder(address);
-  await door.open();
-  const direct = address.href;
-  address.host = `127.0.0.1:${door.port}`;
-  const mongo = new Mongo(address.href);
+test("letters in MongoDB keep the contract", needsMongo, async (context) => {
+  const { mongo, door } = await disposableMongo(context);
   const letters = new MongoLetters(mongo);
-  after(async () => {
-    await mongo.close(); // also after a failure: an open connection would keep the process alive
-    await door.shut();
-    const client = await new MongoClient(direct).connect();
-    await client.db().dropDatabase();
-    await client.close();
-  });
-  assert.equal(mongo.isAnswering, false);
   await mongo.check();
-  assert.equal(mongo.isAnswering, true);
   await contract(letters);
   door.assertDurable();
 
@@ -87,28 +68,4 @@ test("letters in MongoDB keep the contract", { skip: url === undefined && "no TE
   door.loseAnswerTo = undefined;
   assert.deepEqual(await letters.send({ ...lost, sentAt: 99 }), lost);
   assert.deepEqual((await letters.list("to", "sindri", false, 10)).map(({ id }) => id), [lost.id]);
-});
-
-test("a database that was away is heard again, also when it was away at the start", { skip: url === undefined && "no TEST_MONGO_URL" }, async () => {
-  const address = new URL(url!);
-  const door = new Forwarder(address);
-  await door.open();
-  await door.shut();
-  address.host = `127.0.0.1:${door.port}`;
-  const mongo = new Mongo(address.href);
-  new MongoLetters(mongo); // it has indexes, which are made on the first good connection
-  after(() => Promise.all([mongo.close(), door.shut()]));
-  for (let time = 0; time < 2; time += 1) {
-    await assert.rejects(mongo.check(), { code: "DATABASE_UNAVAILABLE" });
-    await door.open();
-    await mongo.check();
-    assert.equal(mongo.isAnswering, true);
-    await door.shut();
-  }
-});
-
-test("a server that is not there is reported, not waited for", async () => {
-  const mongo = new Mongo("mongodb://127.0.0.1:1/appdb");
-  await assert.rejects(new MongoLetters(mongo).send(letter), { code: "DATABASE_UNAVAILABLE" });
-  await mongo.close();
 });

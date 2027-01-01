@@ -6,7 +6,8 @@ import { createConnection, createServer, type Server, type Socket } from "node:n
 export class Forwarder {
   readonly #host: string;
   readonly #port: number;
-  readonly #sockets = new Set<Socket>();
+  /** Each end of a connection, with the other one. */
+  readonly #ends = new Map<Socket, Socket>();
   #server: Server | undefined;
   readonly #requests: Buffer[] = [];
   port = 0;
@@ -29,8 +30,8 @@ export class Forwarder {
       });
       outside.on("data", () => void (isLost && inside.destroy()));
       for (const [socket, other] of [[inside, outside], [outside, inside]] as const) {
-        this.#sockets.add(socket);
-        socket.on("error", () => undefined).on("close", () => (this.#sockets.delete(socket), other.destroy()));
+        this.#ends.set(socket, other);
+        socket.on("error", () => undefined).on("close", () => (this.#ends.delete(socket), other.destroy()));
         socket.pipe(other);
       }
     });
@@ -45,10 +46,19 @@ export class Forwarder {
     for (const bytes of changes) assert.ok(bytes.includes("\x08j\0\x01", 0, "latin1"), "a change without journal: true");
   }
 
+  /** The connections stay, and nothing passes through them. */
+  freeze(): void {
+    for (const socket of this.#ends.keys()) socket.unpipe().pause();
+  }
+
+  thaw(): void {
+    for (const [socket, other] of this.#ends) socket.pipe(other);
+  }
+
   async shut(): Promise<void> {
     const closed = new Promise((resolve) => this.#server!.close(resolve));
     // Shutting a shut door is fine: tests clean up without asking how far they came.
-    for (const socket of this.#sockets) socket.destroy();
+    for (const socket of this.#ends.keys()) socket.destroy();
     await closed;
   }
 }

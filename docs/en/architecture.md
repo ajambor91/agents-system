@@ -46,7 +46,7 @@ Being able to connect is not the same as being allowed. The guard still asks abo
 | `src/agents_services_runtime` | The signing runtime and the `agents-services` client. |
 | `src/agents_data_backend` | The manager of the Docker stack, with the compose file inside. |
 | `src/app-office`, `src/app-data`, `src/app-comm`, `src/app-sync` | The [data services](#data-services) in TypeScript, each with an image of its own. |
-| `src/shared/lib` | Their libraries, in TypeScript too: `auth` is seals and rights, `service` is the frame of a service. |
+| `src/shared/lib` | [Their libraries](../../src/shared/lib/README.md): seals and rights, the frame of a service, the connections to MongoDB and Redis. |
 | `src/agents_data` | The former message client, being moved out; letters already work without it. |
 | `src/manifests` | Models and validation of manifests. |
 | `src/_runtime` | The shared runtime, which loads modules. |

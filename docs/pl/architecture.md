@@ -46,7 +46,7 @@ Połączyć się to nie to samo, co dostać zgodę. Strażnik i tak pyta o prawo
 | `src/agents_services_runtime` | Runtime podpisujący i klient `agents-services`. |
 | `src/agents_data_backend` | Zarządca stacka Dockera; w środku plik compose. |
 | `src/app-office`, `src/app-data`, `src/app-comm`, `src/app-sync` | [Usługi danych](#usługi-danych) w TypeScripcie, każda z własnym obrazem. |
-| `src/shared/lib` | Ich biblioteki, też w TypeScripcie: `auth` to pieczęcie i prawa, `service` to rama usługi. |
+| `src/shared/lib` | [Ich biblioteki](../../src/shared/lib/README.md): pieczęcie i prawa, rama usługi, połączenia z MongoDB i Redisem. |
 | `src/agents_data` | Dawny klient wiadomości, w trakcie przenosin; listy działają już bez niego. |
 | `src/manifests` | Modele i walidacja manifestów. |
 | `src/_runtime` | Wspólny runtime, który ładuje moduły. |

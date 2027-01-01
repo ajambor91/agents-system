@@ -1,12 +1,13 @@
-/** Threads over a real Redis (TEST_REDIS_URL), in memory, and without any server. */
+/** Threads over a real Redis (TEST_REDIS_URL), and in memory. */
 
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { createClient } from "redis";
+import { Redis } from "shared-redis";
 import { Forwarder } from "../../shared/lib/service/tests/forwarder.ts";
 import { RedisThreads } from "../src/redis-threads.ts";
+import { WITHOUT_REDIS } from "../src/refusals.ts";
 import { compareMessages, MAX_BYTES_A_DAY, MAX_REFERENCES, MAX_WRITES_A_MINUTE, rankOf, TALK_RETENTION_MS, talkOf, timeOf, type NewMessage, type Order, type Place, type Posted, type ThreadEdit, type Threads } from "../src/threads.ts";
 import { MemoryThreads } from "./memory-threads.ts";
 
@@ -296,29 +297,26 @@ async function talking(threads: Threads): Promise<void> {
 const CONTRACT = { talk, "saying again": sayingAgain, order, seeing, expiring, limits, editing, summarizing, referring, telling, talking };
 for (const [name, check] of Object.entries(CONTRACT)) test(`in memory: ${name}`, () => check(new MemoryThreads()));
 
-let direct: ReturnType<typeof createClient>;
+let redis: Redis;
+let direct: Redis["client"];
 let real: RedisThreads;
 before(async () => {
   if (url === undefined) return;
-  direct = createClient({ url });
-  await direct.connect();
-  real = new RedisThreads(url);
-  await untilItAnswers(real);
+  redis = new Redis(url, WITHOUT_REDIS);
+  await untilItAnswers(redis);
+  direct = redis.client;
+  real = new RedisThreads(redis);
 });
 after(async () => {
   if (url === undefined) return;
-  await real.close();
   for (const key of await keysOf(run)) await direct.del(key);
-  await direct.disconnect();
+  await redis.close();
 });
 
 /** It finds out by itself, without being asked. */
-async function untilItAnswers(threads: RedisThreads): Promise<void> {
-  for (let time = 0; time < 100; time += 1) {
-    if (threads.isAnswering) return;
-    await wait(50);
-  }
-  assert.fail("Redis does not answer");
+async function untilItAnswers(redis: Redis): Promise<void> {
+  for (let time = 0; time < 100 && !redis.isAnswering; time += 1) await wait(50);
+  assert.ok(redis.isAnswering, "Redis does not answer");
 }
 
 async function keysOf(text: string): Promise<string[]> {
@@ -442,16 +440,16 @@ test("after a broken line the same message sent again is still one", skip, async
   const door = new Forwarder(address);
   await door.open();
   address.host = `127.0.0.1:${door.port}`;
-  const threads = new RedisThreads(address.href);
-  context.after(() => Promise.all([threads.close(), door.shut()]));
-  await untilItAnswers(threads);
+  const redis = new Redis(address.href, WITHOUT_REDIS);
+  context.after(() => Promise.all([redis.close(), door.shut()]));
+  await untilItAnswers(redis);
+  const threads = new RedisThreads(redis);
   const place = newPlace();
   const message = saying({ body: "przepadła odpowiedź" });
   door.loseAnswerTo = message.body;
   await assert.rejects(threads.post(place, message), { code: "UNKNOWN_OUTCOME" });
   door.loseAnswerTo = undefined;
-  assert.equal(threads.isAnswering, false);
-  await untilItAnswers(threads);
+  await untilItAnswers(redis);
   const { thread } = await threads.post(place, message) as { thread: string };
   assert.equal((await threads.messages(place, thread, 10)).length, 1);
 
@@ -461,27 +459,6 @@ test("after a broken line the same message sent again is still one", skip, async
   await assert.rejects(threads.post(place, saying()), { code: "COMMUNICATION_UNAVAILABLE" });
   await assert.rejects(threads.list(place, "ACTIVITY", 1), { code: "COMMUNICATION_UNAVAILABLE" });
   await door.open();
-  await untilItAnswers(threads);
+  await untilItAnswers(redis);
   assert.equal((await threads.list(place, "ACTIVITY", 10)).length, 1);
-});
-
-test("a Redis that has frozen is not waited for", skip, async () => {
-  const place = newPlace();
-  await direct.sendCommand(["CLIENT", "PAUSE", "3300", "ALL"]);
-  const [reading, writing] = await Promise.allSettled([real.list(place, "ACTIVITY", 1), real.post(place, saying())]);
-  assert.equal((reading as PromiseRejectedResult).reason.code, "COMMUNICATION_UNAVAILABLE");
-  assert.equal((writing as PromiseRejectedResult).reason.code, "UNKNOWN_OUTCOME");
-  assert.equal(real.isAnswering, false);
-  // Connected all the time, so nothing tells when it has thawed: the next question does.
-  await real.check();
-  assert.equal(real.isAnswering, true);
-});
-
-test("a server that is not there is reported, not waited for", async (context) => {
-  context.mock.method(console, "error", () => undefined);
-  const threads = new RedisThreads("redis://127.0.0.1:1");
-  await assert.rejects(threads.post(newPlace(), saying()), { code: "COMMUNICATION_UNAVAILABLE" });
-  await assert.rejects(threads.check(), { code: "COMMUNICATION_UNAVAILABLE" });
-  assert.equal(threads.isAnswering, false);
-  await threads.close();
 });

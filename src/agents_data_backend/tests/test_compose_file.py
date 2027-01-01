@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -57,13 +58,17 @@ class ComposeFileTests(unittest.TestCase):
         apps = {path.parent.name for path in SRC.glob("app-*/package.json")}
         self.assertEqual({Path(path).parts[0] for path in entering}, apps | {"shared", "package.json", "package-lock.json", "tsconfig.base.json", ".dockerignore"})
         self.assertEqual([path for path in entering if path.startswith("shared/") and not path.startswith("shared/lib/")], [], "shared is a Python package too")
-        self.assertEqual([path for path in entering if {"tests", "dist", "node_modules"} & set(Path(path).parts)], [])
+        self.assertEqual([path for path in entering if {"tests", "dist", "node_modules"} & set(Path(path).parts) or path.endswith(".md")], [])
         built = {name: service["build"] for name, service in self.services.items() if "build" in service}
         self.assertEqual(set(built), apps)
+        manifests = {path for path in entering if path.endswith("package.json")}
         for name, build in built.items():
             self.assertEqual((COMPOSE.parent / build["context"]).resolve(), SRC)
             self.assertEqual(build["dockerfile"], f"{name}/Dockerfile")
             self.assertIn(build["dockerfile"], entering)
+            # npm looks for a package it was not given among those that strangers publish.
+            copied = re.findall(r"^COPY ((?:\S+ )+)\S+$", (SRC / build["dockerfile"]).read_text(encoding="utf-8"), re.MULTILINE)
+            self.assertEqual(manifests - set(" ".join(copied).split()), set(), name)
 
     def test_awaited_services_have_a_healthcheck(self) -> None:
         for name, service in self.services.items():
