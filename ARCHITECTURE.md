@@ -1,6 +1,9 @@
 # Architektura Agents System
 Status: **docelowy kontrakt architektoniczny i plan konsolidacji**.
 
+> Jak system działa dzisiaj, opisuje [dokumentacja](docs/pl/architecture.md). Ten dokument
+> jest planem: gdzie się z nią różni, rację ma dokumentacja.
+
 Ten dokument powstał z `SYSTEM_REPO_CODING.md` i od teraz jest kanonicznym
 opisem kodu aplikacji znajdujących się w repozytorium `agents-system`.
 Standard ogólny nadal obowiązuje, ale dla tego repozytorium jawnie przyjmujemy

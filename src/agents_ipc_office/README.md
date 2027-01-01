@@ -26,7 +26,7 @@ asystem office check --account mimir --resource ipc/main/agents_manager/list
 ## Pliki
 
 `IPC_OFFICE_DIR`, domyślnie `/etc/agents-system-ipc`, root:root 0755. Leży poza
-`APP_CONFIG_DIR`, bo tam może pisać konto systemowe.
+`APP_CONFIG_DIR`, bo ma przetrwać odinstalowanie, a jego reguły może czytać każde konto.
 
 | Plik | Treść |
 | --- | --- |

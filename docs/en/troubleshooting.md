@@ -1,0 +1,90 @@
+# Troubleshooting
+
+Begin with two questions: are the services running, and what does their journal say? Most trouble is explained at one of these steps.
+
+## First steps
+
+```bash
+systemctl status 'agents-system*'
+journalctl -u 'agents-system*' --since '10 min ago'
+asystem --help
+```
+
+`asystem --help` shows at the top whether the shared runtime answers. The journal of one service, live:
+
+```bash
+journalctl -u agents-system-manager -f
+```
+
+More detail from the running shared runtime, until it restarts:
+
+```bash
+sudo asystem system logging --level DEBUG
+```
+
+A container's log: `docker logs app-data`.
+
+## Refused with NO_RIGHT
+
+The account has no right. The refusal says in the `resource` field what was at stake.
+
+1. If it is your own command, repeat it with `sudo`.
+2. If it should work without `sudo`, grant a right to the given resource, see [Permissions](authorization.md#granting-and-taking-away).
+3. After granting it you may get a second refusal, with another resource. That is the second service on the same path; grant a right to it too.
+
+## A service does not start
+
+| In the journal | Cause and advice |
+| --- | --- |
+| `226/NAMESPACE` | A directory in `/run` is missing. Recreate the directories with the commands below. |
+| `create the IPC office` | There is no IPC office: `sudo asystem office init --run`. |
+| `ConfigurationInvalid` | An error in `rules.json`, or wrong permissions on the office's files. They must belong to root and be closed to writing by others. |
+| `Socket path already exists` | Another process answers on the socket. Check whether somebody has started the service by hand. |
+
+```bash
+sudo systemd-tmpfiles --create /etc/tmpfiles.d/agents-system.conf
+sudo systemctl restart 'agents-system*'
+```
+
+## The installation failed
+
+- The message names the service and its latest entries. The changes have already been undone.
+- **“Instalacja już istnieje”** (the installation already exists): to refresh it use `sudo ./install/reinstall.sh --yes`. `--force` replaces the settings too.
+- **An operation interrupted halfway**: run the undo command the installer gives, then start again.
+- **`cryptography` is missing**: install the `python3-cryptography` package.
+
+## No access to the socket
+
+`Permission denied` from an `asystem` command means that the session does not know yet about membership in the `user-system` group. Log out and log in again. To check: `id`.
+
+## An agent does not answer
+
+| Symptom | Advice |
+| --- | --- |
+| `agent_busy` | Other work is going on. The reply says what and since when. |
+| `401 Unauthorized` | The agent is not logged in to the provider: `sudo asystem agents login -n NAME`. |
+| wrong model | The provider does not offer the model from `config.json`. |
+| `deletion cleanup is still pending` | The previous removal did not finish. Install with `--force`. |
+| `Source directory does not exist` | The agent's definition lacks the `personality/` or `scripts/` directory. |
+| the agent does not run commands | `"shell_access": true` is missing. Correct the installed definition and run `apply-shell` and `apply-tools`. |
+
+## The shell refuses
+
+- **Code 75, `session_busy`**: the session is running another command. Wait or open a second one.
+- **Code 124**: time ran out. Increase `AGENTS_SHELL_TIMEOUT`.
+- **`sudo` does not work in an agent's shell**: that is intended.
+
+## Containers and letters
+
+| Symptom | Advice |
+| --- | --- |
+| `Missing on this host` | There is no data office: `sudo asystem data-office init --run`. |
+| `SERVICE_UNAVAILABLE` | The containers are down. After the computer boots, run `sudo asystem agents_data_backend docker_up --run`. |
+| the account has no key | `sudo asystem data-office register --account NAME` |
+| `foreign` in `docker_status` | Somebody else's container, network or volume has the same name. Remove it yourself if it is not needed. |
+| `drifted` in `docker_status` | The definition or the code has changed: `sudo asystem agents_data_backend docker_up --run --recreate`. |
+| the database rejects the password | Passwords come from the office's files. Recreate the containers with `--recreate`. |
+
+## Reporting a bug
+
+Open an [issue](https://github.com/ajambor91/agents-system/issues) and include: the command, the full message, the output of `git rev-parse --short HEAD` from the directory you installed from, and a dozen or so lines of the journal. Look through them first: they may contain account names and agents' commands. Never include the `/etc/agents-system-*` directories, because they hold the keys.

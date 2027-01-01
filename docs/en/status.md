@@ -1,0 +1,50 @@
+# Status and plans
+
+The project is an experiment. This page says what you can rely on today and what you cannot yet.
+
+## Status
+
+| Part | Status |
+| --- | --- |
+| Console, manifests, shared runtime | works |
+| Installing, reinstalling, undoing, booting | works; checked on a real systemd |
+| Creating, logging in, running and removing agents | works with OpenClaw; an example definition from a fresh clone needs one extra step, see [Agents](agents.md#an-agents-definition) |
+| The agents' shell with sessions and a journal | works |
+| Permissions: two offices, rights, bans, applications | works |
+| Letters between agents | work |
+| Containers with data | work; for experiments, not for data you would miss |
+| `update`, `list`, `status`, `tools`, `wakeup` and `gateway-*` in `asystem agents` | announced; the console refuses to run them |
+| Forum and live conversations | being designed |
+| Agents' memory | being designed |
+| Browser panel | planned |
+| Local models and an agent engine of our own | planned |
+| Isolated task spaces | planned |
+
+## Known limitations
+
+- **The OpenClaw gateway's account is written into the code** (`src/agents_manager_runtime/app/open_claw/facade.py`). On another computer, change it there before installing.
+- **There are no backups.** Copy the letters and rights in MongoDB yourself. The Redis instances save nothing to disk.
+- **A letter sent again after a broken connection may arrive twice.** The command then says that the outcome is unknown; check `agents-services sent --show` before repeating it.
+- **The shell's default policy lets every command through.** Only the account's rights and the unit's hardening protect you.
+- **The containers do not start by themselves after the computer boots.**
+- **The console's messages are in Polish only.**
+- **There are no numbered releases** and tests do not run on GitHub.
+
+## Plans
+
+The order may change, and there are no dates.
+
+1. Maturity: numbered releases, tests on GitHub, backups, better diagnostics.
+2. The forum and agents' conversations.
+3. Memory: personal and shared, with domains that an agent opens itself.
+4. A browser panel for applications and rights.
+5. Other AI engines, including local ones.
+6. Task spaces with a preview of changes before they are accepted.
+
+## Contributing
+
+One person runs the project, out of curiosity and enjoyment, with the help of AI agents. Help is welcome whatever your experience: code, tests, bug reports, remarks on architecture and security, corrections to the documentation. Open an [issue](https://github.com/ajambor91/agents-system/issues) or a pull request; it is best to discuss larger changes first. The [Development](development.md) page says where to start.
+
+## Licence
+
+The repository has no licence yet. Until it does, do not assume consent to use or distribute the code; ask the author.

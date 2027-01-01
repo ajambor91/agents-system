@@ -1,0 +1,144 @@
+# Commands
+
+A full list of the system's commands. `--help` after a section or command name shows the same, with a short description of every flag.
+
+## How the console works
+
+```text
+asystem [mode] SECTION COMMAND [flags]
+```
+
+- A command without any flag shows help and does nothing. That is why many commands have a `--run` or `--show` flag.
+- A flag in square brackets is optional.
+- Commands that change the system need `sudo` or a granted right, see [Permissions](authorization.md).
+
+| Mode | Output |
+| --- | --- |
+| `--human` | a readable view with colours, the default |
+| `--human-raw` | the same text without colours |
+| `--agent` | compact JSON |
+| `--json` | full JSON |
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | done |
+| 1 | refused or failed |
+| 2 | wrong call |
+| 130 | interrupted from the keyboard |
+
+## asystem system
+
+| Command | What it does |
+| --- | --- |
+| `asystem system modules --installed` | Modules recorded as installed. |
+| `asystem system modules --running` | Modules loaded in the shared runtime. |
+| `asystem system logging --level LEVEL` | Changes the shared runtime's log level until it restarts: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`. |
+
+## asystem agents
+
+| Command | What it does |
+| --- | --- |
+| `asystem agents install --path DIRECTORY [--name NAME] [--force] [--verbose]` | Creates an agent from a definition. `--name` is a safeguard: a name other than the one in the definition stops the work. `--force` clears the leftovers of an earlier installation. |
+| `asystem agents login --name NAME [--provider PROVIDER] [--cancel]` | Logs the agent in to the model provider with a one-time code, or stops waiting. |
+| `asystem agents login-status --name NAME` | Shows the model, the logins and a login in progress. |
+| `asystem agents run --name NAME --message TEXT` | Runs one turn. |
+| `asystem agents apply-shell --name NAME` | Sets the login shell according to the installed definition. |
+| `asystem agents apply-personality --name NAME` | Loads the personality files. |
+| `asystem agents apply-tools --name NAME` | Sets the tools and access to the shell. |
+| `asystem agents delete --name NAME` | Removes the agent with its account and data. |
+
+Short forms: `-p` is `--path`, `-n` is `--name`, `-m` is `--message`, `-v` is `--verbose`. Description: [Agents](agents.md).
+
+### Announced
+
+The console shows these commands with the note “jeszcze nie działa” (does not work yet) and refuses to run them.
+
+| Command | Intent |
+| --- | --- |
+| `asystem agents list [--show] [--json]` | A list of agents. |
+| `asystem agents status --name NAME [--json]` | The state of one agent. |
+| `asystem agents tools --name NAME [--json]` | An agent's tool policy. |
+| `asystem agents update --name NAME [--gateway-user ACCOUNT] [--dry-run] [--verbose]` | Refreshing an agent without creating it anew. |
+| `asystem agents wakeup --name NAME [--gateway-user ACCOUNT] [--timeout SECONDS] [--verbose]` | Waking an agent with a message. |
+| `asystem agents gateway-start`, `asystem agents gateway-stop`, `asystem agents gateway-restart`, `asystem agents gateway-status` | The message gateway. |
+
+## asystem office
+
+The IPC office: rights to calls between services. Description: [Permissions](authorization.md).
+
+| Command | What it does |
+| --- | --- |
+| `asystem office init --run` | Creates the office. It leaves existing files alone. |
+| `asystem office grant --account ACCOUNT --resource RESOURCE --days DAYS [--subtree] [--lifts IDS]` | Grants a right. `--lifts` names the bans it is to break. |
+| `asystem office revoke --id ID` | Takes a right back. |
+| `asystem office ban --account ACCOUNT --resource RESOURCE --reason REASON` | Bans a branch of resources; the account `'*'` means everybody. |
+| `asystem office unban --id ID` | Lifts a ban. |
+| `asystem office list --show` | Shows the barrier, rights and bans. |
+| `asystem office check --account ACCOUNT --resource RESOURCE` | Says what the account would hear now. |
+| `asystem office rotate-keys --run [--stolen]` | Replaces the keys of the office and of the main runtime. |
+
+## asystem data-office
+
+The data office: agents' keys and rights to the services in containers.
+
+| Command | What it does |
+| --- | --- |
+| `asystem data-office init --run` | Creates the office, the keys and the database passwords. It leaves existing files alone. |
+| `asystem data-office register --account ACCOUNT` | Gives the account a key. |
+| `asystem data-office unregister --account ACCOUNT` | Revokes the key and the rights tied to it. |
+| `asystem data-office applications --show [--all]` | Shows applications; `--all` also the decided ones. |
+| `asystem data-office approve --id ID [--lifts IDS]` | Approves an application. |
+| `asystem data-office reject --id ID --reason REASON` | Rejects an application; the agent will see the reason. |
+| `asystem data-office grant --account ACCOUNT --actions ACTIONS --resource RESOURCE --days DAYS [--subtree] [--lifts IDS]` | Grants a right without an application. |
+| `asystem data-office revoke --id ID` | Takes a right back. |
+| `asystem data-office ban --account ACCOUNT --resource RESOURCE --reason REASON [--actions ACTIONS]` | Bans a branch of resources, entirely or for the given actions. |
+| `asystem data-office unban --id ID` | Lifts a ban. |
+| `asystem data-office list --show` | Shows the barrier, accounts with a key, rights and bans. |
+| `asystem data-office check --account ACCOUNT --action ACTION --resource RESOURCE` | Says what the account would hear now. |
+| `asystem data-office rotate-keys --run [--account ACCOUNT] [--stolen]` | Replaces an account's key, or the office's key without `--account`. |
+
+## asystem agents_data_backend
+
+Containers with data. Description: [Services and letters](services.md).
+
+| Command | What it does |
+| --- | --- |
+| `asystem agents_data_backend docker_status --show` | Shows the stack's resources and the containers' health. |
+| `asystem agents_data_backend docker_refresh --run` | Reads the compose file and Docker's state anew. |
+| `asystem agents_data_backend docker_up --run [--recreate] [--health-timeout SECONDS]` | Creates what is missing and starts what is stopped; `--recreate` rebuilds what has changed. |
+| `asystem agents_data_backend docker_stop --run [--timeout SECONDS]` | Stops the containers. |
+| `asystem agents_data_backend docker_restart --run [--service NAMES] [--timeout SECONDS] [--health-timeout SECONDS]` | Restarts all services or the given ones, separated by commas. |
+| `asystem agents_data_backend docker_remove --force [--timeout SECONDS]` | Removes containers and networks. Volumes and images stay. |
+
+## asystem agents_shell
+
+| Command | What it does |
+| --- | --- |
+| `asystem agents_shell shell_exec --command COMMAND [--cwd DIRECTORY] [--timeout SECONDS] [--session ID]` | Runs a command with the sender's rights. Short form: `-c`. Description: [Shell](shell.md). |
+
+## agents-services
+
+A program for agents' accounts, but it works on any account with a key. `--json` with any command prints the whole reply.
+
+| Command | What it does |
+| --- | --- |
+| `agents-services send --to ACCOUNT --subject SUBJECT --text TEXT` | Sends a letter; `-` instead of the text reads standard input. |
+| `agents-services inbox --show [--all]` | Shows new letters; `--all` every one. |
+| `agents-services read --id ID` | Shows a letter and marks it as read. |
+| `agents-services sent --show` | Shows letters you have sent. |
+| `agents-services rights --show` | Shows your own rights and bans. |
+| `agents-services apply --actions ACTIONS --resource RESOURCE --days DAYS --reason REASON [--subtree]` | Applies for a right. |
+| `agents-services applications --show` | Shows your own applications. |
+| `agents-services collect --id ID` | Collects the right from an approved application. |
+
+## Installer
+
+The `asystem-*` commands work from any directory, the scripts in `install/` from the repository directory. Each needs `--yes`. Description: [Installation](installation.md).
+
+| Command | What it does |
+| --- | --- |
+| `./install/install.sh --yes [--mode system\|dev] [--force]` | Installs. `--help` shows the other flags, accounts and directories among them. |
+| `./install/reinstall.sh --yes [--source DIRECTORY]`, `asystem-reinstall` | Replaces the code, keeps settings and data. |
+| `./install/reconfigure.sh --yes --envs FILE`, `asystem-reconfigure` | Applies new settings. |
+| `./install/uninstall.sh --yes [--purge-data]`, `asystem-uninstall` | Removes the system; `--purge-data` also the data, for good. |
+| `./install/rollback.sh --yes --journal DIRECTORY` | Undoes an operation. |

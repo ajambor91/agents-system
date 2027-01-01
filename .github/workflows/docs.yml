@@ -1,0 +1,43 @@
+# Publishes docs/pl and docs/en at https://ajambor91.github.io/agents-system/
+# Needs once: Settings -> Pages -> Source: GitHub Actions.
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "internal_scripts/build_docs.py", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["docs/**", "internal_scripts/build_docs.py", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install markdown-it-py==3.0.0
+      - run: python internal_scripts/build_docs.py build/site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/site
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency: pages
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

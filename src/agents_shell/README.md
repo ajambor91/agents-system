@@ -230,8 +230,9 @@ komendą `asystem agents_manager apply-tools -n NAME`
    użytkownikiem, `uid`, `pid`, decyzją i fragmentem polecenia, a po wykonaniu
    z kodem wyjścia i czasem.
 
-Sandbox unitu dziedziczy każde polecenie: `NoNewPrivileges` (bez sudo i
-binarek setuid), `RestrictSUIDSGID`, `ProtectSystem=full` (`/usr`, `/boot` i
+Każde polecenie rusza przez `setpriv --no-new-privs`, więc sudo i binarki setuid w nim
+nie działają. Sama jednostka ma `NoNewPrivileges=false`, bo inaczej usługa nie mogłaby
+zmienić użytkownika. Z jednostki polecenie dziedziczy `RestrictSUIDSGID`, `ProtectSystem=full` (`/usr`, `/boot` i
 `/etc` tylko do odczytu), `PrivateTmp`. Home pozostaje dostępny.
 
 ## Rozbudowa: sprawdzanie poleceń

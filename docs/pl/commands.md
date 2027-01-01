@@ -1,0 +1,144 @@
+# Polecenia
+
+Pełny spis poleceń systemu. To samo, z krótkim opisem każdej flagi, pokazuje `--help` po nazwie sekcji albo polecenia.
+
+## Jak działa konsola
+
+```text
+asystem [tryb] SEKCJA POLECENIE [flagi]
+```
+
+- Polecenie bez żadnej flagi pokazuje pomoc i niczego nie robi. Dlatego wiele poleceń ma flagę `--run` albo `--show`.
+- Flaga w nawiasie kwadratowym jest nieobowiązkowa.
+- Polecenia zmieniające system wymagają `sudo` albo nadanego prawa, zob. [Uprawnienia](authorization.md).
+
+| Tryb | Wynik |
+| --- | --- |
+| `--human` | czytelny widok z kolorami, domyślny |
+| `--human-raw` | ten sam tekst bez kolorów |
+| `--agent` | zwarty JSON |
+| `--json` | pełny JSON |
+
+| Kod wyjścia | Znaczenie |
+| --- | --- |
+| 0 | zrobione |
+| 1 | odmowa albo błąd |
+| 2 | błędne wywołanie |
+| 130 | przerwane z klawiatury |
+
+## asystem system
+
+| Polecenie | Działanie |
+| --- | --- |
+| `asystem system modules --installed` | Moduły zapisane jako zainstalowane. |
+| `asystem system modules --running` | Moduły załadowane we wspólnym runtime. |
+| `asystem system logging --level POZIOM` | Zmienia poziom dziennika wspólnego runtime do jego restartu: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`. |
+
+## asystem agents
+
+| Polecenie | Działanie |
+| --- | --- |
+| `asystem agents install --path KATALOG [--name NAZWA] [--force] [--verbose]` | Zakłada agenta z definicji. `--name` to zabezpieczenie: inna nazwa niż w definicji przerywa pracę. `--force` usuwa resztki dawnej instalacji. |
+| `asystem agents login --name NAZWA [--provider DOSTAWCA] [--cancel]` | Loguje agenta do dostawcy modelu kodem jednorazowym albo przerywa czekanie. |
+| `asystem agents login-status --name NAZWA` | Pokazuje model, logowania i logowanie w toku. |
+| `asystem agents run --name NAZWA --message TREŚĆ` | Prowadzi jedną turę. |
+| `asystem agents apply-shell --name NAZWA` | Ustawia powłokę logowania według zainstalowanej definicji. |
+| `asystem agents apply-personality --name NAZWA` | Wgrywa pliki osobowości. |
+| `asystem agents apply-tools --name NAZWA` | Ustawia narzędzia i dostęp do powłoki. |
+| `asystem agents delete --name NAZWA` | Usuwa agenta z kontem i danymi. |
+
+Skróty: `-p` to `--path`, `-n` to `--name`, `-m` to `--message`, `-v` to `--verbose`. Opis: [Agenci](agents.md).
+
+### Zapowiedziane
+
+Konsola pokazuje te polecenia z dopiskiem „jeszcze nie działa” i odmawia ich wykonania.
+
+| Polecenie | Zamysł |
+| --- | --- |
+| `asystem agents list [--show] [--json]` | Spis agentów. |
+| `asystem agents status --name NAZWA [--json]` | Stan jednego agenta. |
+| `asystem agents tools --name NAZWA [--json]` | Polityka narzędzi agenta. |
+| `asystem agents update --name NAZWA [--gateway-user KONTO] [--dry-run] [--verbose]` | Odświeżenie agenta bez zakładania go od nowa. |
+| `asystem agents wakeup --name NAZWA [--gateway-user KONTO] [--timeout SEKUNDY] [--verbose]` | Obudzenie agenta wiadomością. |
+| `asystem agents gateway-start`, `asystem agents gateway-stop`, `asystem agents gateway-restart`, `asystem agents gateway-status` | Brama wiadomości. |
+
+## asystem office
+
+Urząd IPC: prawa do wywołań między usługami. Opis: [Uprawnienia](authorization.md).
+
+| Polecenie | Działanie |
+| --- | --- |
+| `asystem office init --run` | Zakłada urząd. Istniejących plików nie rusza. |
+| `asystem office grant --account KONTO --resource ZASÓB --days DNI [--subtree] [--lifts NUMERY]` | Nadaje prawo. `--lifts` wymienia zakazy, które ma łamać. |
+| `asystem office revoke --id NUMER` | Cofa prawo. |
+| `asystem office ban --account KONTO --resource ZASÓB --reason POWÓD` | Zakazuje gałęzi zasobów; konto `'*'` to wszyscy. |
+| `asystem office unban --id NUMER` | Zdejmuje zakaz. |
+| `asystem office list --show` | Pokazuje barierę, prawa i zakazy. |
+| `asystem office check --account KONTO --resource ZASÓB` | Mówi, co konto usłyszałoby teraz. |
+| `asystem office rotate-keys --run [--stolen]` | Wymienia klucze urzędu i głównego runtime. |
+
+## asystem data-office
+
+Urząd danych: klucze agentów i prawa do usług w kontenerach.
+
+| Polecenie | Działanie |
+| --- | --- |
+| `asystem data-office init --run` | Zakłada urząd, klucze i hasła baz. Istniejących plików nie rusza. |
+| `asystem data-office register --account KONTO` | Daje kontu klucz. |
+| `asystem data-office unregister --account KONTO` | Unieważnia klucz i prawa z nim związane. |
+| `asystem data-office applications --show [--all]` | Pokazuje wnioski; `--all` także rozstrzygnięte. |
+| `asystem data-office approve --id NUMER [--lifts NUMERY]` | Zatwierdza wniosek. |
+| `asystem data-office reject --id NUMER --reason POWÓD` | Odrzuca wniosek; powód zobaczy agent. |
+| `asystem data-office grant --account KONTO --actions CZYNNOŚCI --resource ZASÓB --days DNI [--subtree] [--lifts NUMERY]` | Nadaje prawo bez wniosku. |
+| `asystem data-office revoke --id NUMER` | Cofa prawo. |
+| `asystem data-office ban --account KONTO --resource ZASÓB --reason POWÓD [--actions CZYNNOŚCI]` | Zakazuje gałęzi zasobów, całej albo wskazanych czynności. |
+| `asystem data-office unban --id NUMER` | Zdejmuje zakaz. |
+| `asystem data-office list --show` | Pokazuje barierę, konta z kluczem, prawa i zakazy. |
+| `asystem data-office check --account KONTO --action CZYNNOŚĆ --resource ZASÓB` | Mówi, co konto usłyszałoby teraz. |
+| `asystem data-office rotate-keys --run [--account KONTO] [--stolen]` | Wymienia klucz konta, a bez `--account` klucz urzędu. |
+
+## asystem agents_data_backend
+
+Kontenery z danymi. Opis: [Usługi i listy](services.md).
+
+| Polecenie | Działanie |
+| --- | --- |
+| `asystem agents_data_backend docker_status --show` | Pokazuje zasoby stacka i zdrowie kontenerów. |
+| `asystem agents_data_backend docker_refresh --run` | Czyta plik compose i stan Dockera od nowa. |
+| `asystem agents_data_backend docker_up --run [--recreate] [--health-timeout SEKUNDY]` | Tworzy, co brakuje, i uruchamia, co stoi; `--recreate` odtwarza to, co się zmieniło. |
+| `asystem agents_data_backend docker_stop --run [--timeout SEKUNDY]` | Zatrzymuje kontenery. |
+| `asystem agents_data_backend docker_restart --run [--service NAZWY] [--timeout SEKUNDY] [--health-timeout SEKUNDY]` | Restartuje wszystkie albo wskazane usługi, po przecinku. |
+| `asystem agents_data_backend docker_remove --force [--timeout SEKUNDY]` | Usuwa kontenery i sieci. Wolumeny i obrazy zostają. |
+
+## asystem agents_shell
+
+| Polecenie | Działanie |
+| --- | --- |
+| `asystem agents_shell shell_exec --command POLECENIE [--cwd KATALOG] [--timeout SEKUNDY] [--session NUMER]` | Wykonuje polecenie z prawami nadawcy. Skrót: `-c`. Opis: [Powłoka](shell.md). |
+
+## agents-services
+
+Program dla kont agentów, ale działa na każdym koncie z kluczem. `--json` przy dowolnym poleceniu wypisuje całą odpowiedź.
+
+| Polecenie | Działanie |
+| --- | --- |
+| `agents-services send --to KONTO --subject TEMAT --text TREŚĆ` | Wysyła list; `-` zamiast treści czyta standardowe wejście. |
+| `agents-services inbox --show [--all]` | Pokazuje nowe listy; `--all` wszystkie. |
+| `agents-services read --id NUMER` | Pokazuje list i oznacza go jako przeczytany. |
+| `agents-services sent --show` | Pokazuje listy wysłane. |
+| `agents-services rights --show` | Pokazuje własne prawa i zakazy. |
+| `agents-services apply --actions CZYNNOŚCI --resource ZASÓB --days DNI --reason POWÓD [--subtree]` | Składa wniosek o prawo. |
+| `agents-services applications --show` | Pokazuje własne wnioski. |
+| `agents-services collect --id NUMER` | Odbiera prawo z zatwierdzonego wniosku. |
+
+## Instalator
+
+Polecenia `asystem-*` działają z każdego katalogu, skrypty z `install/` z katalogu repozytorium. Każde wymaga `--yes`. Opis: [Instalacja](installation.md).
+
+| Polecenie | Działanie |
+| --- | --- |
+| `./install/install.sh --yes [--mode system\|dev] [--force]` | Instaluje. Pozostałe flagi, między innymi konta i katalogi, pokazuje `--help`. |
+| `./install/reinstall.sh --yes [--source KATALOG]`, `asystem-reinstall` | Podmienia kod, zachowuje ustawienia i dane. |
+| `./install/reconfigure.sh --yes --envs PLIK`, `asystem-reconfigure` | Stosuje nowe ustawienia. |
+| `./install/uninstall.sh --yes [--purge-data]`, `asystem-uninstall` | Usuwa system; `--purge-data` także dane, bez powrotu. |
+| `./install/rollback.sh --yes --journal KATALOG` | Cofa operację. |

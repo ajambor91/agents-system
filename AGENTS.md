@@ -1,5 +1,9 @@
 # Agents System: kontrakt dla agentów
 
+> Dzisiejszą budowę i sposób pracy opisuje [dokumentacja](docs/pl/development.md). Część
+> poniższych reguł pochodzi ze starszego układu (`self/`, `available_tools/`,
+> `asystem_app_add`, `EnvironmentService`) i nie ma już odpowiednika w kodzie.
+
 ## Cel
 
 `agents-system` jest źródłem zasad współdzielonych przez repozytoria systemu agentów. Agent zmieniający to repozytorium ma utrzymywać kontrakt między ludźmi, Repo Managerem, Repo Manifests i repozytoriami aplikacji.
