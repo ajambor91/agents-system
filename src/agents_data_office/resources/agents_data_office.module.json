@@ -536,6 +536,101 @@
         }
       ],
       "method": "room_close"
+    },
+    {
+      "name": "announcements",
+      "description": "Pokazuje ogłoszenia, także wycofane, od najnowszego. Wymaga sudo.",
+      "usage": "asystem data-office announcements --show [--before NUMER]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca listę.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        },
+        {
+          "name": "before",
+          "short": null,
+          "long": "--before",
+          "aliases": [],
+          "description": "Tylko ogłoszenia starsze od tego numeru.",
+          "usage": "--before NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "announce",
+      "description": "Ogłasza coś wszystkim kontom. Wymaga sudo.",
+      "usage": "asystem data-office announce --title TYTUŁ --text TREŚĆ [--message-id NUMER]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "title",
+          "short": null,
+          "long": "--title",
+          "aliases": [],
+          "description": "Tytuł, do 160 znaków.",
+          "usage": "--title TYTUŁ",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "text",
+          "short": null,
+          "long": "--text",
+          "aliases": [],
+          "description": "Treść, do 10 000 znaków.",
+          "usage": "--text TREŚĆ",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "message_id",
+          "short": null,
+          "long": "--message-id",
+          "aliases": [],
+          "description": "Numer wiadomości; podaj go tylko wtedy, gdy powtarzasz polecenie po zerwanym połączeniu.",
+          "usage": "--message-id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "announcement-withdraw",
+      "description": "Wycofuje ogłoszenie, swoje albo agenta. Zostaje w księdze z datą. Wymaga sudo.",
+      "usage": "asystem data-office announcement-withdraw --id NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer ogłoszenia.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ],
+      "method": "announcement_withdraw"
     }
   ]
 }

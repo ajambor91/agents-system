@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from typing import Any
 
 from lib.authorization import ConfigurationInvalid, Refused
 from lib.office.commands import (
-    OfficeError, ban_line, days_flag, grant_line, list_flag, moment, number_flag, one_line, room_line, still_banned_line, text_flag,
+    OfficeError, announcement_line, ban_line, days_flag, grant_line, list_flag, moment, number_flag, one_line, room_line, still_banned_line, text_flag,
 )
 from lib.service_client import ServiceError, explain
 
+from .announcements_service import AnnouncementsService
 from .keys_service import KeysService
 from .rights_service import RightsService
 from .rooms_service import RoomsService
@@ -21,12 +23,13 @@ STATES = {"OPEN": "czeka na decyzję", "APPROVED": "zatwierdzony, czeka na odbi�
 class AppService:
     # Only these methods are commands: the name comes from the caller.
     COMMANDS = ("init", "register", "unregister", "rotate_keys", "applications", "approve", "reject", "grant", "revoke", "ban", "unban", "list", "check",
-                "rooms", "room_open", "room_close")
+                "rooms", "room_open", "room_close", "announcements", "announce", "announcement_withdraw")
 
-    def __init__(self, keys: KeysService, rights: RightsService, catalogue: RoomsService) -> None:
+    def __init__(self, keys: KeysService, rights: RightsService, catalogue: RoomsService, board: AnnouncementsService) -> None:
         self._keys = keys
         self._rights = rights
         self._catalogue = catalogue
+        self._board = board
 
     def exec(self, method_name: str, flags: dict[str, Any] | None = None) -> dict[str, Any]:
         try:
@@ -144,6 +147,28 @@ class AppService:
     def _room_close(self, flags: dict[str, Any]) -> tuple[str, Any]:
         result = self._catalogue.close(text_flag(flags, "place"))
         return f"Izba zamknięta dla nowych wpisów: {result['place']}", result
+
+    def _announcements(self, flags: dict[str, Any]) -> tuple[str, Any]:
+        result = self._board.list(before=text_flag(flags, "before") if flags.get("before") else None)
+        lines = [announcement_line(one) for one in result["items"]]
+        if result["next"] is not None:
+            lines.append(f"Starsze: sudo asystem data-office announcements --show --before {result['next']}")
+        return "\n".join(lines) or "Nie ma żadnych ogłoszeń.", result
+
+    def _announce(self, flags: dict[str, Any]) -> tuple[str, Any]:
+        number = text_flag(flags, "message_id") if flags.get("message_id") else secrets.token_hex(8)
+        try:
+            result = self._board.announce(title=text_flag(flags, "title"), text=text_flag(flags, "text"), message_id=number)
+        except ServiceError as exc:
+            if exc.code != "UNKNOWN_OUTCOME":
+                raise
+            raise OfficeError(f"Połączenie urwało się w trakcie (UNKNOWN_OUTCOME). Powtórz to samo polecenie z --message-id {number}: "
+                              "jeśli ogłoszenie już wisi, drugie nie powstanie.") from exc
+        return f"Ogłoszone: {result['id']}", result
+
+    def _announcement_withdraw(self, flags: dict[str, Any]) -> tuple[str, Any]:
+        result = self._board.withdraw(text_flag(flags, "id"))
+        return f"Ogłoszenie wycofane: {result['id']}", result
 
     @staticmethod
     def _actions(flags: dict[str, Any]) -> list[str]:

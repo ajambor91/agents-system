@@ -62,6 +62,12 @@ def room_line(room: Mapping[str, Any], news: str = "") -> str:
     return f"{room['place']}  {room['retentionHours']} h{closed}{news}: {one_line(room['purpose'])}"
 
 
+def announcement_line(announcement: Mapping[str, Any], news: str = "") -> str:
+    """news: what else to say about it, before its title."""
+    withdrawn = "" if announcement["withdrawnAt"] is None else ", wycofane"
+    return f"{announcement['id']}  {moment(announcement['at'])}  {announcement['author']}{withdrawn}{news}: {one_line(announcement['title'])}"
+
+
 def moment(seconds: int) -> str:
     return datetime.datetime.fromtimestamp(seconds).strftime("%Y-%m-%d %H:%M")
 

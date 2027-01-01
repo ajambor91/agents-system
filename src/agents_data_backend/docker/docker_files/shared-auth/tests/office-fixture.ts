@@ -44,6 +44,8 @@ export const BASIC_RIGHTS = [
   { subject: "*", actions: ["read"], scope: "exact", resource: "data/catalog" },
   { subject: "*", actions: ["read", "append"], scope: "subtree", resource: "data/market" },
   { subject: "*", actions: ["read", "append"], scope: "subtree", resource: "data/talk" },
+  { subject: "*", actions: ["read"], scope: "exact", resource: "data/announcement" },
+  { subject: "root", actions: ["append", "change"], scope: "exact", resource: "data/announcement" },
 ];
 
 export class OfficeFixture {

@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { after, test } from "node:test";
 import { MongoClient } from "mongodb";
 import { MongoLetters, type Letter, type LetterHead, type Letters } from "../src/letters.ts";
+import { Mongo } from "../src/mongo.ts";
 import { Forwarder } from "../../shared-service/tests/forwarder.ts";
 import { MemoryLetters } from "./memory-letters.ts";
 
@@ -64,17 +65,18 @@ test("letters in MongoDB keep the contract", { skip: url === undefined && "no TE
   await door.open();
   const direct = address.href;
   address.host = `127.0.0.1:${door.port}`;
-  const letters = new MongoLetters(address.href);
+  const mongo = new Mongo(address.href);
+  const letters = new MongoLetters(mongo);
   after(async () => {
-    await letters.close(); // also after a failure: an open connection would keep the process alive
+    await mongo.close(); // also after a failure: an open connection would keep the process alive
     await door.shut();
     const client = await new MongoClient(direct).connect();
     await client.db().dropDatabase();
     await client.close();
   });
-  assert.equal(letters.isAnswering, false);
-  await letters.check();
-  assert.equal(letters.isAnswering, true);
+  assert.equal(mongo.isAnswering, false);
+  await mongo.check();
+  assert.equal(mongo.isAnswering, true);
   await contract(letters);
   door.assertDurable();
 
@@ -93,19 +95,20 @@ test("a database that was away is heard again, also when it was away at the star
   await door.open();
   await door.shut();
   address.host = `127.0.0.1:${door.port}`;
-  const letters = new MongoLetters(address.href);
-  after(() => Promise.all([letters.close(), door.shut()]));
+  const mongo = new Mongo(address.href);
+  new MongoLetters(mongo); // it has indexes, which are made on the first good connection
+  after(() => Promise.all([mongo.close(), door.shut()]));
   for (let time = 0; time < 2; time += 1) {
-    await assert.rejects(letters.check(), { code: "DATABASE_UNAVAILABLE" });
+    await assert.rejects(mongo.check(), { code: "DATABASE_UNAVAILABLE" });
     await door.open();
-    await letters.check();
-    assert.equal(letters.isAnswering, true);
+    await mongo.check();
+    assert.equal(mongo.isAnswering, true);
     await door.shut();
   }
 });
 
 test("a server that is not there is reported, not waited for", async () => {
-  const letters = new MongoLetters("mongodb://127.0.0.1:1/appdb");
-  await assert.rejects(letters.send(letter), { code: "DATABASE_UNAVAILABLE" });
-  await letters.close();
+  const mongo = new Mongo("mongodb://127.0.0.1:1/appdb");
+  await assert.rejects(new MongoLetters(mongo).send(letter), { code: "DATABASE_UNAVAILABLE" });
+  await mongo.close();
 });

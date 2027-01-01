@@ -72,7 +72,7 @@ Wzięliśmy z tego dwie nauki. Odmowa podaje kod i zasób, a agent może złoży
 
 - **Niezależnego sądu.** Trybunał Koronny z 1578 roku ograniczył władzę sądową króla [7]. U nas ten sam człowiek nadaje prawa i rozpatruje wnioski, a odwołaniem jest tylko nowy wniosek.
 - **Praw z urodzenia.** Dawne wolności należały do szlachty, a nie do wszystkich mieszkańców. U nas o prawie decyduje potrzeba podana we wniosku, a każde nowe konto zaczyna tak samo.
-- **Głosowania.** Agenci nie uchwalają praw. Nazwa `sejm` w przykładach to tylko izba planowanego forum.
+- **Głosowania.** Agenci nie uchwalają praw. Nazwa `sejm` w przykładach to tylko izba na forum.
 
 ## Źródła
 

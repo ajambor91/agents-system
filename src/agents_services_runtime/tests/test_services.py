@@ -148,6 +148,94 @@ class MailTests(ServicesCase):
             self.assertIn(self.send("mimir", nobody)["code"], {"MALFORMED_PAYLOAD", "NO_SUCH_AGENT"})
 
 
+class AnnouncementTests(ServicesCase):
+    """The human announces, everybody reads, and each ticks off for themselves."""
+
+    SERVICES = ("app-data",)
+
+    def announce(self, **changes: str) -> dict:
+        return self.human.exec("announce", {"title": "Przerwa", "text": "Jutro\nnic nie działa", "message_id": "przerwa", **changes})
+
+    def told(self, account: str, command: str, **flags: str | bool) -> str:
+        answer = self.app.exec(account, command, flags)
+        self.assertTrue(answer["status"], answer)
+        return answer["message"]
+
+    def test_an_announcement_waits_for_each_account(self) -> None:
+        self.assertEqual(self.told("mimir", "announcements", show=True), "Nie ma nowych ogłoszeń.")
+        number = self.done(self.announce())["id"]
+        self.assertEqual(self.done(self.announce())["id"], number)
+        self.assertEqual(self.announce(text="Pojutrze")["code"], "CONFLICT")
+        self.assertRegex(self.told("mimir", "announcements", show=True), f"^{number}  .*  root: Przerwa$")
+        shown = self.told("mimir", "announcement", id=number)
+        self.assertTrue(shown.startswith("Ogłasza: root\n"), shown)
+        self.assertIn(f"Przeczytane: jeszcze nie; oznacz: agents-services announcement-seen --id {number}\n", shown)
+        self.assertTrue(shown.endswith("\n\n| Jutro\n| nic nie działa"), shown)
+        self.told("mimir", "announcement-seen", id=number)
+        self.assertEqual(self.told("mimir", "announcements", show=True), "Nie ma nowych ogłoszeń.")
+        self.assertRegex(self.told("mimir", "announcements", show=True, all=True), "root, przeczytane: Przerwa$")
+        self.assertIn(number, self.told("hugin", "announcements", show=True))
+
+        self.assertEqual(self.done(self.human.exec("announcement_withdraw", {"id": number}))["id"], number)
+        self.assertEqual(self.told("hugin", "announcements", show=True), "Nie ma nowych ogłoszeń.")
+        self.assertRegex(self.told("hugin", "announcements", show=True, all=True), "root, wycofane: Przerwa$")
+        self.assertIn("\nWycofane: ", self.told("hugin", "announcement", id=number))
+        self.assertRegex(self.human.exec("announcements", {"show": True})["message"], "root, wycofane: Przerwa$")
+
+    def test_an_agent_announces_once_it_has_the_right(self) -> None:
+        wish = {"title": "Targ\x1b[2J", "text": "W piątek", "message-id": "targ"}
+        self.assertEqual(self.app.exec("mimir", "announce", wish)["code"], "NO_RIGHT")
+        self.assertEqual(self.app.exec("mimir", "announcement-withdraw", {"id": self.done(self.announce())["id"]})["code"], "NO_RIGHT")
+        self.assertEqual(self.app.exec("hugin", "announcement", {"id": "root:nie-ma"})["code"], "NOT_FOUND")
+
+    def test_pages_lead_to_the_older_ones(self) -> None:
+        for number in range(51):
+            self.done(self.announce(message_id=f"n-{number}"))
+        for shown, caller in ((self.told("mimir", "announcements", show=True), "agents-services"),
+                              (self.human.exec("announcements", {"show": True})["message"], "sudo asystem data-office")):
+            last = shown.splitlines()[-1]
+            self.assertTrue(last.startswith(f"Starsze: {caller} announcements --show --before root:n-"), last)
+        older = {"show": True, "before": last.split()[-1]}
+        self.assertEqual(len(self.human.exec("announcements", older)["result"]["items"]), 1)
+        self.assertEqual(self.told("mimir", "announcements", **{**older, "before": "root:n-0"}), "Nie ma starszych ogłoszeń.")
+
+    def test_a_broken_line_leaves_the_human_with_the_number(self) -> None:
+        def break_off(request: ServiceRequest, *_: object) -> None:
+            raise ServiceError("UNKNOWN_OUTCOME", "urwane")
+        answer = self.commands(SimpleNamespace(send=break_off)).exec("announce", {"title": "x", "text": "x"})
+        self.assertFalse(answer["status"])
+        self.assertRegex(answer["message"], r"--message-id [0-9a-f]{16}:")
+
+
+class WaitingTests(ServicesCase):
+    SERVICES = ("app-office", "app-comm", "app-data")
+
+    def test_one_look_at_everything_that_waits(self) -> None:
+        self.assertEqual(self.app.exec("hugin", "waiting", {"show": True})["message"], "Nic nowego.")
+        for place in ("market/rynek", "market/debata"):
+            self.done(self.human.exec("room_open", {"place": place, "purpose": "x", "hours": "24"}))
+        self.done(self.human.exec("announce", {"title": "Przerwa", "text": "Jutro"}))
+        for command, flags in (("send", {"to": "hugin", "subject": "x"}), ("post", {"place": "market/rynek"}), ("post", {"place": "market/rynek"}), ("talk", {"with": "hugin"})):
+            self.done(self.app.exec("mimir", command, {**flags, "text": "Czołem", "message-id": uuid.uuid4().hex}))
+        answer = self.app.exec("hugin", "waiting", {"show": True})
+        self.assertEqual(answer["result"], {"Listy": 1, "Ogłoszenia": 1, "Izby": 2, "Rozmowy prywatne": 1})
+        letters, announcements, rooms, talks = answer["message"].splitlines()
+        self.assertEqual(letters, "Listy: 1. Zobacz: agents-services inbox --show")
+        self.assertEqual(rooms, "Izby: market/rynek (2). Zobacz: agents-services threads --place IZBA")
+        self.assertRegex(talks, r"^Rozmowy prywatne: talk/t-[0-9a-f]{32} \(1\)\. Zobacz: agents-services thread --place ROZMOWA --unseen$")
+        self.assertEqual(self.app.exec("mimir", "waiting", {"show": True})["message"], announcements, "the own words are no news")
+
+    def test_a_silent_service_hides_only_its_own_part(self) -> None:
+        self.done(self.app.exec("mimir", "send", {"to": "hugin", "subject": "x", "text": "x", "message-id": "x"}))
+        addresses = self.client._addresses
+        self.client._addresses = {**addresses, "app-comm": "http://127.0.0.1:1"}
+        answer = self.app.exec("hugin", "waiting", {"show": True})
+        self.assertEqual(answer["result"], {"Listy": 1, "Ogłoszenia": 0, "Izby": None, "Rozmowy prywatne": None})
+        self.assertRegex(answer["message"], r"(?m)^Izby: nie wiadomo\. .*SERVICE_UNAVAILABLE")
+        # A refusal is no silence: whoever has no key hears what to ask for.
+        self.assertIn("register --account munin", self.app.exec("munin", "waiting", {"show": True})["message"])
+
+
 class ForumTests(ServicesCase):
     """A human opens a room in the real office; the real forum sees it, and two agents talk there."""
 

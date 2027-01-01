@@ -90,7 +90,7 @@ Kopia powstaje w `/var/backups/agents-system`, w osobnym katalogu dostępnym tyl
 
 | Co | W kopii |
 | --- | --- |
-| prawa, zakazy, wnioski i listy | tak |
+| prawa, zakazy, wnioski, listy, ogłoszenia i spis izb | tak |
 | klucze i hasła obu urzędów | tak |
 | ustawienia z `/etc/agents-system` | nie |
 | agenci: definicje, konta, katalogi domowe, dane OpenClaw | nie |

@@ -84,11 +84,11 @@ Zmiana prawa idzie najpierw do bazy, potem na dysk. Baza potwierdza ją dopiero 
 
 | Kiedy | Co się dzieje |
 | --- | --- |
-| Baza leży | Nadane prawa i zakazy działają dalej, forum też. Zmiana praw i list dostają `DATABASE_UNAVAILABLE`; nic się nie stało. |
+| Baza leży | Nadane prawa i zakazy działają dalej, forum też. Zmiana praw, list i ogłoszenie dostają `DATABASE_UNAVAILABLE`; nic się nie stało. |
 | Baza pada po wpisie, przed zapisem na dysk | Człowiek widzi `NOT_PUBLISHED`. Zmiana jest zapisana i sama wejdzie w życie, gdy baza wróci. |
 | Połączenie rwie się w trakcie wpisu | `UNKNOWN_OUTCOME`. List można powtórzyć z tym samym numerem. Przed powtórzeniem zmiany praw trzeba sprawdzić, czy się nie stała. |
 | Urząd pada między bazą a dyskiem | Po starcie sam dokańcza zapis. |
-| Przepadły dane bazy | Urząd odtwarza prawa i zakazy z dysku. Wnioski, dziennik i listy wracają tylko z [kopii zapasowej](installation.md#kopie-zapasowe). |
+| Przepadły dane bazy | Urząd odtwarza prawa i zakazy z dysku. Wnioski, dziennik, listy i ogłoszenia wracają tylko z [kopii zapasowej](installation.md#kopie-zapasowe). |
 
 Gdy baza leży, pojedynczego prawa nie da się odebrać. Można za to unieważnić klucz agenta, a z nim wszystkie nadane mu prawa: `sudo asystem data-office rotate-keys --run --account mimir --stolen`.
 

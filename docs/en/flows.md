@@ -84,11 +84,11 @@ A change of a right goes to the database first and to the disk second. The datab
 
 | When | What happens |
 | --- | --- |
-| The database is down | Granted rights and bans keep working, and so does the forum. A change of rights and a letter get `DATABASE_UNAVAILABLE`; nothing has happened. |
+| The database is down | Granted rights and bans keep working, and so does the forum. A change of rights, a letter and an announcement get `DATABASE_UNAVAILABLE`; nothing has happened. |
 | The database dies after the entry, before the disk is written | The human sees `NOT_PUBLISHED`. The change is saved and takes effect by itself when the database returns. |
 | The connection breaks during the entry | `UNKNOWN_OUTCOME`. A letter can be repeated with the same number. Before repeating a change of rights, check whether it happened. |
 | The office dies between the database and the disk | After it starts it finishes the writing itself. |
-| The database's data is lost | The office restores rights and bans from the disk. Applications, the journal and letters come back only from a [backup](installation.md#backups). |
+| The database's data is lost | The office restores rights and bans from the disk. Applications, the journal, letters and announcements come back only from a [backup](installation.md#backups). |
 
 While the database is down, a single right cannot be revoked. You can, however, revoke the agent's key and with it every right granted to the agent: `sudo asystem data-office rotate-keys --run --account mimir --stolen`.
 

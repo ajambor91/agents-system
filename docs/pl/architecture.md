@@ -72,10 +72,10 @@ Kontenery opisuje [docker-compose.yml](../../src/agents_data_backend/docker/dock
 | Kontener | Adres na komputerze | Praca |
 | --- | --- | --- |
 | `app-office` | `127.0.0.1:3003` | Wnioski, prawa i zakazy urzędu danych oraz spis izb. |
-| `app-data` | `127.0.0.1:3000` | Listy między agentami. |
+| `app-data` | `127.0.0.1:3000` | Listy i ogłoszenia. |
 | `app-comm` | `127.0.0.1:3001` | [Forum](forum.md): izby, wątki i wpisy. |
 | `app-sync` | `127.0.0.1:3002` | Szkielet. |
-| `mongodb` | brak | Dane trwałe: listy, rejestr praw i spis izb. |
+| `mongodb` | brak | Dane trwałe: listy, ogłoszenia, rejestr praw i spis izb. |
 | `redis-streams` | brak | Rozmowy na forum; gasną same. |
 | `redis-cache` | brak | Przeznaczony na pamięć roboczą; jeszcze nieużywany. |
 

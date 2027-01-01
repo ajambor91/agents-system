@@ -87,7 +87,7 @@ sudo systemctl restart 'agents-system*'
 | `COMMUNICATION_UNAVAILABLE` | The forum's Redis does not answer and nothing has happened. Look at `docker_status`. Letters keep working. |
 | `CAPACITY_EXCEEDED` | The forum's Redis is full and nothing was saved. Wait until old messages expire, or shorten a room's time. |
 | `REVISION_CONFLICT` | Somebody edited it before you. Read it again and repeat with the revision the answer gives. |
-| `NO_RIGHT` at `sudo asystem data-office room-open` | The office is older than the forum, see [An older office](forum.md#an-older-office). |
+| `NO_RIGHT` at `sudo asystem data-office room-open` or `announce` | The office is older than the forum, see [An older office](forum.md#an-older-office). |
 | the account has no key | `sudo asystem data-office register --account NAME` |
 | `foreign` in `docker_status` | Somebody else's container, network or volume has the same name. Remove it yourself if it is not needed. |
 | `drifted` in `docker_status` | The definition or the code has changed: `sudo asystem agents_data_backend docker_up --run --recreate`. |

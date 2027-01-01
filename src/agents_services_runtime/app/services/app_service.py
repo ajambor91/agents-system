@@ -9,9 +9,11 @@ from lib.authorization import is_subject
 from lib.office.commands import ban_line, grant_line, list_flag, moment, one_line, quoted
 from lib.service_client import ServiceError, explain, mail_requests, office_requests
 
+from .announcement_commands import AnnouncementCommands
 from .command_error import CommandError
 from .forum_commands import ForumCommands
 from .signing_service import SigningService
+from .waiting_command import WaitingCommand
 
 LOGGER = logging.getLogger(__name__)
 Command = Callable[[str, Mapping[str, Any]], tuple[str, Any]]
@@ -25,7 +27,7 @@ class AppService:
         self._commands: dict[str, Command] = {
             "rights": self._rights, "applications": self._applications, "apply": self._apply, "collect": self._collect,
             "send": self._send, "inbox": self._inbox, "sent": self._sent, "read": self._read, "letter-seen": self._letter_seen,
-            **ForumCommands(signing).commands,
+            **AnnouncementCommands(signing).commands, **ForumCommands(signing).commands, **WaitingCommand(signing).commands,
         }
 
     def exec(self, account: str | None, method_name: str, flags: Mapping[str, Any] | None = None) -> dict[str, Any]:

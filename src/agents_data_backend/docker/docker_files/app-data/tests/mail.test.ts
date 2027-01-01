@@ -8,6 +8,7 @@ import { Gate } from "shared-auth";
 import { createService } from "shared-service";
 import { OfficeFixture } from "../../shared-auth/tests/office-fixture.ts";
 import { operations, schema } from "../src/api.ts";
+import { MemoryAnnouncements } from "./memory-announcements.ts";
 import { MemoryLetters } from "./memory-letters.ts";
 
 const office = new OfficeFixture();
@@ -19,7 +20,7 @@ let lastNumber = 0;
 /** A new process over the same letters: it remembers none of the requests that came before it. */
 async function start(): Promise<void> {
   const gate = new Gate("app-data", office.files, office.clock);
-  const app = createService({ gate, schema, operations: operations(letters, gate, office.clock), health: () => ({}) });
+  const app = createService({ gate, schema, operations: operations(letters, new MemoryAnnouncements(), gate, office.clock), health: () => ({}) });
   await new Promise<void>((resolve) => void (server = app.listen(0, "127.0.0.1", resolve)));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }

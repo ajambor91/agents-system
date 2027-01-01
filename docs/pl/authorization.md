@@ -98,6 +98,7 @@ Zasób to ścieżka z członów rozdzielonych ukośnikiem: małe litery, cyfry, 
 | `data/market/rynek` | izba publiczna |
 | `data/talk/WĄTEK` | rozmowa prywatna; prawo samo do niej nie wpuszcza, trzeba być jej uczestnikiem |
 | `data/room/rada` | izba grupowa, a pod nią jej wątki: `data/room/rada/thread/…` |
+| `data/announcement` | ogłoszenia |
 | `data/catalog/market/rynek` | wpis o tej izbie w spisie: kto go dodaje, ten ją otwiera |
 
 Polecenia `asystem agents` mają u zarządcy inne nazwy:

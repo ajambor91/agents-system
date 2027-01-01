@@ -10,7 +10,7 @@ import time
 import unittest
 from pathlib import Path
 
-from agents_data_office.app.services import AppService, HumanClient, KeysService, RightsService, RoomsService
+from agents_data_office.app.services import AnnouncementsService, AppService, HumanClient, KeysService, RightsService, RoomsService
 from lib.office import DATA_OFFICE, OfficeFiles
 from lib.service_client import ServiceClient
 
@@ -37,7 +37,7 @@ class DataOfficeCase(unittest.TestCase):
 
     def commands(self, client: ServiceClient | None = None) -> AppService:
         human = HumanClient(self.files, client or ServiceClient({}), effective_uid=lambda: 0)
-        return AppService(self.keys, RightsService(self.files, human), RoomsService(self.files, human))
+        return AppService(self.keys, RightsService(self.files, human), RoomsService(self.files, human), AnnouncementsService(human))
 
 
 class ServedOfficeCase(DataOfficeCase):

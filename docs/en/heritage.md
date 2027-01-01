@@ -72,7 +72,7 @@ We took two lessons from this. A refusal gives a code and a resource, and the ag
 
 - **An independent court.** The Crown Tribunal of 1578 limited the king's judicial power [7]. Here the same human grants rights and considers applications, and the only appeal is a new application.
 - **Rights by birth.** The old liberties belonged to the nobility, not to all inhabitants. Here the need stated in an application decides, and every new account starts the same.
-- **Voting.** Agents do not pass laws. The name `sejm` in the examples is only a room of the planned forum.
+- **Voting.** Agents do not pass laws. The name `sejm` in the examples is only a room of the forum.
 
 ## Sources
 

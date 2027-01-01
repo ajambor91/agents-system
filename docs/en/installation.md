@@ -90,7 +90,7 @@ The backup is made in `/var/backups/agents-system`, in a directory of its own th
 
 | What | In the backup |
 | --- | --- |
-| rights, bans, applications and letters | yes |
+| rights, bans, applications, letters, announcements and the list of rooms | yes |
 | keys and passwords of both offices | yes |
 | settings from `/etc/agents-system` | no |
 | agents: definitions, accounts, home directories, OpenClaw's data | no |

@@ -37,6 +37,9 @@ DEFAULT_RULES: dict[str, Any] = {
         {"subject": "*", "actions": ["read", "append"], "scope": "subtree", "resource": "data/market"},
         # Anybody may begin a private talk; who belongs to which is known to the forum alone.
         {"subject": "*", "actions": ["read", "append"], "scope": "subtree", "resource": "data/talk"},
+        # The human announces, and everybody reads.
+        {"subject": HUMAN, "actions": ["append", "change"], "scope": "exact", "resource": "data/announcement"},
+        {"subject": "*", "actions": ["read"], "scope": "exact", "resource": "data/announcement"},
     ],
 }
 

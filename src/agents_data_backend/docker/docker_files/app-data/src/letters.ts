@@ -1,10 +1,7 @@
 /** Letters between agents: inserted once, never overwritten, and kept until somebody decides otherwise. */
 
-import { MongoClient, type Collection } from "mongodb";
-import { DatabaseLine, DURABLE } from "shared-service";
-
-const ANSWER_WITHIN_MS = 3000;
-const DUPLICATE_KEY = 11000;
+import type { Collection } from "mongodb";
+import { isDuplicate, olderThan, type Mongo } from "./mongo.ts";
 
 /** What a list shows. The text comes only with the letter itself: a page of long ones would not fit in an answer. */
 export interface LetterHead {
@@ -34,46 +31,22 @@ export interface Letters {
 }
 
 export class MongoLetters implements Letters {
-  readonly #client: MongoClient;
+  readonly #mongo: Mongo;
   readonly #letters: Collection<any>;
-  readonly #line = new DatabaseLine(() => this.#client.connect(), "Baza listów nie odpowiada; spróbuj później");
-  #indexes: Promise<unknown> | undefined;
 
-  constructor(url: string) {
-    this.#client = new MongoClient(url, { serverSelectionTimeoutMS: ANSWER_WITHIN_MS, writeConcern: DURABLE });
-    this.#letters = this.#client.db().collection("letters");
-  }
-
-  get isAnswering(): boolean {
-    return this.#line.isAnswering;
-  }
-
-  /** Asks the database one small question, so that health tells the truth before the first letter. */
-  check(): Promise<void> {
-    return this.#line.ask(async () => {
-      // In the order of the lists, so that a page is read from the index and nothing has to be sorted.
-      this.#indexes ??= Promise.all([this.#letters.createIndex({ to: 1, sentAt: -1, _id: -1 }), this.#letters.createIndex({ from: 1, sentAt: -1, _id: -1 })])
-        .catch((error) => {
-          this.#indexes = undefined;
-          throw error;
-        });
-      await this.#indexes;
-      await this.#letters.findOne({ _id: "" });
-    });
-  }
-
-  close(): Promise<void> {
-    return this.#client.close();
+  constructor(mongo: Mongo) {
+    this.#mongo = mongo;
+    this.#letters = mongo.collection("letters", { to: 1, sentAt: -1, _id: -1 }, { from: 1, sentAt: -1, _id: -1 });
   }
 
   send(letter: Letter): Promise<Letter> {
-    return this.#line.change(async () => {
+    return this.#mongo.line.change(async () => {
       const { id, ...content } = letter;
       try {
         await this.#letters.insertOne({ _id: id, ...content });
         return letter;
       } catch (error) {
-        if ((error as { code?: unknown }).code !== DUPLICATE_KEY) throw error;
+        if (!isDuplicate(error)) throw error;
         // The refusal too came only after the journal was written (DURABLE), so the earlier letter is safe on the disk.
         return fromStore(await this.#letters.findOne({ _id: id }));
       }
@@ -81,8 +54,8 @@ export class MongoLetters implements Letters {
   }
 
   list(side: Side, account: string, onlyUnseen: boolean, limit: number, last?: LetterHead): Promise<LetterHead[]> {
-    return this.#line.ask(async () => {
-      const older = last && { sentAt: { $lte: last.sentAt }, $or: [{ sentAt: { $lt: last.sentAt } }, { _id: { $lt: last.id } }] };
+    return this.#mongo.line.ask(async () => {
+      const older = olderThan("sentAt", last && { id: last.id, at: last.sentAt });
       const found = await this.#letters.find({ [side]: { $eq: account }, ...(onlyUnseen ? { seenAt: null } : {}), ...older }, { projection: { text: 0 } })
         .sort({ sentAt: -1, _id: -1 }).limit(limit).toArray();
       return found.map(fromStore);
@@ -90,14 +63,14 @@ export class MongoLetters implements Letters {
   }
 
   find(side: Side, account: string, id: string): Promise<Letter | null> {
-    return this.#line.ask(async () => {
+    return this.#mongo.line.ask(async () => {
       const letter = await this.#letters.findOne({ _id: { $eq: id }, [side]: { $eq: account } });
       return letter === null ? null : fromStore(letter);
     });
   }
 
   markSeen(account: string, id: string, at: number): Promise<boolean> {
-    return this.#line.ask(async () => {
+    return this.#mongo.line.ask(async () => {
       const mine = { _id: { $eq: id }, to: { $eq: account } };
       return (await this.#letters.updateOne(mine, [{ $set: { seenAt: { $ifNull: ["$seenAt", at] } } }])).matchedCount === 1;
     });

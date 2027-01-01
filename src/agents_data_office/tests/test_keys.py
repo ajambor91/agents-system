@@ -5,7 +5,7 @@ import stat
 import unittest
 from pathlib import Path
 
-from agents_data_office.app.services import AppService, HumanClient, KeysService, RightsService, RoomsService
+from agents_data_office.app.services import AnnouncementsService, AppService, HumanClient, KeysService, RightsService, RoomsService
 from agents_data_office.tests.data_office_case import ME, DataOfficeCase
 from lib.authorization import ConfigurationInvalid
 from lib.office import OfficeError
@@ -29,7 +29,7 @@ class KeysTests(DataOfficeCase):
         rules = json.loads(path.read_text())
         rules["hard_barrier"] = {"enabled": True, "rules": [{"resource": "data/x", "actions": ["*"], "who": "everyone", "reason": "moje"}]}
         own = {"subject": "mimir", "actions": ["read"], "scope": "exact", "resource": "data/room/rada"}
-        rules["basic_rights"] = [right for right in rules["basic_rights"] if right["resource"] not in ("data/catalog", "data/market")] + [own]
+        rules["basic_rights"] = [right for right in rules["basic_rights"] if right["resource"] not in ("data/catalog", "data/market", "data/talk", "data/announcement")] + [own]
         path.write_text(json.dumps(rules))
         (self.directory / "registry/rooms.json").unlink()
         before, commands = path.read_bytes(), self.commands()
@@ -45,7 +45,7 @@ class KeysTests(DataOfficeCase):
         after = json.loads(path.read_text())
         self.assertEqual(after["hard_barrier"], rules["hard_barrier"])
         self.assertEqual(after["basic_rights"][:len(rules["basic_rights"])], rules["basic_rights"])
-        self.assertEqual(len(after["basic_rights"]), len(rules["basic_rights"]) + 3)
+        self.assertEqual(len(after["basic_rights"]), len(rules["basic_rights"]) + 6)
         self.assertEqual(commands.exec("init", {"run": True})["message"], "Urząd usług już jest, niczego nie zmieniam.")
 
     def test_private_keys_are_private_and_the_rest_is_readable(self) -> None:
@@ -95,9 +95,9 @@ class KeysTests(DataOfficeCase):
     def test_without_sudo_nothing_changes(self) -> None:
         plain = KeysService(self.files, ME, effective_uid=lambda: 1000, root_account=ME)
         human = HumanClient(self.files, ServiceClient({}), effective_uid=lambda: 1000)
-        commands = AppService(plain, RightsService(self.files, human), RoomsService(self.files, human))
+        commands = AppService(plain, RightsService(self.files, human), RoomsService(self.files, human), AnnouncementsService(human))
         given = {"account": "mimir", "id": "w-1", "reason": "x", "actions": "read", "action": "read", "resource": "data/room", "days": "1",
-                 "place": "market/rynek", "purpose": "x", "hours": "24"}
+                 "place": "market/rynek", "purpose": "x", "hours": "24", "title": "x", "text": "x"}
         for name in AppService.COMMANDS:
             answer = commands.exec(name, given)
             if name in ("list", "check", "rooms"):

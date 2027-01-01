@@ -34,7 +34,7 @@ SOCKET_PATH = "{{SYSTEM_SERVICES_RUNTIME_SOCKET}}"
 MODULE_NAME = "agents_services_runtime"
 TIMEOUT_SECONDS = 60
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
-SENDING_COMMANDS = ("send", "post", "talk")
+SENDING_COMMANDS = ("send", "post", "talk", "announce")
 LISTEN_EVERY_SECONDS = 5
 # Something is being restarted. The same cursor loses nothing, so it is enough to wait.
 PASSING_REFUSALS = ("SERVICE_UNAVAILABLE", "COMMUNICATION_UNAVAILABLE", "REPLAYED", "KEY_RETIRING")
