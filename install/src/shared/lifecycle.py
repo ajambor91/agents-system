@@ -15,6 +15,7 @@ from ..consts import (
 )
 from ..errors import InstallationError
 from ..models import Account, InstallConfiguration
+from .runtime_directories import validate_runtime_directory
 from .shared import absolute, is_below
 
 
@@ -104,7 +105,7 @@ def configuration_from_journal(journal: Any, *, package_dir: Path | None = None,
                 raise InstallationError("Główne katalogi instalacji nie mogą się nakładać")
     source = configuration.package_dir if package_dir is None else absolute(str(package_dir), 'SOURCE', must_exist=True)
     if require_source and not source.is_dir():
-        raise InstallationError(f"Brak pakietu źródłowego: {source}")
+        raise InstallationError(f"Brak pakietu źródłowego: {source}; wskaż checkout przez --source")
     return replace(configuration, package_dir=source, force=True, verbose=verbose)
 
 
@@ -124,7 +125,13 @@ def validate_owned_directory(path: Path, configuration: InstallConfiguration) ->
         raise InstallationError(f"Marker nie należy do tej instalacji: {path}")
 
 
-def validate_owned_installation(configuration: InstallConfiguration) -> None:
+def previous_journal(arguments: Any, app_name: str) -> Any:
+    """The journal named on the command line, otherwise the last operation that still stands."""
+    from ..journal import InstallJournal
+    return InstallJournal.open(Path(arguments.journal)) if arguments.journal else InstallJournal.latest(app_name)
+
+
+def validate_owned_installation(configuration: InstallConfiguration, *, run_root: Path) -> None:
     install = configuration.install_dir
     if configuration.mode == 'dev' and not configuration.clone_repo:
         if not install.is_symlink() or install.resolve() != configuration.package_dir.resolve():
@@ -133,8 +140,12 @@ def validate_owned_installation(configuration: InstallConfiguration) -> None:
         if not install.is_dir():
             raise InstallationError(f"Brak zainstalowanej aplikacji: {install}")
         validate_owned_directory(install, configuration)
-    for path in (configuration.config_dir, configuration.data_dir, configuration.runtime_dir):
+    for path in (configuration.config_dir, configuration.data_dir):
         validate_owned_directory(path, configuration)
+    if is_below(configuration.runtime_dir, run_root):
+        validate_runtime_directory(configuration.runtime_dir, configuration.user_system)
+    else:
+        validate_owned_directory(configuration.runtime_dir, configuration)
     if not configuration.config_dir.is_dir():
         raise InstallationError("Brak aktywnej konfiguracji instalacji")
 
@@ -171,7 +182,6 @@ def transaction(configuration: InstallConfiguration, journal_configuration: dict
         outputs = action(journal)
         outputs['journal'] = str(journal.root)
         journal.finish('success', outputs=outputs)
-        return outputs
     except Exception as exc:
         journal.finish('failed', error=str(exc))
         try:
@@ -179,6 +189,8 @@ def transaction(configuration: InstallConfiguration, journal_configuration: dict
         except InstallationError as rollback_error:
             raise InstallationError(f"{exc}; {rollback_error}") from exc
         raise InstallationError(str(exc)) from exc
+    InstallJournal.prune(configuration.app_name)
+    return outputs
 
 
 def managed_commands(journal: Any, configuration: InstallConfiguration) -> list[Path]:

@@ -4,6 +4,7 @@
 # without root, the only one that reads those keys. Its socket lives in its own
 # world-traversable directory {{SYSTEM_SERVICES_RUNTIME_DIR}} (0755) with mode
 # 0666: any local account may connect and acts only in its own name.
+# systemd-tmpfiles makes the directory (/etc/tmpfiles.d), before this unit starts.
 #
 # The code and the configuration are readable for {{USER_SYSTEM}}: this process
 # gets that group, the account itself does not, and all is read-only here.
@@ -36,8 +37,6 @@ Environment="APP_ENV_PATH={{APP_ENV_PATH}}"
 Environment="AGENTS_MANAGER_LOG_LEVEL=INFO"
 Environment="PYTHONUNBUFFERED=1"
 Environment="PYTHONDONTWRITEBYTECODE=1"
-# "+": as root, outside this unit's sandbox.
-ExecStartPre=+/usr/bin/install -d -m 0755 -o {{SERVICES_ACCOUNT}} -g {{SERVICES_ACCOUNT}} {{SYSTEM_SERVICES_RUNTIME_DIR}}
 ExecStart={{PYTHON_BIN}} -u -m agents_services_runtime.runtime
 Restart=on-failure
 RestartSec=2s

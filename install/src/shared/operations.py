@@ -98,9 +98,9 @@ def atomic_text(target: Path, content: str, *, mode: int = 0o640, owner: tuple[i
 
 
 def copy_payload_tree(source: Path, target: Path, *, application_sources: Path) -> None:
-    """Copy source payload without a generated copy of the installer package."""
+    """Copy source payload without a generated copy of the installer package, caches and downloaded packages."""
     def ignore(directory: str, names: list[str]) -> list[str]:
-        ignored = [name for name in names if name == '__pycache__']
+        ignored = [name for name in names if name in {'__pycache__', 'node_modules'}]
         if Path(directory) == application_sources and 'install' in names:
             ignored.append('install')
         return ignored

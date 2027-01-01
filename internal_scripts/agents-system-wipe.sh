@@ -23,7 +23,8 @@
 # Also removed: agents-system*.service units, INSTALL_DIR, APP_CONFIG_DIR,
 # IPC_OFFICE_DIR and DATA_OFFICE_DIR (rights, bans, keys and passwords of both
 # offices), APP_DATA_DIR, APP_RUNTIME_DIR, SYSTEM_SHELL_RUNTIME_DIR,
-# SYSTEM_SERVICES_RUNTIME_DIR, /dev/shm/agents-system, the SERVICES_ACCOUNT account,
+# SYSTEM_SERVICES_RUNTIME_DIR, /etc/tmpfiles.d/agents-system.conf, the installer's journals
+# (/var/lib/agents-system-installer), /dev/shm/agents-system, the SERVICES_ACCOUNT account,
 # wrappers in /usr/local/bin that point into INSTALL_DIR, the agents-shell client
 # with its /etc/shells entry, the agents-shell MCP adapter, the agents-services
 # client and the old OpenClaw
@@ -50,7 +51,7 @@ verbose=false
 requested_agents=()
 
 usage() {
-    sed -n '2,31p' "$SCRIPT_PATH" | sed 's/^# \{0,1\}//'
+    sed -n '2,32p' "$SCRIPT_PATH" | sed 's/^# \{0,1\}//'
 }
 
 while (($#)); do
@@ -150,12 +151,14 @@ echo "Agenci do usunięcia: ${agents[*]:-(brak)}"
 echo "Instalacja: $INSTALL_DIR, konfiguracja: $APP_CONFIG_DIR, dane: $APP_DATA_DIR"
 
 # 1. Services first, so nothing recreates sockets or files while wiping.
-mapfile -t units < <(systemctl list-unit-files 'agents-system*.service' --no-legend 2>/dev/null | awk '{print $1}')
+# Also services that still run after somebody deleted their unit files.
+mapfile -t units < <({ systemctl list-unit-files 'agents-system*.service' --no-legend --plain
+                       systemctl list-units 'agents-system*.service' --all --no-legend --plain; } 2>/dev/null | awk '{print $1}' | sort -u)
 if ((${#units[@]})); then
-    run systemctl disable --now "${units[@]}"
+    run systemctl stop "${units[@]}"
 fi
-for unit in /etc/systemd/system/agents-system*.service; do
-    [[ -e $unit ]] && run rm -f -- "$unit"
+for unit in /etc/systemd/system/agents-system*.service /etc/systemd/system/*.wants/agents-system*.service /etc/tmpfiles.d/agents-system.conf; do
+    [[ -e $unit || -L $unit ]] && run rm -f -- "$unit"
 done
 run systemctl daemon-reload
 
@@ -176,7 +179,7 @@ done
 
 # 3. Application directories.
 for directory in "$INSTALL_DIR" "$APP_CONFIG_DIR" "$IPC_OFFICE_DIR" "$DATA_OFFICE_DIR" "$APP_DATA_DIR" "$APP_RUNTIME_DIR" \
-                 "$SHELL_RUNTIME_DIR" "$SERVICES_RUNTIME_DIR" \
+                 "$SHELL_RUNTIME_DIR" "$SERVICES_RUNTIME_DIR" /var/lib/agents-system-installer \
                  /dev/shm/agents-system "$USER_SYSTEM_HOME/.agents/openclaw_plugins"; do
     if [[ -e $directory ]] && safe_path "$directory"; then
         run rm -rf -- "$directory"

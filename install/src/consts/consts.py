@@ -9,6 +9,11 @@ SAFE_APP_NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 REQUIRED_DEFAULTS: set[str] = set()
 MARKER_NAME = ".agents-system-install.json"
 UNIT_ROOT = Path("/etc/systemd/system")
+# Journals outlive a boot and lie outside the data directory, which the system user may write.
+JOURNAL_STATE_ROOT = Path("/var/lib")
+# Each one keeps a copy of what it replaced; older finished ones are deleted.
+KEPT_JOURNALS = 5
+SERVICE_READY_SECONDS = 30.0
 
 
 ENVIRONMENT_FILE = "app_env.json"
@@ -54,6 +59,11 @@ RUNTIME_UNITS = (
 )
 RUNTIME_UNIT_TEMPLATES = tuple(template for _, template, _ in RUNTIME_UNITS)
 RUNTIME_UNIT_JOURNAL_KEYS = tuple(key for _, _, key in RUNTIME_UNITS)
+# The setting with the socket of each unit, in the same order: a runtime is ready when it answers there.
+RUNTIME_UNIT_SOCKETS = (
+    "SYSTEM_AGENT_RUNTIME_SOCKET", "SYSTEM_AGENT_MANAGER_RUNTIME_SOCKET", "SYSTEM_DOCKER_RUNTIME_SOCKET",
+    "SYSTEM_SHELL_RUNTIME_SOCKET", "SYSTEM_SERVICES_RUNTIME_SOCKET",
+)
 
 INSTALLER_MODULE_NAME = "install"
 INSTALLER_SOURCE_RELATIVE_PATH = Path("install/src")

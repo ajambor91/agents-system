@@ -33,9 +33,9 @@
       "name": "journal",
       "short": null,
       "long": "--journal",
-      "required": true,
+      "required": false,
       "takes_value": true,
-      "description": "Absolutna ścieżka dziennika ostatniej udanej instalacji lub operacji lifecycle."
+      "description": "Absolutna ścieżka dziennika; domyślnie ostatnia operacja, która nie została cofnięta."
     },
     {
       "name": "envs",
@@ -74,7 +74,7 @@
   },
   "kind": "installer-help",
   "operation": "reconfigure",
-  "usage": "asystem-reconfigure --yes --journal PATH --envs CONFIG_JSON",
+  "usage": "asystem-reconfigure --yes [--journal PATH] --envs CONFIG_JSON",
   "executable": "host_scripts/asystem-reconfigure.sh",
   "python_target": "install/src/__main__.py",
   "flag_names": [

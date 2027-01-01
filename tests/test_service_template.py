@@ -85,8 +85,6 @@ class ServiceTemplateTests(unittest.TestCase):
             # no_new_privs is set per command; on the unit it would cost the runtime CAP_SETUID.
             self.assertIn('NoNewPrivileges=false', content)
             self.assertIn('RestrictSUIDSGID=true', content)
-            # Agents reach the socket through its own 0755 directory.
-            self.assertIn(f'ExecStartPre=/usr/bin/install -d -m 0755 -o root -g root {base / "shell"}', content)
             # Commands run as the caller and must be able to write where the caller may.
             self.assertNotIn('ProtectHome=', content)
             self.assertNotIn('ProtectSystem=strict', content)

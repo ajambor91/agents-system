@@ -5,16 +5,15 @@ import json
 import os
 from pathlib import Path
 import pwd
-import grp
 import subprocess
 import shutil
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'src')]
+from tests.installer_case import InstalledCase
 from install.src.parent import InstallerParent
 from install.src.enums import InstallerMode
 from install.src.installer import Installer, install_parser
@@ -35,80 +34,7 @@ from manifests.app.helpers.manifests_validator import ManifestValidationStrategy
 TEST_SHARDS = 5
 
 
-class LifecycleTests(unittest.TestCase):
-    def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        self.base = Path(self.temporary.name)
-        self.units = self.base / 'units'
-        self.units.mkdir()
-        self.calls = []
-        self.fail_restart = False
-        self.account = pwd.getpwuid(os.getuid())
-        self.group = grp.getgrgid(os.getgid())
-        self.system_root = self.base / 'system-root'
-        (self.system_root / 'etc').mkdir(parents=True)
-        (self.system_root / 'etc/shells').write_text('/bin/sh\n/bin/bash\n')
-        self.installer = Installer(ROOT, environment={}, effective_uid=0, runner=self.runner, unit_root=self.units,
-                                   system_root=self.system_root)
-        config = self.installer.resolve(install_parser().parse_args([
-            '--mode', 'system', '--system-user', self.account.pw_name,
-            '--system-group', self.group.gr_name, '--target', str(self.base / 'application'),
-            '--config-dir', str(self.base / 'config'), '--data-dir', str(self.base / 'data'),
-            '--runtime-dir', str(self.base / 'run'),
-        ]))
-        self.config = replace(config, commands_dir=self.base / 'bin', user_home=Path(self.account.pw_dir))
-        self.journals = []
-        real_create = InstallJournal.create
-
-        def create(*args):
-            journal = real_create(*args)
-            self.journals.append(journal)
-            self.addCleanup(lambda: __import__('shutil').rmtree(journal.root, ignore_errors=True))
-            return journal
-
-        def open_journal(path):
-            # Journals are owned by the test account; production open() retains
-            # its root ownership checks. No real host paths are used here.
-            for journal in self.journals:
-                if journal.root == Path(path):
-                    return InstallJournal(journal.root, json.loads(journal.path.read_text()))
-            raise InstallationError('unknown test journal')
-
-        self.create_patch = patch.object(InstallJournal, 'create', side_effect=create)
-        self.open_patch = patch.object(InstallJournal, 'open', side_effect=open_journal)
-        self.create_patch.start()
-        self.open_patch.start()
-        self.addCleanup(self.create_patch.stop)
-        self.addCleanup(self.open_patch.stop)
-        with patch.object(self.installer, '_prepare_account', return_value=(os.getuid(), os.getgid())):
-            self.install_result = self.installer.install_configuration(self.config)
-        self.journal = self.install_result['journal']
-
-    def runner(self, argv, **kwargs):
-        self.calls.append(list(argv))
-        if argv[0] in {'usermod', 'gpasswd', 'groupadd', 'groupdel', 'useradd', 'userdel'}:
-            return subprocess.CompletedProcess(argv, 0, '', '')
-        if argv[0] in {'systemctl', 'systemd-analyze'}:
-            if argv[:3] == ['systemctl', 'enable', '--now']:
-                pointer = self.config.install_dir / 'src/.env'
-                self.assertTrue(pointer.is_file(), 'runtime must start after .env exists')
-                self.assertEqual(pointer.read_text(), f'ABSOLUTE_CONFIG_PATH={self.config.config_dir / "app_env.json"}\n')
-            if self.fail_restart and argv[:3] == ['systemctl', 'enable', '--now']:
-                self.fail_restart = False
-                return subprocess.CompletedProcess(argv, 1, '', 'injected restart failure')
-            return subprocess.CompletedProcess(argv, 0, '', '')
-        if argv[1:2] == ['-m'] and argv[2] in {'agents_ipc_office', 'agents_data_office'} and argv[3] == 'init':
-            # The offices themselves refuse to work without root; their own tests cover them.
-            directory = Path(argv[argv.index('--directory') + 1])
-            self.assertTrue(directory.is_relative_to(self.system_root))
-            directory.mkdir(exist_ok=True)
-            return subprocess.CompletedProcess(argv, 0, '', '')
-        return subprocess.run(argv, **kwargs)
-
-    def offices(self):
-        return [self.system_root / self.environment_value(name).lstrip('/') for name in ('IPC_OFFICE_DIR', 'DATA_OFFICE_DIR')]
-
+class LifecycleTests(InstalledCase):
     def test_the_offices_are_there_before_any_runtime_starts(self):
         started = next(i for i, item in enumerate(self.calls) if item[:3] == ['systemctl', 'enable', '--now'])
         accounts = {'agents_ipc_office': self.config.user_system, 'agents_data_office': 'agents-services'}
@@ -203,10 +129,6 @@ class LifecycleTests(unittest.TestCase):
             enable = self.calls.index(['systemctl', 'enable', '--now', unit])
             self.assertEqual(self.calls[enable + 1], ['systemctl', 'restart', unit])
 
-    def environment_value(self, name):
-        document = json.loads((self.config.config_dir / 'app_env.json').read_text())
-        return next(item['value'] for item in document['variables'] if item['name'] == name)
-
     def test_installs_the_agents_shell_client_and_lists_it_in_etc_shells(self):
         shell = self.environment_value('AGENTS_SHELL_PATH')
         client = self.system_root / shell.lstrip('/')
@@ -241,8 +163,7 @@ class LifecycleTests(unittest.TestCase):
     def test_shell_socket_lives_outside_the_application_runtime_dir(self):
         socket_path = Path(self.environment_value('SYSTEM_SHELL_RUNTIME_SOCKET'))
         self.assertEqual(socket_path.parent, Path(f'{self.config.runtime_dir}-shell'))
-        unit = (self.units / 'agents-system-shell.service').read_text()
-        self.assertIn(f'ExecStartPre=/usr/bin/install -d -m 0755 -o root -g root {socket_path.parent}', unit)
+        self.assertEqual(socket_path.parent.stat().st_mode & 0o7777, 0o755)
 
     def test_uninstall_removes_the_login_shell_and_rollback_restores_it(self):
         shell = self.environment_value('AGENTS_SHELL_PATH')
@@ -336,18 +257,6 @@ class LifecycleTests(unittest.TestCase):
         with patch.object(self.installer, '_prepare_account', return_value=(os.getuid(), os.getgid())), patch.object(self.installer, '_verify', side_effect=verified), patch.object(self.installer, '_add_invoker_to_access_group', side_effect=membership):
             self.installer.install_configuration(config)
         self.assertEqual(events, ['verify', 'membership'])
-
-    def arguments(self, mode, *extra):
-        return lifecycle_parser(mode).parse_args(['--yes', '--journal', self.journal, *extra])
-
-    def new_environment(self, **changes):
-        document = json.loads((self.config.config_dir / 'app_env.json').read_text())
-        for item in document['variables']:
-            if item['name'] in changes:
-                item['value'] = changes[item['name']]
-        path = self.base / 'new configuration.json'
-        path.write_text(json.dumps(document))
-        return path
 
     def test_installed_wrappers_use_copied_help_and_require_confirmation(self):
         package = self.config.install_dir / 'src/install'

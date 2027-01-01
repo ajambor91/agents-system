@@ -10,9 +10,11 @@ import os
 import pwd
 import re
 import shutil
+import socket
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
@@ -33,6 +35,7 @@ from .shared import (
 from .shared.operations import atomic_copy, atomic_link, atomic_json, atomic_text, replace_path, prepare_path_change, run_command, copy_payload_tree
 from .shared.offices import install_offices, prepare_services_account, require_cryptography
 from .shared.login_shell import install_login_shell
+from .shared.runtime_directories import install_runtime_directories, runtime_directories, validate_runtime_directory
 from .shared.lifecycle import validate_environment, validate_environment_identity, transaction, renderer_process_environment
 from .consts import  (
     UNIT_ROOT,
@@ -41,10 +44,20 @@ from .consts import  (
     MARKER_NAME,
     INSTALLER_MODULE_NAME, INSTALLER_SOURCE_RELATIVE_PATH, INSTALLER_MODULE_RELATIVE_PATH,
     HELP_MANIFEST_FILES,
-    RUNTIME_UNITS, RUNTIME_UNIT_TEMPLATES,
+    RUNTIME_UNITS, RUNTIME_UNIT_TEMPLATES, RUNTIME_UNIT_SOCKETS, SERVICE_READY_SECONDS,
     APPLICATION_DIRECTORY_MODE, APPLICATION_FILE_MODE, APPLICATION_EXECUTABLE_MODE,
 )
 
+
+def answers(path: Path) -> bool:
+    """Whether a runtime listens at this socket; the file itself may be left from a dead one."""
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(1)
+        try:
+            client.connect(str(path))
+        except OSError:
+            return False
+    return True
 
 
 class Installer(InstallerParent):
@@ -61,6 +74,7 @@ class Installer(InstallerParent):
         runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
         unit_root: Path = UNIT_ROOT,
         system_root: Path = Path("/"),
+        socket_answers: Callable[[Path], bool] = answers,
     ) -> None:
         self.package_dir = (package_dir or Path(__file__).resolve().parents[2]).resolve()
         self.environment = dict(os.environ if environment is None else environment)
@@ -70,6 +84,7 @@ class Installer(InstallerParent):
         # Root of host paths outside the installation (agents-shell, /etc/shells):
         # "/" on a host, a temporary tree in tests.
         self.system_root = system_root
+        self.socket_answers = socket_answers
         self.verbose = False
 
     def execute(self, arguments: argparse.Namespace) -> dict[str, Any]:
@@ -126,6 +141,7 @@ class Installer(InstallerParent):
                                           root=self.system_root)
                 self._log(f"offices: {', '.join(map(str, offices))}")
             if configuration.mode == "system":
+                self._install_runtime_directories(configuration, journal)
                 self._install_unit(configuration, journal)
                 self._log("systemd: active")
             self._write_absolute_config_pointer(
@@ -151,14 +167,27 @@ class Installer(InstallerParent):
         if self.verbose:
             print(f"[install] {message}", file=sys.stderr)
 
-    def resolve(self, arguments: argparse.Namespace) -> InstallConfiguration:
+    @property
+    def run_root(self) -> Path:
+        """Empty after every boot."""
+        return self.system_root / "run"
+
+    def _defaults(self) -> dict[str, Any]:
         defaults_path = self.package_dir / "resources" / "default_install.json"
         if not defaults_path.is_file():
             defaults_path = self.package_dir / "install" / "src" / "resources" / "default_install.json"
-        defaults = load_defaults(defaults_path)
-        app_name = default(defaults, "APP_NAME", "agents-system")
+        return load_defaults(defaults_path)
+
+    @property
+    def app_name(self) -> str:
+        app_name = default(self._defaults(), "APP_NAME", "agents-system")
         if not SAFE_APP_NAME.fullmatch(app_name):
             raise InstallationError(f"Nieprawidłowy APP_NAME: {app_name!r}")
+        return app_name
+
+    def resolve(self, arguments: argparse.Namespace) -> InstallConfiguration:
+        defaults = self._defaults()
+        app_name = self.app_name
         self._validate_sources(arguments.mode)
 
         if arguments.mode == "system":
@@ -377,29 +406,22 @@ class Installer(InstallerParent):
         return result
 
     def _preflight(self, configuration: InstallConfiguration) -> None:
-        existing: list[Path] = []
-        if configuration.install_dir.exists() or configuration.install_dir.is_symlink():
-            existing.append(configuration.install_dir)
-        if (
-            configuration.config_dir.exists() or configuration.config_dir.is_symlink()
-        ):
-            existing.append(configuration.config_dir)
-        for state_dir in (configuration.data_dir, configuration.runtime_dir):
-            if state_dir.exists() or state_dir.is_symlink():
-                existing.append(state_dir)
-        units = self._unit_paths(configuration)
-        if configuration.mode == "system":
-            existing.extend(unit for unit in units if unit.exists() or unit.is_symlink())
-        for name, _ in self._command_sources(configuration, installed=False):
-            target = configuration.commands_dir / name
-            if target.exists() or target.is_symlink():
-                existing.append(target)
+        def present(path: Path) -> bool:
+            return path.exists() or path.is_symlink()
+
+        units = [unit for unit in self._unit_paths(configuration) if present(unit)] if configuration.mode == "system" else []
+        commands = [target for name, _ in self._command_sources(configuration, installed=False)
+                    if present(target := configuration.commands_dir / name)]
+        self._refuse_foreign(configuration, units, commands)
+        # Data kept by the uninstaller, links of commands and sockets in /run are no installation: nothing to confirm.
+        existing = [path for path in (configuration.install_dir, configuration.config_dir, *units) if present(path)]
         if existing and not configuration.force:
             raise InstallationError(
-                "Instalacja już istnieje; użyj --force: " + ", ".join(map(str, existing))
+                "Instalacja już istnieje; aby ją odświeżyć i zachować konfigurację: sudo ./install/reinstall.sh --yes, "
+                "aby zastąpić ją nową: --force. Znaleziono: " + ", ".join(map(str, existing))
             )
-        if not configuration.force:
-            return
+
+    def _refuse_foreign(self, configuration: InstallConfiguration, units: list[Path], commands: list[Path]) -> None:
         install_exists = configuration.install_dir.exists() or configuration.install_dir.is_symlink()
         if configuration.mode == "dev" and not configuration.clone_repo:
             if install_exists and (
@@ -426,7 +448,10 @@ class Installer(InstallerParent):
                 or config_marker.get("install_dir") != str(configuration.install_dir)
             ):
                 raise InstallationError(f"Odmowa przejęcia obcej konfiguracji: {configuration.config_dir}")
-        for state_dir in (configuration.data_dir, configuration.runtime_dir):
+        state_dirs = [configuration.data_dir, configuration.runtime_dir]
+        if is_below(configuration.runtime_dir, self.run_root):
+            validate_runtime_directory(state_dirs.pop(), configuration.user_system)
+        for state_dir in state_dirs:
             if state_dir.exists() or state_dir.is_symlink():
                 state_marker = self._marker(state_dir)
                 if (
@@ -435,26 +460,22 @@ class Installer(InstallerParent):
                     or state_marker.get("install_dir") != str(configuration.install_dir)
                 ):
                     raise InstallationError(f"Odmowa przejęcia obcego katalogu stanu: {state_dir}")
-        for path in existing:
-            if path.parent == configuration.commands_dir:
-                if not path.is_symlink():
-                    raise InstallationError(f"Odmowa nadpisania obcej komendy: {path}")
-                target = path.resolve(strict=False)
-                owned_root = configuration.install_dir.resolve(strict=False)
-                if not is_below(target, owned_root):
-                    raise InstallationError(f"Odmowa nadpisania obcego dowiązania: {path}")
-            elif path in units:
-                if path.is_symlink():
-                    raise InstallationError(f"Odmowa nadpisania dowiązanej usługi: {path}")
-                try:
-                    managed = "Managed by agents-system installer" in path.read_text(encoding="utf-8")
-                except OSError:
-                    managed = False
-                if not managed:
-                    raise InstallationError(f"Odmowa nadpisania obcej usługi: {path}")
+        for path in commands:
+            if not path.is_symlink():
+                raise InstallationError(f"Odmowa nadpisania obcej komendy: {path}")
+            if not is_below(path.resolve(strict=False), configuration.install_dir.resolve(strict=False)):
+                raise InstallationError(f"Odmowa nadpisania obcego dowiązania: {path}")
+        for path in units:
+            if path.is_symlink():
+                raise InstallationError(f"Odmowa nadpisania dowiązanej usługi: {path}")
+            try:
                 content = path.read_text(encoding="utf-8")
-                if f"WorkingDirectory={configuration.install_dir}" not in content:
-                    raise InstallationError(f"Usługa nie należy do tej instalacji: {path}")
+            except OSError:
+                content = ""
+            if "Managed by agents-system installer" not in content:
+                raise InstallationError(f"Odmowa nadpisania obcej usługi: {path}")
+            if f"WorkingDirectory={configuration.install_dir}" not in content:
+                raise InstallationError(f"Usługa nie należy do tej instalacji: {path}")
 
     def _run(self, arguments: list[str], *, allowed: set[int] | None = None, environment: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         if self.verbose:
@@ -779,6 +800,8 @@ class Installer(InstallerParent):
         gid: int,
     ) -> None:
         for path in (configuration.data_dir, configuration.runtime_dir):
+            if is_below(path, self.run_root) and configuration.mode == "system":
+                continue  # _install_runtime_directories
             if path.exists():
                 metadata = path.stat()
                 if not path.is_dir() or path.is_symlink():
@@ -889,6 +912,30 @@ class Installer(InstallerParent):
             configuration.install_dir, self._installed_values(configuration), journal, self.shells_file,
             root=self.system_root, owner=self._login_shell_owner(),
         )
+
+    def _install_runtime_directories(self, configuration: InstallConfiguration, journal: InstallJournal) -> None:
+        install_runtime_directories(
+            configuration.app_name, runtime_directories(configuration, self._installed_values(configuration)), journal,
+            self._run, root=self.system_root, owner=self._login_shell_owner(),
+        )
+
+    def _await_services(self, configuration: InstallConfiguration, values: Mapping[str, str]) -> None:
+        """systemd calls a service active as soon as its process exists; ready is one that answers."""
+        for unit, variable in zip(self._unit_paths(configuration), RUNTIME_UNIT_SOCKETS):
+            deadline = time.monotonic() + SERVICE_READY_SECONDS
+            while True:
+                state = self._run(["systemctl", "is-active", unit.name], allowed={0, 1, 3, 4})
+                if state.returncode == 0 and self.socket_answers(Path(values[variable])):
+                    break
+                restarts = self._run(["systemctl", "show", "--property", "NRestarts", "--value", unit.name]).stdout.strip()
+                if state.stdout.strip() == "failed" or restarts.isdigit() and int(restarts) > 2 or time.monotonic() > deadline:
+                    log = self._run(["journalctl", "--unit", unit.name, "--lines", "15", "--no-pager", "--output", "cat"],
+                                    allowed={0, 1})
+                    raise InstallationError(
+                        f"Usługa {unit.name} nie jest gotowa (stan: {state.stdout.strip()}, gniazdo: {values[variable]}). "
+                        f"Ostatnie wpisy:\n{log.stdout.strip()}"
+                    )
+                time.sleep(0.2)
 
     def _service_state(self, unit: str) -> dict[str, bool]:
         enabled = self._run(["systemctl", "is-enabled", unit], allowed={0, 1, 3, 4})
@@ -1098,8 +1145,7 @@ class Installer(InstallerParent):
                 raise InstallationError(f"Nieprawidłowe dowiązanie komendy: {target}")
             commands.append(str(target))
         if configuration.mode == "system":
-            for unit in self._unit_paths(configuration):
-                self._run(["systemctl", "is-active", unit.name])
+            self._await_services(configuration, environment_values)
         return {
             "status": "installed",
             "mode": configuration.mode,

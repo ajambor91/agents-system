@@ -33,9 +33,9 @@
       "name": "journal",
       "short": null,
       "long": "--journal",
-      "required": true,
+      "required": false,
       "takes_value": true,
-      "description": "Absolutna ścieżka dziennika ostatniej udanej instalacji lub operacji lifecycle."
+      "description": "Absolutna ścieżka dziennika; domyślnie ostatnia operacja, która nie została cofnięta."
     },
     {
       "name": "source",
@@ -67,7 +67,7 @@
   "failure_policy": "Validate provenance and owned paths before mutation. Persist backups and intent before replacement; attempt journal rollback on failure.",
   "kind": "installer-help",
   "operation": "reinstall",
-  "usage": "asystem-reinstall --yes --journal PATH [--source CHECKOUT]",
+  "usage": "asystem-reinstall --yes [--journal PATH] [--source CHECKOUT]",
   "executable": "host_scripts/asystem-reinstall.sh",
   "python_target": "install/src/__main__.py",
   "flag_names": [

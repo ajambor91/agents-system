@@ -202,7 +202,7 @@
     "system_config_dir": "--config-dir, APP_CONFIG_DIR, CONFIG_ROOT or /etc/${APP_NAME}",
     "dev_config_dir": "--config-dir, APP_CONFIG_DIR, CONFIG_ROOT or ${USER_SYSTEM_HOME}/.${APP_NAME}/config",
     "commands_dir": "${COMMANDS_DIR:-/usr/local/bin}",
-    "journal_pattern": "/tmp/${APP_NAME}-install_${UTC_TIMESTAMP}_${SECURE_RANDOM_SUFFIX}",
+    "journal_pattern": "/var/lib/${APP_NAME}-installer/${APP_NAME}-install_${UTC_TIMESTAMP}_${SECURE_RANDOM_SUFFIX}",
     "system_unit": "/etc/systemd/system/${APP_NAME}.service",
     "system_data_dir": "--data-dir, APP_DATA_DIR or /var/lib/${APP_NAME}",
     "dev_data_dir": "--data-dir, APP_DATA_DIR or ${USER_SYSTEM_HOME}/.${APP_NAME}/data",
@@ -389,7 +389,7 @@
       "restore prior ownership, permissions and systemd activation state",
       "record rollback completion and any item that could not be safely reverted"
     ],
-    "retention": "Keep the journal after a successful install for manual rollback; it is temporary data under /tmp and may disappear after reboot or cleanup."
+    "retention": "Journals survive a reboot. The newest five are kept; older finished ones are deleted after a successful operation. An interrupted one stays until it is rolled back."
   },
   "outputs": [
     "resolved_install_configuration",
@@ -404,7 +404,7 @@
     "secure_install_journal",
     "installed_modules_file"
   ],
-  "failure_policy": "Validation or mutation failure stops installation and rolls back journal-proven changes. Without --force, existing targets stop installation. With --force, only targets proven to belong to this installation may be replaced.",
+  "failure_policy": "Validation or mutation failure stops installation and rolls back journal-proven changes. Without --force, an existing application, configuration or unit stops installation; kept data, command links and runtime directories of this installation do not. With --force, only targets proven to belong to this installation may be replaced.",
   "implementation_layout": {
     "shell_entrypoint": "install/install.sh",
     "python_entrypoint": "install/src/__main__.py",

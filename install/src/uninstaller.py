@@ -18,10 +18,12 @@ from .shared.lifecycle import (
     configuration_from_journal, lifecycle_journal_configuration, managed_commands,
     read_environment, require_root, safe_managed_path, transaction,
     validate_environment_identity, validate_owned_installation, validate_managed_unit, validate_owned_directory,
+    previous_journal,
 )
 from .shared.operations import delete_path
 from .shared.offices import purge_offices
 from .shared.login_shell import uninstall_login_shell
+from .shared.runtime_directories import remove_runtime_directories, runtime_directories
 
 
 class Uninstaller(InstallerParent):
@@ -33,11 +35,11 @@ class Uninstaller(InstallerParent):
     def execute(self, arguments: argparse.Namespace) -> dict[str, Any]:
         self.require_yes(arguments)
         require_root(self.installer.effective_uid)
-        previous = InstallJournal.open(Path(arguments.journal))
+        previous = previous_journal(arguments, self.installer.app_name)
         if previous.state.get('status') == 'success' and previous.state.get('outputs', {}).get('status') == 'uninstalled':
             return {'status': 'already-uninstalled', 'journal': str(previous.root)}
         configuration = configuration_from_journal(previous, verbose=arguments.verbose, require_source=False)
-        validate_owned_installation(configuration)
+        validate_owned_installation(configuration, run_root=self.installer.run_root)
         document = read_environment(configuration.config_dir / ENVIRONMENT_FILE)
         validate_environment_identity(document, configuration)
         validate_dev_runtime_stopped(document, configuration)
@@ -68,6 +70,7 @@ class Uninstaller(InstallerParent):
                     raise InstallationError(f"Zmieniony rejestr modułów: {record}")
         installer_module = Path(next(item['value'] for item in document['variables'] if item['name'] == 'MODULES_DIR')) / INSTALLER_MODULE_NAME
         validate_owned_directory(installer_module, configuration)
+        directories = runtime_directories(configuration, {item['name']: item['value'] for item in document['variables']})
         raw = lifecycle_journal_configuration(configuration, previous, 'uninstall')
         raw['unit_path'] = str(unit)
         raw.update({key: str(unit) for key, unit in zip(RUNTIME_UNIT_JOURNAL_KEYS[1:], self.installer._unit_paths(configuration)[1:])})
@@ -100,7 +103,10 @@ class Uninstaller(InstallerParent):
             if configuration.mode == 'dev' and not configuration.clone_repo:
                 delete_path(env.resolve(strict=False), journal)
                 delete_path(installer_module, journal)
-            delete_path(configuration.runtime_dir, journal)
+            if configuration.mode == 'system':
+                remove_runtime_directories(configuration.app_name, directories, journal, root=self.installer.system_root)
+            else:
+                delete_path(configuration.runtime_dir, journal)
             delete_path(configuration.config_dir, journal)
             delete_path(configuration.install_dir, journal)
             if arguments.purge_data:
@@ -118,4 +124,9 @@ class Uninstaller(InstallerParent):
                 **login_shell,
             }
 
-        return transaction(configuration, raw, apply, runner=self.installer.runner, effective_uid=self.installer.effective_uid)
+        outputs = transaction(configuration, raw, apply, runner=self.installer.runner, effective_uid=self.installer.effective_uid)
+        if arguments.purge_data:
+            # The journals hold copies of the deleted data, keys and passwords.
+            InstallJournal.forget(configuration.app_name)
+            outputs['journal'] = None
+        return outputs

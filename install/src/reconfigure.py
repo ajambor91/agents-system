@@ -2,7 +2,6 @@
 from __future__ import annotations
 import argparse
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 import grp
 import pwd
@@ -16,7 +15,7 @@ from .shared.lifecycle import (
     validate_dev_runtime_stopped,
     configuration_from_journal, environment_values, lifecycle_journal_configuration,
     read_environment, require_root, transaction, validate_environment_identity,
-    validate_owned_installation, validate_managed_unit,
+    validate_owned_installation, validate_managed_unit, previous_journal,
 )
 
 
@@ -31,9 +30,9 @@ class Reconfigure(InstallerParent):
         # Validate --envs immediately, before reading a journal or touching services.
         document = read_environment(arguments.envs)
         require_root(self.installer.effective_uid)
-        previous = InstallJournal.open(Path(arguments.journal))
+        previous = previous_journal(arguments, self.installer.app_name)
         configuration = configuration_from_journal(previous, verbose=arguments.verbose)
-        validate_owned_installation(configuration)
+        validate_owned_installation(configuration, run_root=self.installer.run_root)
         current = read_environment(configuration.config_dir / ENVIRONMENT_FILE)
         validate_environment_identity(document, configuration, previous=current)
         validate_dev_runtime_stopped(current, configuration)
@@ -57,6 +56,7 @@ class Reconfigure(InstallerParent):
             self.installer._generate_configuration(configuration, journal)
             self.installer._set_ownership(configuration.config_dir, account.pw_uid, group.gr_gid, configuration.mode)
             if configuration.mode == 'system':
+                self.installer._install_runtime_directories(configuration, journal)
                 self.installer._install_unit(configuration, journal)
                 # The client carries the rendered socket path.
                 self.installer._install_login_shell(configuration, journal)

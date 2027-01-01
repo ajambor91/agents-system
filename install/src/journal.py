@@ -7,16 +7,25 @@ import os
 import re
 import secrets
 import shutil
+import stat
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .consts import JOURNAL_STATE_ROOT, KEPT_JOURNALS
 from .errors import InstallationError
+
+
+def savable(path: Path) -> bool:
+    """Sockets and pipes live only as long as their process: there is nothing to copy."""
+    return stat.S_IFMT(path.lstat().st_mode) in (stat.S_IFREG, stat.S_IFDIR, stat.S_IFLNK)
 
 
 class InstallJournal:
     """Persist mutation intent before destructive replacement and final state after it."""
+
+    state_root = JOURNAL_STATE_ROOT
 
     def __init__(self, root: Path, state: dict[str, Any]) -> None:
         self.root = root
@@ -25,10 +34,23 @@ class InstallJournal:
         self.state = state
 
     @classmethod
+    def directory(cls, app_name: str) -> Path:
+        return cls.state_root / f"{app_name}-installer"
+
+    @staticmethod
+    def _require_private(path: Path) -> None:
+        metadata = path.lstat()
+        if not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid != os.geteuid() or stat.S_IMODE(metadata.st_mode) != 0o700:
+            raise InstallationError(f"Katalog dziennika musi należeć do root i mieć tryb 0700: {path}")
+
+    @classmethod
     def create(cls, app_name: str, configuration: dict[str, Any]) -> "InstallJournal":
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         prefix = f"{app_name}-install_{timestamp}_{secrets.token_hex(4)}_"
-        root = Path(tempfile.mkdtemp(prefix=prefix, dir="/tmp"))
+        directory = cls.directory(app_name)
+        directory.mkdir(mode=0o700, exist_ok=True)
+        cls._require_private(directory)
+        root = Path(tempfile.mkdtemp(prefix=prefix, dir=directory))
         root.chmod(0o700)
         journal = cls(root, {
             "schema_version": 1,
@@ -47,25 +69,16 @@ class InstallJournal:
     @classmethod
     def open(cls, root: Path) -> "InstallJournal":
         root = root.expanduser()
-        if (
-            not root.is_absolute()
-            or root.parent != Path("/tmp")
-            or root.is_symlink()
-            or not root.is_dir()
-            or not re.fullmatch(
-                r"[a-z][a-z0-9-]*-install_\d{8}T\d{6}Z_[a-f0-9]+_[A-Za-z0-9_-]+",
-                root.name,
-            )
-        ):
+        name = re.fullmatch(r"([a-z][a-z0-9-]*)-install_\d{8}T\d{6}Z_[a-f0-9]+_[A-Za-z0-9_-]+", root.name)
+        if name is None or root.parent != cls.directory(name.group(1)) or root.is_symlink() or not root.is_dir():
             raise InstallationError(f"Nieprawidłowy katalog dziennika: {root}")
         current = Path(root.anchor)
         for component in root.parts[1:]:
             current /= component
             if current.is_symlink():
                 raise InstallationError(f"Komponent dziennika jest dowiązaniem: {current}")
-        metadata = root.stat()
-        if metadata.st_uid != 0 or metadata.st_mode & 0o777 != 0o700:
-            raise InstallationError("Dziennik musi należeć do root i mieć tryb 0700")
+        cls._require_private(root.parent)
+        cls._require_private(root)
         try:
             state = json.loads((root / "journal.json").read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
@@ -77,6 +90,45 @@ class InstallJournal:
         ):
             raise InstallationError("Dziennik ma nieprawidłową tożsamość")
         return cls(root, state)
+
+    @classmethod
+    def _all(cls, app_name: str) -> "list[InstallJournal]":
+        """Newest first."""
+        directory = cls.directory(app_name)
+        if not directory.is_dir():
+            return []
+        # Without journal.json the operation stopped before its first change.
+        journals = [cls.open(path) for path in directory.glob(f"{app_name}-install_*") if (path / "journal.json").is_file()]
+        return sorted(journals, key=lambda journal: str(journal.state.get("created_at")), reverse=True)
+
+    @classmethod
+    def latest(cls, app_name: str) -> "InstallJournal":
+        """The last operation that still stands; those rolled back do not count."""
+        for journal in cls._all(app_name):
+            status = journal.state.get("status")
+            if status == "success":
+                return journal
+            if status != "rolled-back":
+                raise InstallationError(
+                    f"Ostatnia operacja została przerwana ({status}); najpierw ją cofnij: "
+                    f"sudo ./install/rollback.sh --yes --journal {journal.root}"
+                )
+        raise InstallationError(
+            f"Brak dziennika instalacji w {cls.directory(app_name)}; zainstaluj od nowa: sudo ./install/install.sh --yes --force"
+        )
+
+    @classmethod
+    def prune(cls, app_name: str) -> None:
+        """Delete old finished journals; an interrupted one stays until it is rolled back."""
+        for journal in cls._all(app_name)[KEPT_JOURNALS:]:
+            if journal.state.get("status") in {"success", "rolled-back"}:
+                shutil.rmtree(journal.root)
+
+    @classmethod
+    def forget(cls, app_name: str) -> None:
+        directory = cls.directory(app_name)
+        cls._require_private(directory)
+        shutil.rmtree(directory)
 
     def record(self, kind: str, **details: Any) -> int:
         mutation = {"kind": kind, "state": "applied", **details}
@@ -97,7 +149,7 @@ class InstallJournal:
     def backup(self, path: Path) -> tuple[str, dict[str, Any]]:
         if not path.exists() and not path.is_symlink():
             raise InstallationError(f"Nie można wykonać kopii nieistniejącej ścieżki: {path}")
-        entries = [path, *path.rglob("*")] if path.is_dir() and not path.is_symlink() else [path]
+        entries = [path, *filter(savable, path.rglob("*"))] if path.is_dir() and not path.is_symlink() else [path]
         tree: list[dict[str, Any]] = []
         for entry in entries:
             entry_stat = entry.lstat()
@@ -113,7 +165,8 @@ class InstallJournal:
         if path.is_symlink():
             destination.symlink_to(os.readlink(path))
         elif path.is_dir():
-            shutil.copytree(path, destination, symlinks=True)
+            shutil.copytree(path, destination, symlinks=True,
+                            ignore=lambda parent, names: [name for name in names if not savable(Path(parent, name))])
         else:
             shutil.copy2(path, destination, follow_symlinks=False)
         return str(destination.relative_to(self.root)), metadata

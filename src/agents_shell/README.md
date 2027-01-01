@@ -28,9 +28,9 @@ Układ jak w [agents_data_backend](../agents_data_backend/README.md):
 
 Unit systemd `agents-system-shell.service` (szablon
 [`resources/shell.template.service`](../../resources/shell.template.service),
-`User=root`) instaluje instalator w trybie system, po unicie Dockera. Przed
-startem unit tworzy katalog socketu `SYSTEM_SHELL_RUNTIME_DIR`
-(`${APP_RUNTIME_DIR}-shell`, np. `/run/agents-system-shell`, `0755`). Jest on
+`User=root`) instaluje instalator w trybie system, po unicie Dockera. Katalog
+socketu `SYSTEM_SHELL_RUNTIME_DIR` (`${APP_RUNTIME_DIR}-shell`, np.
+`/run/agents-system-shell`, `0755`) zakłada `systemd-tmpfiles`. Jest on
 poza `APP_RUNTIME_DIR` (`2770`), więc konta agentów mogą się połączyć.
 
 W katalogu modułów moduł ma `"is_runtime": true` i

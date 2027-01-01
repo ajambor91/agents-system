@@ -24,9 +24,13 @@ i `/run/<APP_NAME>`. Wartości są rozwiązywane kolejno: jawna flaga CLI,
 `resources/default_install.json` (jeśli istnieje), `install/src/resources/default_install.json`,
 a na końcu fallback trybu.
 
-Istniejące cele zatrzymują instalację. `--force` pozwala zastąpić wyłącznie
-cele oznaczone markerem tego instalatora; obce katalogi, jednostki i komendy są
-odrzucane.
+Istniejąca aplikacja, konfiguracja lub jednostka zatrzymuje instalację. Żeby ją
+odświeżyć i zachować konfigurację, użyj `reinstall.sh`; `--force` zastępuje ją nową,
+z konfiguracją z szablonu. Obce katalogi, jednostki i komendy są zawsze odrzucane.
+
+Resztki nie przeszkadzają i nie wymagają `--force`: dane zachowane przez dezinstalator,
+dowiązania komend po usuniętej aplikacji, katalogi w `/run`, a nawet usługa, która działa
+mimo skasowanego pliku jednostki. Instalator sprawdza tylko, czy należą do tej instalacji.
 
 Po przygotowaniu katalogów danych instalator kopiuje `resources/agents-system.json`
 do `INSTALLED_MODULES_DIR/agents-system.json`. Ścieżkę odczytuje z wyrenderowanego
@@ -47,15 +51,23 @@ Zmiana jest rejestrowana w dzienniku i podlega rollbackowi.
 Każda operacja tworzy katalog `0700` należący do root:
 
 ```text
-/tmp/agents-system-install_<UTC>_<losowy-sufiks>/
+/var/lib/agents-system-installer/agents-system-install_<UTC>_<losowy-sufiks>/
 ```
+
+Dzienniki przeżywają rozruch i leżą poza katalogiem danych, do którego pisze konto
+systemowe. Zostaje pięć najnowszych; starsze zakończone znikają po udanej operacji.
+`reinstall`, `reconfigure` i `uninstall` same znajdują ostatnią operację, która nie
+została cofnięta; `--journal` wskazuje inną.
 
 Po błędzie rollback wykonuje się automatycznie. Po sukcesie ścieżka dziennika
 jest zwracana w wyniku i można użyć jej ręcznie:
 
 ```bash
-sudo ./install/rollback.sh --yes --journal /tmp/agents-system-install_...
+sudo ./install/rollback.sh --yes --journal /var/lib/agents-system-installer/agents-system-install_...
 ```
+
+Operację przerwaną w połowie (np. brakiem prądu) trzeba najpierw cofnąć: następna
+odmówi i poda gotowe polecenie. Gdy dzienniki przepadły, instaluj z `--force`.
 
 Rollback akceptuje wyłącznie dokładny, zweryfikowany katalog dziennika i
 odwraca operacje w kolejności odwrotnej. Nie usuwa zasobów, których pochodzenia
@@ -72,20 +84,21 @@ a stałe do `consts/`.
 
 ```bash
 sudo ./install/install.sh --yes --mode system
-sudo ./install/reinstall.sh --yes --journal /tmp/agents-system-install_...
-sudo ./install/reinstall.sh --yes --journal /tmp/agents-system-install_... --source /path/to/checkout
-sudo ./install/reconfigure.sh --yes --journal /tmp/agents-system-install_... --envs /path/to/new/app_env.json
-sudo ./install/uninstall.sh --yes --journal /tmp/agents-system-install_...
-sudo ./install/uninstall.sh --yes --journal /tmp/agents-system-install_... --purge-data
-sudo ./install/rollback.sh --yes --journal /tmp/agents-system-install_...
+sudo ./install/reinstall.sh --yes
+sudo ./install/reinstall.sh --yes --source /path/to/checkout
+sudo ./install/reconfigure.sh --yes --envs /path/to/new/app_env.json
+sudo ./install/uninstall.sh --yes
+sudo ./install/uninstall.sh --yes --purge-data
+sudo ./install/rollback.sh --yes --journal /var/lib/agents-system-installer/agents-system-install_...
 ```
 
-Używaj dziennika zwróconego przez ostatnią udaną operację. Reinstalacja jest
+Reinstalacja jest
 transakcyjnym zastąpieniem aplikacji z zachowaniem aktywnego `app_env.json`
 i danych. Odinstalowanie usuwa sprawdzone wrappery, jednostkę systemd,
 konfigurację, katalog runtime oraz aplikację. W trybie dev bez klonowania
 usuwa dowiązanie instalacyjne, wskaźnik `src/.env` i wygenerowaną paczkę `src/install`; checkout pozostaje.
-Dane i konta są zachowane. `--purge-data` usuwa także oznaczony katalog danych.
+Dane i konta są zachowane. `--purge-data` usuwa także oznaczony katalog danych, oba urzędy
+i dzienniki instalatora, bo trzymają kopie danych, kluczy i haseł. Tego nie da się cofnąć.
 
 `--envs` wskazuje pełny, wyrenderowany dokument `kind:
 "agents-system-environment"`, `schema_version: 1`. Jest odczytywany i walidowany
@@ -107,7 +120,7 @@ i udostępniane przez generowaną klasę `Configuration`.
 
 Każda operacja mutująca tworzy własny dziennik. Błąd powoduje próbę rollbacku,
 obejmującą konfigurację, wygenerowane pliki, dowiązania i wcześniejszy stan
-usługi. Odinstalowanie także można cofnąć przez jego dziennik. Operacje nie
+usługi. Odinstalowanie bez `--purge-data` także można cofnąć przez jego dziennik. Operacje nie
 pobierają niczego z sieci; `--source` wybiera istniejący lokalny checkout.
 Kontrakty i manifesty API poszczególnych wrapperów znajdują się w `install/`.
 
@@ -166,7 +179,8 @@ Usuwa:
 - agentów z rejestru, konta z powłoką `agents-shell` i agentów podanych przez
   `--agent`: każdego najpierw z kontem i katalogiem domowym, potem w
   OpenClaw;
-- katalogi instalacji, konfiguracji, obu urzędów (prawa, zakazy, klucze, hasła), danych i runtime;
+- katalogi instalacji, konfiguracji, obu urzędów (prawa, zakazy, klucze, hasła), danych i runtime,
+  regułę `tmpfiles.d` i dzienniki instalatora;
 - konto `SERVICES_ACCOUNT`, jeśli założył je instalator;
 - wrappery w `/usr/local/bin`, `agents-shell` z wpisem w `/etc/shells`,
   adapter `agents-shell-mcp` i `agents-services`.
@@ -189,16 +203,36 @@ pozostałych członkostw. Nowe członkostwo zacznie działać po ponownym logowa
 W trybie dev bez klonowania uprawnienia obejmują bieżący checkout. Zmiany jego
 metadanych, istniejących katalogów stanu i członkostwa można cofnąć rollbackiem.
 
-## Drugi runtime systemd
+## Usługi systemd
 
-W trybie `system` instalator renderuje dwie jednostki: `${APP_NAME}.service`
-z `resources/system.template.service` oraz `${APP_NAME}-manager.service`
-z `resources/manager.template.service`. Manager działa jako `root:root` i uruchamia
-`src/agents_manager_runtime` przez `python -m agents_manager_runtime`, z `PYTHONPATH`
-wskazującym `APP_DIR/src`. Jego `APP_NAME` ma suffix `-manager`; obie usługi
-korzystają ze wspólnych katalogów i konfiguracji instalacji.
+W trybie `system` instalator renderuje pięć jednostek z `resources/*.template.service`:
 
-Obie jednostki są weryfikowane, publikowane i uruchamiane po zapisaniu `src/.env`.
-Reinstalacja i rekonfiguracja zatrzymują oraz odtwarzają obie usługi;
-odinstalowanie wyłącza i usuwa obie. Dziennik i rollback obejmują ich pliki
-oraz wcześniejszy stan. W trybie `dev` jednostki systemd nie są instalowane.
+| Jednostka | Konto | Rola |
+| --- | --- | --- |
+| `agents-system` | `USER_SYSTEM` | wspólny runtime |
+| `agents-system-manager` | root | zarządca agentów |
+| `agents-system-docker` | root | stack Dockera |
+| `agents-system-shell` | root | powłoka agentów |
+| `agents-system-services` | `SERVICES_ACCOUNT` | podpisuje polecenia do usług Node.js |
+
+Są weryfikowane, publikowane i uruchamiane po zapisaniu `src/.env`. Operacja kończy się
+sukcesem dopiero, gdy każda odpowiada na swoim gnieździe; inaczej błąd podaje nazwę usługi
+i jej ostatnie wpisy, a zmiany są cofane. W trybie `dev` jednostki nie są instalowane.
+
+### Katalogi gniazd i rozruch
+
+`/run` jest puste po każdym rozruchu, a jednostka bez katalogu z `ReadWritePaths` nie startuje
+(`226/NAMESPACE`). Dlatego instalator zapisuje regułę `/etc/tmpfiles.d/agents-system.conf`.
+Według niej `systemd-tmpfiles` zakłada `/run/agents-system`, `-shell` i `-services`, przy
+instalacji i przy każdym rozruchu, przed usługami. W `/run` nie ma znacznika instalacji:
+o przynależności katalogu mówi jego właściciel.
+
+Gdy ktoś skasuje te katalogi w działającym systemie:
+
+```bash
+sudo systemd-tmpfiles --create /etc/tmpfiles.d/agents-system.conf
+```
+
+```bash
+sudo systemctl restart 'agents-system*'
+```

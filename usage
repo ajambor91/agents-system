@@ -20,9 +20,9 @@ JSON z INSTALLED_MODULES_DIR; --running wymaga działającego runtime i socketu.
 Instalacja systemu ma osobny entrypoint opisany w install/README.md.
 
 Lifecycle (każda komenda obsługuje --help):
-  asystem-uninstall --yes --journal PATH [--purge-data] [--verbose]
-  asystem-reinstall --yes --journal PATH [--source CHECKOUT] [--verbose]
-  asystem-reconfigure --yes --journal PATH --envs CONFIG_JSON [--verbose]
+  asystem-uninstall --yes [--journal PATH] [--purge-data] [--verbose]
+  asystem-reinstall --yes [--journal PATH] [--source CHECKOUT] [--verbose]
+  asystem-reconfigure --yes [--journal PATH] --envs CONFIG_JSON [--verbose]
 
 Walidacja manifestu: PYTHONPATH=src python3 -m manifests PATH
 Pomoc walidatora: PYTHONPATH=src python3 -m manifests --help
