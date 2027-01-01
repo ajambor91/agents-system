@@ -40,6 +40,7 @@ test("letters in MongoDB keep the contract", { skip: url === undefined && "no TE
   address.pathname = `/letters_test_${randomBytes(4).toString("hex")}`;
   const letters = new MongoLetters(address.href);
   after(async () => {
+    await letters.close(); // also after a failure: an open connection would keep the process alive
     const client = await new MongoClient(address.href).connect();
     await client.db().dropDatabase();
     await client.close();
@@ -48,7 +49,6 @@ test("letters in MongoDB keep the contract", { skip: url === undefined && "no TE
   await letters.check();
   assert.equal(letters.isAnswering, true);
   await contract(letters);
-  await letters.close();
 });
 
 test("a database that was away is heard again, also when it was away at the start", { skip: url === undefined && "no TEST_MONGO_URL" }, async () => {

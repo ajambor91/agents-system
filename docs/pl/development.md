@@ -35,7 +35,21 @@ Część prób dotyczy usług w Node.js. Raz po sklonowaniu:
 npm ci --prefix src/agents_data_backend/docker/docker_files
 ```
 
-Próby na prawdziwej bazie włącza zmienna `TEST_MONGO_URL`.
+Próby na prawdziwej bazie włącza zmienna `TEST_MONGO_URL`. Nie wskazuj nią bazy, której używasz, bo próby w niej piszą. Daj im jednorazowy kontener:
+
+```bash
+docker run --rm --detach --name test-mongo --publish 127.0.0.1:27018:27017 mongo:6
+TEST_MONGO_URL=mongodb://127.0.0.1:27018 python3 internal_scripts/run_tests.py --level all --no-skips
+docker stop test-mongo
+```
+
+Próba, której czegoś brakuje, zostaje pominięta, a sprawdzarka wypisuje ją z powodem na końcu. Z flagą `--no-skips` pominięcie jest błędem.
+
+### Próby na GitHubie
+
+Automat [tests.yml](../../.github/workflows/tests.yml) uruchamia po każdym wypchnięciu i w każdym pull requeście oba poziomy, z MongoDB i z `--no-skips`. Przebiegi są w zakładce [Actions](https://github.com/ajambor91/agents-system/actions/workflows/tests.yml).
+
+Automat tylko ostrzega. Żeby nieprzechodząca zmiana nie mogła wejść do `main`, właściciel repozytorium musi włączyć regułę gałęzi wymagającą sprawdzianu `All tests`.
 
 ## Nowe polecenie konsoli
 

@@ -5,7 +5,9 @@ Two levels, told apart by the file name:
   test_*.py   level 1, the most important: contracts, security, data loss, main paths
   extra_*.py  level 2, less important: rare inputs, wording, presentation
 
-usage: run_tests.py [--level 1|2|all] [--jobs N] [TEXT ...]   (TEXT: only paths containing it)
+A skipped test checked nothing, so it is always named; with --no-skips it is a failure.
+
+usage: run_tests.py [--level 1|2|all] [--jobs N] [--no-skips] [TEXT ...]   (TEXT: only paths containing it)
 """
 from __future__ import annotations
 
@@ -24,6 +26,14 @@ SOURCE = ROOT / "src"
 PREFIXES = {"1": ("test_",), "2": ("extra_",), "all": ("test_", "extra_")}
 SKIPPED_DIRECTORIES = {"node_modules", "__pycache__", "build", ".git"}
 TIMEOUT_SECONDS = 300
+# unittest itself, and after it a line for every skipped test: its own summary only counts them.
+UNITTEST = """import sys, unittest
+result = unittest.main(module=None, argv=["unittest", *sys.argv[1:]], exit=False).result
+for test, reason in result.skipped:
+    print(f"\\nSKIPPED {test.id()}: {reason}", flush=True)
+sys.exit(not result.wasSuccessful())
+"""
+SKIPPED_LINE = re.compile(r"^SKIPPED (.*)\n", re.MULTILINE)
 
 
 def test_files(level: str, texts: list[str]) -> list[Path]:
@@ -57,7 +67,7 @@ def run(job: tuple[Path, list[str]]) -> tuple[Path, bool, int, float, str]:
     environment = {**os.environ, "PYTHONPATH": str(SOURCE), "PYTHONDONTWRITEBYTECODE": "1"}
     started = time.monotonic()
     try:
-        result = subprocess.run([sys.executable, "-m", "unittest", *targets], cwd=base, env=environment,
+        result = subprocess.run([sys.executable, "-c", UNITTEST, *targets], cwd=base, env=environment,
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
         output, passed = result.stdout + result.stderr, result.returncode == 0
     except subprocess.TimeoutExpired:
@@ -72,22 +82,30 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--level", choices=tuple(PREFIXES), default="1", help="1 (default), 2 or all")
     parser.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 1))
+    parser.add_argument("--no-skips", action="store_true", help="a skipped test is a failure")
     parser.add_argument("texts", nargs="*", metavar="TEXT", help="only files whose path contains every TEXT")
     options = parser.parse_args()
     files = test_files(options.level, options.texts)
     if not files:
         print("no test files match", file=sys.stderr)
         return 2
-    started, failed, total = time.monotonic(), [], 0
+    started, failed, skipped, total = time.monotonic(), [], [], 0
     with ThreadPoolExecutor(max_workers=max(1, options.jobs)) as pool:
         for path, passed, number, seconds, output in pool.map(run, [(path, names) for path in files for names in parts(path)]):
             total += number
+            skips = [(path, line) for line in SKIPPED_LINE.findall(output)]
+            skipped += skips
+            passed = passed and not (options.no_skips and skips)
             print(f"{'ok  ' if passed else 'FAIL'} {number:4d} {seconds:6.1f}s  {path.relative_to(ROOT)}", flush=True)
             if not passed:
                 failed.append((path, output))
     for path, output in failed:
-        print(f"\n===== {path.relative_to(ROOT)}\n{output.strip()}")
-    print(f"\n{len(files)} files, {total} tests, {len({path for path, _ in failed})} files failed, {time.monotonic() - started:.1f}s")
+        print(f"\n===== {path.relative_to(ROOT)}\n{SKIPPED_LINE.sub('', output).strip()}")
+    if skipped:
+        print("\nskipped, so NOT checked:")
+    for path, line in skipped:
+        print(f"  {path.relative_to(ROOT)}: {line}")
+    print(f"\n{len(files)} files, {total} tests, {len({path for path, _ in failed})} files failed, {len(skipped)} skipped, {time.monotonic() - started:.1f}s")
     return 1 if failed else 0
 
 

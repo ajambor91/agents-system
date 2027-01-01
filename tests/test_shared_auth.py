@@ -12,6 +12,15 @@ STACK = Path(__file__).resolve().parents[1] / "src/agents_data_backend/docker/do
 PACKAGES = {"shared-auth": 16, "shared-service": 10, "app-office": 24, "app-data": 6}
 
 
+def finish(process: subprocess.Popen[str]) -> str:
+    """What the process said; one that hangs is killed, which its exit code shows."""
+    try:
+        return process.communicate(timeout=60)[0]
+    except subprocess.TimeoutExpired:
+        process.kill()
+        return process.communicate()[0] + "\nkilled: it did not finish within 60 s"
+
+
 class NodeTests(unittest.TestCase):
     def test_every_package_with_tests_is_listed(self) -> None:
         self.assertEqual(set(PACKAGES), {path.parent.name for path in STACK.glob("*/tests") if path.parent.name != "node_modules"})
@@ -27,11 +36,15 @@ class NodeTests(unittest.TestCase):
         running = {name: subprocess.Popen([node, "--no-warnings", "--conditions=development", "--test", "--test-reporter=tap",
                                            *sorted(str(path) for path in (STACK / name / "tests").glob("*.test.ts"))],
                                           cwd=STACK / name, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for name in PACKAGES}
-        outputs = {name: (process.communicate(timeout=120)[0], process.returncode) for name, process in running.items()}
+        outputs = {name: (finish(process), process.returncode) for name, process in running.items()}
         for name, (output, code) in outputs.items():
             with self.subTest(package=name):
                 self.assertEqual(0, code, output[-4000:])
                 self.assertGreaterEqual(int(re.search(r"^# pass (\d+)", output, re.MULTILINE).group(1)), PACKAGES[name])
+            # A line of its own for every test that Node.js left out, so that the runner can name it.
+            for title, reason in re.findall(r"^ok \d+ - (.*) # SKIP ?(.*)$", output, re.MULTILINE):
+                with self.subTest(package=name, test=title):
+                    self.skipTest(reason or "no reason given")
 
     @unittest.skipUnless((STACK / "node_modules/.bin/tsc").exists(), "npm install was not run in docker_files")
     def test_types(self) -> None:

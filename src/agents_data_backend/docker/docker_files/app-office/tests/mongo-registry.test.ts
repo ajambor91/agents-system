@@ -60,12 +60,12 @@ test("the registry in MongoDB keeps the contract", { skip: url === undefined && 
   address.pathname = `/${name}`;
   const registry = new MongoRegistry(address.href);
   after(async () => {
+    await registry.close(); // also after a failure: an open connection would keep the process alive
     const client = await new MongoClient(address.href).connect();
     await client.db().dropDatabase();
     await client.close();
   });
   await contract(registry);
-  await registry.close();
 });
 
 test("a database that was away is heard again, also when it was away at the start", { skip: url === undefined && "no TEST_MONGO_URL" }, async () => {

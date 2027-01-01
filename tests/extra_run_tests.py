@@ -50,6 +50,18 @@ class RunnerTests(unittest.TestCase):
         self.add("tests/test_empty.py", "    pass\n")
         self.assertEqual(self.run_tests()[0], 1)
 
+    def test_a_skipped_test_is_named_and_can_be_forbidden(self) -> None:
+        self.add("tests/test_left.py", "    @unittest.skip('no database here')\n    def test_x(self): pass\n    def test_y(self): pass\n")
+        self.add("tests/test_part.py", "    def test_z(self):\n        print('noise', end='', flush=True)\n"
+                 "        with self.subTest(part='second'): self.skipTest('no package here')\n")
+        for arguments, expected in (((), 0), (("--no-skips",), 1)):
+            code, output = self.run_tests(*arguments)
+            self.assertEqual(code, expected, output)
+            self.assertIn("2 skipped", output)
+            self.assertIn("T.test_x: no database here", output)
+            self.assertIn("T.test_z (part='second'): no package here", output)
+        self.assertEqual(self.run_tests("--no-skips", "test_first")[0], 0)
+
     def test_a_split_file_runs_each_of_its_tests_once(self) -> None:
         self.add("tests/test_long.py", "".join(f"    def test_{n}(self): pass\n" for n in range(5)), extra="TEST_SHARDS = 2\n")
         code, output = self.run_tests("test_long")

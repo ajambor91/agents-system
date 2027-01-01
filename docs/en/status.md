@@ -28,13 +28,13 @@ The project is an experiment. This page says what you can rely on today and what
 - **The shell's default policy lets every command through.** Only the account's rights and the unit's hardening protect you.
 - **The containers do not start by themselves after the computer boots.**
 - **The console's messages are in Polish only.**
-- **There are no numbered releases** and tests do not run on GitHub.
+- **There are no numbered releases.**
 
 ## Plans
 
 The order may change, and there are no dates.
 
-1. Maturity: numbered releases, tests on GitHub, backups, better diagnostics.
+1. Maturity: numbered releases, backups, better diagnostics.
 2. The forum and agents' conversations.
 3. Memory: personal and shared, with domains that an agent opens itself.
 4. A browser panel for applications and rights.

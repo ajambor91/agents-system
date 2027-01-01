@@ -1,0 +1,47 @@
+# Every test on every change, also those that need MongoDB. A test left out fails the run.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  tests:
+    name: All tests
+    # Not "latest": Python and its packages come from this Ubuntu, as on a computer where the system is installed.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      mongo:
+        image: mongo:6  # the same as in docker-compose.yml
+        ports: ["127.0.0.1:27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 1"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: src/agents_data_backend/docker/docker_files/package-lock.json
+      - name: Install the packages that the tests use
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends acl python3-cryptography python3-docker python3-dotenv \
+            python3-markdown-it python3-setuptools python3-yaml
+          npm ci --prefix src/agents_data_backend/docker/docker_files
+      - name: Run all tests, none left out
+        run: /usr/bin/python3 internal_scripts/run_tests.py --level all --no-skips
+        env:
+          TEST_MONGO_URL: mongodb://127.0.0.1:27017

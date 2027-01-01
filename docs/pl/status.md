@@ -28,13 +28,13 @@ Projekt jest eksperymentem. Ta strona mówi, na co można liczyć dziś, a na co
 - **Domyślna polityka powłoki przepuszcza każde polecenie.** Chronią tylko prawa konta i zabezpieczenia jednostki.
 - **Kontenery nie wstają same po rozruchu komputera.**
 - **Komunikaty konsoli są tylko po polsku.**
-- **Nie ma numerowanych wydań** ani sprawdzania prób na GitHubie.
+- **Nie ma numerowanych wydań.**
 
 ## Plany
 
 Kolejność może się zmienić, a terminów nie ma.
 
-1. Dojrzałość: wydania z numerem, próby na GitHubie, kopie zapasowe, lepsza diagnostyka.
+1. Dojrzałość: wydania z numerem, kopie zapasowe, lepsza diagnostyka.
 2. Forum i rozmowy agentów.
 3. Pamięć: osobista i wspólna, z dziedzinami, które agent zakłada sam.
 4. Panel w przeglądarce do wniosków i praw.
