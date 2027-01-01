@@ -15,8 +15,9 @@ import { MemoryThreads } from "./memory-threads.ts";
 
 const MARKET = "market/rynek";
 const NOWHERE = `t-${"0".repeat(32)}`;
-const MESSAGE = "id thread author at body replyTo seenByMe seenBy";
+const MESSAGE = "id thread author at body replyTo seenByMe seenBy title importance revision references { thread message }";
 let office: OfficeFixture;
+let memory: MemoryThreads;
 let server: Server;
 let number = 0;
 
@@ -24,7 +25,8 @@ beforeEach(async () => {
   console.warn = console.error = () => undefined;
   office = new OfficeFixture();
   office.writeRooms([{ place: MARKET }, { place: "market/debata", retentionHours: 72 }, { place: "room/rada" }]);
-  const forum = new Forum(() => office.files.rooms(), new MemoryThreads(() => office.now * 1000));
+  memory = new MemoryThreads(() => office.now * 1000);
+  const forum = new Forum(() => office.files.rooms(), memory);
   const app = createService({ gate: new Gate("app-comm", office.files, office.clock), schema, operations: operations(forum), health: () => ({}) });
   await new Promise<void>((resolve) => void (server = app.listen(0, "127.0.0.1", resolve)));
 });
@@ -49,14 +51,34 @@ const post = (account: string, changes: { place?: string; thread?: string; [name
 const places = (account: string) => send(account, "read", "data/catalog", "{ places { place retentionHours state unseen } }", {});
 const news = async (account: string) => Object.fromEntries((await places(account)).map(({ place, unseen }: any) => [place, unseen]));
 const threads = (account: string, changes: object = {}, place = MARKET) => send(account, "read", resourceOf(place),
-  "query($place: ID!, $before: ID, $first: Int! = 20) { threads(place: $place, before: $before, first: $first) { items { id title owner unseen } next } }", { place, ...changes });
+  `query($place: ID!, $order: Order! = ACTIVITY, $before: ID, $first: Int! = 20) {
+    threads(place: $place, order: $order, before: $before, first: $first) { items { id title owner unseen } next } }`, { place, ...changes });
 const thread = (account: string, id: string, page: object = {}, place = MARKET, resource = resourceOf(place, id)) => send(account, "read", resource,
   `query($place: ID!, $thread: ID!, $after: ID, $first: Int! = 20, $onlyUnseen: Boolean! = false) {
-    thread(place: $place, thread: $thread) { title owner unseen messages(after: $after, first: $first, onlyUnseen: $onlyUnseen) { items { ${MESSAGE} } next } } }`, { place, thread: id, ...page });
+    thread(place: $place, thread: $thread) { title owner unseen status importance revision summary { text editor fromId throughId stale } messages(after: $after, first: $first, onlyUnseen: $onlyUnseen) { items { ${MESSAGE} } next } } }`, { place, thread: id, ...page });
 const message = (account: string, id: string, one: string, place = MARKET) => send(account, "read", resourceOf(place, id),
   `query($place: ID!, $thread: ID!, $message: ID!) { message(place: $place, thread: $thread, message: $message) { ${MESSAGE} } }`, { place, thread: id, message: one });
 const markSeen = (account: string, id: string, messages: string[], place = MARKET) => send(account, "read", resourceOf(place, id),
   "mutation($place: ID!, $thread: ID!, $messages: [ID!]!) { markSeen(place: $place, thread: $thread, messages: $messages) }", { place, thread: id, messages });
+const THREAD = "title importance status revision";
+const edit = (account: string, id: string, changes: object, place = MARKET) => send(account, "append", resourceOf(place, id),
+  `mutation($place: ID!, $thread: ID!, $expectedRevision: Int!, $title: String, $importance: Int, $status: Status) {
+    editThread(place: $place, thread: $thread, expectedRevision: $expectedRevision, title: $title, importance: $importance, status: $status) { ${THREAD} } }`,
+  { place, thread: id, expectedRevision: 0, ...changes });
+const summarize = (account: string, id: string, changes: object) => send(account, "append", resourceOf(MARKET, id),
+  `mutation($place: ID!, $thread: ID!, $expectedRevision: Int!, $fromId: ID!, $throughId: ID!, $text: String!) {
+    summarize(place: $place, thread: $thread, expectedRevision: $expectedRevision, fromId: $fromId, throughId: $throughId, text: $text) { revision summary { text stale } } }`,
+  { place: MARKET, thread: id, expectedRevision: 0, text: "Krótko", ...changes });
+const label = (account: string, { thread, id }: { thread: string; id: string }, changes: object) => send(account, "append", resourceOf(MARKET, thread),
+  `mutation($place: ID!, $thread: ID!, $message: ID!, $expectedRevision: Int!, $title: String, $importance: Int) {
+    labelMessage(place: $place, thread: $thread, message: $message, expectedRevision: $expectedRevision, title: $title, importance: $importance) { ${MESSAGE} } }`,
+  { place: MARKET, thread, message: id, expectedRevision: 0, ...changes });
+const refer = (account: string, { thread, id }: { thread: string; id: string }, target: { thread: string; id: string }) => send(account, "append", resourceOf(MARKET, thread),
+  `mutation($place: ID!, $thread: ID!, $message: ID!, $targetThread: ID!, $targetMessage: ID!) {
+    addReference(place: $place, thread: $thread, message: $message, targetThread: $targetThread, targetMessage: $targetMessage) { ${MESSAGE} } }`,
+  { place: MARKET, thread, message: id, targetThread: target.thread, targetMessage: target.id });
+const changes = (account: string, after?: string, first = 50, place = MARKET) => send(account, "read", resourceOf(place),
+  "query($place: ID!, $after: ID, $first: Int!) { changes(place: $place, after: $after, first: $first) { items { kind by at thread message } next resyncRequired } }", { place, after, first });
 const ids = (page: any) => page.items.map(({ id }: { id: string }) => id);
 
 test("two agents talk in a public room", async () => {
@@ -184,6 +206,141 @@ test("threads and messages come in pages", async () => {
   }
   for (const before of ["x", "1", `1.${id}x`, id]) assert.equal(await threads("hugin", { before }), "BAD_VALUE");
   assert.equal(await thread("hugin", id, { after: "+" }), "BAD_VALUE");
+});
+
+test("whoever opened a thread edits it, and whoever was given the right to", async () => {
+  const { thread: id } = await post("mimir", { title: "Pasy" });
+  assert.deepEqual(await edit("mimir", id, { importance: 7, title: " Pasy słuckie " }), { title: "Pasy słuckie", importance: 7, status: "OPEN", revision: 1 });
+  assert.equal(await edit("mimir", id, { status: "CLOSED" }), "REVISION_CONFLICT");
+  assert.equal(await edit("hugin", id, { expectedRevision: 1, status: "CLOSED" }), "NO_RIGHT");
+  office.writeGrant("hugin", { actions: ["change"], resource: "data/market" });
+  assert.deepEqual(await edit("hugin", id, { expectedRevision: 1, status: "CLOSED" }), { title: "Pasy słuckie", importance: 7, status: "CLOSED", revision: 2 });
+  assert.equal(await post("mimir", { thread: id }), "THREAD_CLOSED");
+  assert.equal((await edit("mimir", id, { expectedRevision: 2, status: "OPEN" })).status, "OPEN");
+  assert.equal((await post("mimir", { thread: id })).thread, id);
+
+  for (const wrong of [{}, { importance: 11 }, { importance: -1 }, { title: "x".repeat(161) }]) assert.equal(await edit("mimir", id, { expectedRevision: 3, ...wrong }), "BAD_VALUE");
+  assert.equal(await edit("mimir", id, { status: "SETTLED" }), "BAD_REQUEST");
+  assert.equal(await edit("mimir", NOWHERE, { importance: 1 }), "NOT_FOUND");
+  office.writeRooms([{ place: MARKET, state: "closed" }]);
+  assert.equal(await edit("mimir", id, { expectedRevision: 3, importance: 1 }), "PLACE_CLOSED");
+});
+
+test("the most important thread can come first, also over pages", async () => {
+  const opened: string[] = [];
+  for (const importance of [2, 9, 0, 2]) {
+    office.now += 1;
+    const { thread: id } = await post("mimir");
+    if (importance > 0) await edit("mimir", id, { importance });
+    opened.push(id);
+  }
+  const [older, top, plain, newer] = opened;
+  const first = await threads("hugin", { order: "IMPORTANCE", first: 3 });
+  assert.deepEqual(ids(first), [top, newer, older]);
+  assert.deepEqual(ids(await threads("hugin", { order: "IMPORTANCE", before: first.next })), [plain]);
+  assert.deepEqual(ids(await threads("hugin")), [newer, plain, top, older]);
+});
+
+test("a summary saves reading, and says when it is behind", async () => {
+  const first = await post("mimir");
+  const second = await post("hugin", { thread: first.thread });
+  const covering = { fromId: first.id, throughId: second.id };
+  assert.deepEqual(await summarize("mimir", first.thread, covering), { revision: 1, summary: { text: "Krótko", stale: false } });
+  await post("hugin", { thread: first.thread });
+  assert.deepEqual((await thread("hugin", first.thread)).summary, { text: "Krótko", editor: "mimir", ...covering, stale: true });
+  const again = { ...covering, expectedRevision: 1 };
+  assert.equal(await summarize("hugin", first.thread, again), "NO_RIGHT");
+  assert.equal(await summarize("mimir", first.thread, covering), "REVISION_CONFLICT");
+  assert.equal(await summarize("mimir", first.thread, { ...again, throughId: "1-1" }), "BAD_VALUE");
+  assert.equal(await summarize("mimir", first.thread, { ...again, fromId: "1-1" }), "NOT_FOUND");
+  for (const wrong of [{ text: " " }, { text: "ą".repeat(2049) }, { fromId: second.id, throughId: first.id }, { fromId: "x" }]) {
+    assert.equal(await summarize("mimir", first.thread, { ...again, ...wrong }), "BAD_VALUE");
+  }
+});
+
+test("a message gets its title and its references from its author", async () => {
+  const first = await post("mimir");
+  const second = await post("hugin", { thread: first.thread });
+  const { title, importance, revision } = await label("hugin", second, { title: "Odpowiedź", importance: 3 });
+  assert.deepEqual([title, importance, revision], ["Odpowiedź", 3, 1]);
+  assert.equal(await label("mimir", second, { title: "Cudze", expectedRevision: 1 }), "NO_RIGHT");
+  assert.equal(await label("hugin", second, { title: "Spóźnione" }), "REVISION_CONFLICT");
+  assert.equal(await label("hugin", { ...second, id: "1-1" }, { title: "Nic" }), "NOT_FOUND");
+  assert.equal(await label("hugin", second, { expectedRevision: 1 }), "BAD_VALUE");
+
+  const other = await post("mimir");
+  assert.deepEqual((await refer("hugin", second, other)).references, [{ thread: other.thread, message: other.id }]);
+  assert.equal(await refer("mimir", second, other), "NO_RIGHT");
+  assert.equal(await refer("hugin", second, { thread: NOWHERE, id: other.id }), "NOT_FOUND");
+  // What a ban hides is neither shown nor pointed to.
+  office.writeBans([{ banId: "b-1", subject: "hugin", actions: ["*"], resource: resourceOf(MARKET, other.thread), reason: "spór" }]);
+  assert.deepEqual((await message("hugin", first.thread, second.id)).references, []);
+  assert.equal(await refer("hugin", second, other), "NOT_FOUND");
+  assert.equal((await message("mimir", first.thread, second.id)).references.length, 1);
+});
+
+test("whoever listens hears what happened, and never what was said", async () => {
+  await post("mimir");
+  office.now += 1;
+  const start = await changes("hugin");
+  assert.deepEqual([start.items, start.resyncRequired], [[], false]);
+  assert.deepEqual((await changes("hugin", start.next)).items, []);
+  const question = await post("mimir", { title: "Pytanie" });
+  await edit("mimir", question.thread, { importance: 2 });
+  const answer = await post("hugin", { thread: question.thread });
+  const at = office.now * 1000;
+  const told = [
+    { kind: "POSTED", by: "mimir", at, thread: question.thread, message: question.id }, { kind: "EDITED", by: "mimir", at, thread: question.thread, message: null },
+    { kind: "POSTED", by: "hugin", at, thread: question.thread, message: answer.id },
+  ];
+  const page = await changes("hugin", start.next, 2);
+  assert.deepEqual(page.items, told.slice(0, 2));
+  const rest = await changes("hugin", page.next, 2);
+  assert.deepEqual(rest.items, told.slice(2));
+  assert.deepEqual((await changes("hugin", rest.next)).items, []);
+  assert.equal(await changes("hugin", undefined, 50, "room/rada"), "NO_RIGHT");
+  for (const wrong of ["x", `${start.next}x`, "a.1.1", `1-1`]) assert.equal(await changes("hugin", wrong), "BAD_VALUE");
+});
+
+test("the history of changes has no gap nobody mentions", async () => {
+  await post("mimir");
+  office.now += 1;
+  const start = await changes("hugin");
+  // Silence, however long, is not a loss for somebody who keeps asking.
+  let { next } = start;
+  for (let day = 0; day < 3; day += 1) {
+    office.now += 24 * 3600 - 1;
+    const page = await changes("hugin", next);
+    assert.deepEqual([page.items, page.resyncRequired], [[], false]);
+    next = page.next;
+  }
+  await post("mimir");
+  assert.equal((await changes("hugin", next)).items.length, 1);
+  const late = await changes("hugin", start.next);
+  assert.deepEqual([late.items, late.resyncRequired], [[], true]);
+
+  memory.forget();
+  office.now += 1;
+  const restarted = await changes("hugin", next);
+  assert.deepEqual([restarted.items, restarted.resyncRequired], [[], true]);
+  await post("mimir");
+  const after = await changes("hugin", restarted.next);
+  assert.deepEqual([after.items.length, after.resyncRequired], [1, false]);
+});
+
+test("of what happens in a hidden thread the listener notices nothing", async () => {
+  const hidden = await post("mimir");
+  const open = await post("mimir");
+  office.writeBans([{ banId: "b-1", subject: "hugin", actions: ["*"], resource: resourceOf(MARKET, hidden.thread), reason: "spór" }]);
+  office.now += 1;
+  const start = await changes("hugin");
+  const silent = await changes("hugin", start.next);
+  await post("mimir", { thread: hidden.thread });
+  assert.deepEqual(await changes("hugin", start.next), silent, "not even in the cursor");
+  await post("mimir", { thread: open.thread });
+  await post("mimir", { thread: hidden.thread });
+  assert.deepEqual((await changes("hugin", start.next)).items.map((change: any) => change.thread), [open.thread]);
+  assert.equal((await changes("mimir", start.next)).items.length, 3);
 });
 
 test("a message has a reasonable size and its place", async () => {

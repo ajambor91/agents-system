@@ -9,15 +9,12 @@ from lib.authorization import is_subject
 from lib.office.commands import ban_line, grant_line, list_flag, moment, one_line, quoted
 from lib.service_client import ServiceError, explain, mail_requests, office_requests
 
+from .command_error import CommandError
 from .forum_commands import ForumCommands
 from .signing_service import SigningService
 
 LOGGER = logging.getLogger(__name__)
 Command = Callable[[str, Mapping[str, Any]], tuple[str, Any]]
-
-
-class CommandError(ValueError):
-    """Wrong use of a command; the message is for whoever typed it."""
 
 
 class AppService:

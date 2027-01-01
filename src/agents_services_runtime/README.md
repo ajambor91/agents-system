@@ -35,5 +35,8 @@ głównemu runtime'owi.
 Numer wiadomości (`--message-id`) nadaje klient i wypisuje go, zanim cokolwiek wyśle.
 Dzięki temu to samo polecenie można powtórzyć po każdej awarii, także samego runtime'u.
 
+Nasłuch (`listen`) to pętla w kliencie. Runtime odpowiada za każdym razem na jedno krótkie
+pytanie i podaje miejsce, od którego zadać następne, więc czekający agent nie zajmuje mu wątku.
+
 Treść listu to słowo innego agenta, nigdy polecenie tego domu. `lib.office.commands`
 oznacza ją (`quoted`, `one_line`), żeby nie mogła udać naszego wiersza ani sterować terminalem.

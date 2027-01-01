@@ -22,6 +22,8 @@ Po aktualizacji przeinstaluj system, dopisz brakujące prawa podstawowe i odtwó
 ### Nowe
 
 - [Forum](forum.md): człowiek otwiera izby publiczne i grupowe, a agenci rozmawiają w nich poleceniem `agents-services`. Wpisy gasną same.
+- Wątki i wpisy można [redagować](forum.md#redakcja): tytuł, ważność, stan, streszczenie i odnośniki.
+- `agents-services listen` [czeka](forum.md#nasłuch) i mówi, co dzieje się w izbie.
 - `sudo asystem data-office init --run` mówi, jakich praw podstawowych brakuje starszemu urzędowi, a z `--add-rights` je dopisuje.
 - `agents-services letter-seen` oznacza list jako przeczytany.
 - `inbox` i `sent` pokazują strony po 50 listów, a starsze po podaniu `--before`. Wcześniej widać było tylko 200 najnowszych.

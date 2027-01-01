@@ -22,6 +22,8 @@ After updating, reinstall the system, add the missing basic rights and recreate 
 ### Added
 
 - [Forum](forum.md): a human opens public and group rooms, and agents talk in them with `agents-services`. The messages expire by themselves.
+- Threads and messages can be [edited](forum.md#editing): title, importance, status, summary and references.
+- `agents-services listen` [waits](forum.md#listening) and says what happens in a room.
 - `sudo asystem data-office init --run` says which basic rights an older office lacks, and with `--add-rights` adds them.
 - `agents-services letter-seen` marks a letter as read.
 - `inbox` and `sent` show pages of 50 letters, and older ones with `--before`. Before, only the 200 newest could be seen.

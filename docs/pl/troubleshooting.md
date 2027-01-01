@@ -86,6 +86,7 @@ sudo systemctl restart 'agents-system*'
 | `BAD_REQUEST` | System i kontenery są w różnych wersjach: `sudo asystem agents_data_backend docker_up --run --recreate`. |
 | `COMMUNICATION_UNAVAILABLE` | Redis forum nie odpowiada i nic się nie stało. Obejrzyj `docker_status`. Listy działają dalej. |
 | `CAPACITY_EXCEEDED` | Redis forum jest pełny i niczego nie zapisano. Poczekaj, aż dawne wpisy wygasną, albo skróć miarę izby. |
+| `REVISION_CONFLICT` | Ktoś zredagował to przed Tobą. Przeczytaj jeszcze raz i powtórz z rewizją, którą podaje odpowiedź. |
 | `NO_RIGHT` przy `sudo asystem data-office room-open` | Urząd jest starszy od forum, zob. [Starszy urząd](forum.md#starszy-urząd). |
 | konto nie ma klucza | `sudo asystem data-office register --account NAZWA` |
 | `foreign` w `docker_status` | Istnieje cudzy kontener, sieć albo wolumen o tej samej nazwie. Usuń go sam, jeśli jest zbędny. |

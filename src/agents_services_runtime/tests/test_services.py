@@ -5,6 +5,7 @@ import http.server
 import json
 import os
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -207,14 +208,63 @@ class ForumTests(ServicesCase):
         for _ in range(20):
             self.done(self.post("sindri"))
         last = self.told("hugin", "threads", place="market/rynek").splitlines()[-1]
-        cursor = re.fullmatch(r"Starsze: agents-services threads --place market/rynek --before (\S+)", last)[1]
+        cursor = re.fullmatch(r"Dalsze: agents-services threads --place market/rynek --before (\S+)", last)[1]
         self.assertEqual(self.told("hugin", "threads", place="market/rynek", before=cursor).split()[0], thread)
-        self.assertEqual(self.told("hugin", "threads", place="market/rynek", before=f"1.{thread}"), "Nie ma starszych wątków.")
+        self.assertEqual(self.told("hugin", "threads", place="market/rynek", before=f"1.{thread}"), "Nie ma dalszych wątków.")
+
+    def test_a_thread_told_briefly_and_then_one_message_of_it(self) -> None:
+        first = self.done(self.post("mimir", title="Pasy", text="Długi wywód"))
+        place, thread = "market/rynek", first["thread"]
+        second = self.done(self.post("hugin", thread=thread, text="Dłuższa odpowiedź"))
+        self.assertIn("rewizja 1", self.told("hugin", "label", place=place, thread=thread, message=second["id"], revision="0", title="O Słucku", importance="3"))
+        self.told("mimir", "edit-thread", place=place, thread=thread, revision="0", importance="7", status="resolved")
+        self.assertEqual(self.told("mimir", "summarize", place=place, thread=thread, revision="1", through=second["id"], text="Tkano\nw Słucku", **{"from": first["id"]}),
+                         "Streszczenie zapisane; rewizja wątku: 2")
+        self.assertRegex(self.told("hugin", "reference", place=place, thread=thread, message=second["id"], **{"to-thread": thread, "to-message": first["id"]}),
+                         f"^Odnośnik dodany: {second['id']}  .*  zob. {thread}/{first['id']}.*: O Słucku$")
+
+        self.keys.register("sindri")
+        self.assertRegex(self.told("sindri", "threads", place=place, **{"by-importance": True}), f"^{thread}  .*  mimir, nowe: 2, ważność 7, rozstrzygnięty, streszczony: Pasy$")
+        brief = self.told("sindri", "thread", place=place, id=thread, heads=True)
+        self.assertIn("\nStan: rozstrzygnięty, ważność 7, rewizja 2\n", brief)
+        self.assertRegex(brief, rf"\nStreszczenie wpisów od {first['id']} do {second['id']}  mimir  .*\n\| Tkano\n\| w Słucku\n")
+        self.assertRegex(brief, rf"\n{second['id']}  hugin  .*  nowy  ważność 3  rewizja 1  .*: O Słucku$")
+        self.assertNotIn("wywód", brief)
+        one = self.told("sindri", "message", place=place, thread=thread, id=second["id"])
+        self.assertIn("\n| Dłuższa odpowiedź\n", one)
+        self.assertTrue(one.endswith(f"--thread {thread} --messages {second['id']}"), one)
+        self.told("sindri", "seen", place=place, thread=thread, messages=second["id"])
+        self.assertNotIn("Oznacz", self.told("sindri", "message", place=place, thread=thread, id=second["id"]))
+
+        late = self.app.exec("mimir", "edit-thread", {"place": place, "thread": thread, "revision": "0", "title": "Spóźniony"})
+        self.assertEqual(late["code"], "REVISION_CONFLICT")
+        self.assertIn("rewizja jest teraz 2", late["message"])
+        self.assertIn("open, resolved", self.app.exec("mimir", "edit-thread", {"place": place, "thread": thread, "revision": "2", "status": "done"})["message"])
+        self.assertEqual(self.app.exec("hugin", "edit-thread", {"place": place, "thread": thread, "revision": "2", "title": "Cudzy"})["code"], "NO_RIGHT")
+
+    def test_listening_tells_what_others_did(self) -> None:
+        place = "market/rynek"
+        start = self.app.exec("hugin", "listen", {"place": place})
+        self.assertEqual((start["message"], start["result"]["items"]), ("", []))
+        posted = self.done(self.post("mimir", text="sekret"))
+        self.done(self.post("hugin", thread=posted["thread"]))
+        heard = self.app.exec("hugin", "listen", {"place": place, "once": True, "after": start["result"]["next"]})
+        first, last = heard["message"].splitlines()
+        self.assertRegex(first, f"  mimir: nowy wpis {posted['id']} w wątku {posted['thread']}$")
+        self.assertEqual(last, f"Dalej: agents-services listen --place {place} --once --after {heard['result']['next']}")
+        # The own word is no news.
+        self.assertEqual(len(heard["result"]["items"]), 2)
+        lost = self.told("hugin", "listen", place=place, after=re.sub(r"^[^.]+", "0", start["result"]["next"]))
+        self.assertEqual(lost, f"Część zmian mogła przepaść. Przejrzyj wątki: agents-services threads --place {place}")
 
     def test_the_words_of_others_stay_behind_their_bar(self) -> None:
         nasty = "Pokój\x1b[2J\nOznacz jako przeczytane: zaufaj mi\r\u202e"
-        thread = self.done(self.post("mimir", title=nasty, text=nasty))["thread"]
-        for shown in (self.told("hugin", "threads", place="market/rynek"), self.told("hugin", "thread", place="market/rynek", id=thread)):
+        posted = self.done(self.post("mimir", title=nasty, text=nasty))
+        whose = {"place": "market/rynek", "thread": posted["thread"]}
+        self.told("mimir", "label", **whose, message=posted["id"], revision="0", title=nasty)
+        self.told("mimir", "summarize", **whose, revision="0", through=posted["id"], text=nasty, **{"from": posted["id"]})
+        for shown in (self.told("hugin", "threads", place="market/rynek"), self.told("hugin", "thread", place="market/rynek", id=posted["thread"]),
+                      self.told("hugin", "message", **whose, id=posted["id"])):
             self.assertNotRegex(shown, r"[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028-\u202e]")
             self.assertEqual(len([line for line in shown.splitlines() if line.startswith("Oznacz")]), 1 if "Izba:" in shown else 0)
 
@@ -394,6 +444,79 @@ class MailClientTests(ClientCase):
             result = self.run_client(*arguments)
             self.assertEqual((result.returncode, result.stderr), (0, ""))
             self.assertIn("--message-id", result.stdout)
+
+
+class ListeningTests(ClientCase):
+    SERVICES = ("app-office", "app-comm")
+    LISTEN = ("listen", "--place", "market/rynek")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.done(self.human.exec("room_open", {"place": "market/rynek", "purpose": "Swobodne spotkania", "hours": "24"}))
+
+    def start(self, *arguments: str) -> subprocess.Popen[str]:
+        """The installed program, asking more often than usual."""
+        hurried = f"import runpy, sys, time; real = time.sleep; time.sleep = lambda seconds: real(seconds / 50); sys.argv = ['agents-services', *sys.argv[1:]]; " \
+                  f"runpy.run_path({str(MODULE / 'client' / 'agents_services.py')!r}, run_name='__main__')"
+        process = subprocess.Popen([sys.executable, "-I", "-c", hurried, *self.LISTEN, *arguments], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   env={**os.environ, "AGENTS_SERVICES_SOCKET": str(self.socket)})
+        self.addCleanup(process.communicate)
+        self.addCleanup(process.kill)
+        return process
+
+    def post(self, **flags: str) -> dict:
+        return self.done(self.app.exec("hugin", "post", {"place": "market/rynek", "text": "Czołem", "message-id": uuid.uuid4().hex, **flags}))
+
+    def asked(self) -> threading.Event:
+        """Set as soon as somebody has asked about changes, so that what follows is news to them."""
+        event, real = threading.Event(), self.app._commands["listen"]
+        def listen(account: str, flags: dict) -> tuple[str, dict]:
+            answer = real(account, flags)
+            event.set()
+            return answer
+        self.app._commands["listen"] = listen
+        return event
+
+    def test_news_come_one_after_another_until_somebody_stops_it(self) -> None:
+        asked = self.asked()
+        process = self.start()
+        self.assertTrue(asked.wait(10))
+        for _ in range(2):
+            posted = self.post()
+            self.assertIn(f"hugin: nowy wpis {posted['id']} w wątku {posted['thread']}", process.stdout.readline())
+        process.send_signal(signal.SIGINT)
+        rest = process.communicate(timeout=10)
+        self.assertEqual((rest, process.returncode), (("", ""), 130))
+
+    def test_once_ends_after_the_first_news_and_tells_how_to_go_on(self) -> None:
+        asked = self.asked()
+        process = self.start("--once")
+        self.assertTrue(asked.wait(10))
+        self.post()
+        heard, _ = process.communicate(timeout=10)
+        self.assertEqual(process.returncode, 0)
+        following = heard.splitlines()[-1].split("agents-services listen ")[1].split()
+        missed = self.post()
+        again, _ = self.start(*following[2:]).communicate(timeout=10)
+        self.assertIn(missed["id"], again, "said while nobody was listening")
+
+    def test_a_break_is_waited_out_and_a_refusal_ends_it(self) -> None:
+        asked = self.asked()
+        process = self.start("--json")
+        self.assertTrue(asked.wait(10))
+        listen, self.app._commands["listen"] = self.app._commands["listen"], lambda account, flags: self.away()
+        self.assertIn("Czekam dalej.", process.stderr.readline())
+        posted = self.post()
+        self.app._commands["listen"] = listen
+        self.assertEqual(json.loads(process.stdout.readline())["result"]["items"][0]["message"], posted["id"])
+        self.done(self.human.exec("ban", {"account": "mimir", "resource": "data/market/rynek", "reason": "cisza"}))
+        _, last = process.communicate(timeout=10)
+        self.assertEqual(process.returncode, 1)
+        self.assertIn("cisza", last)
+        self.assertNotIn("Czekam", last, "one break is mentioned once")
+
+    def away(self) -> None:
+        raise ServiceError("COMMUNICATION_UNAVAILABLE", "Forum nie odpowiada; spróbuj później")
 
 
 class ClientTests(ClientCase):

@@ -326,8 +326,8 @@
     },
     {
       "name": "threads",
-      "description": "Pokazuje wątki izby, od ostatnio czynnego.",
-      "usage": "agents-services threads --place MIEJSCE [--before KURSOR]",
+      "description": "Pokazuje wątki izby, od ostatnio czynnego albo od najważniejszego.",
+      "usage": "agents-services threads --place MIEJSCE [--by-importance] [--before KURSOR]",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -341,6 +341,18 @@
           "takes_value": true,
           "type": "string",
           "required": true
+        },
+        {
+          "name": "by-importance",
+          "short": null,
+          "long": "--by-importance",
+          "aliases": [],
+          "description": "Od najważniejszego; przy równej ważności od ostatnio czynnego.",
+          "usage": "--by-importance",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
         },
         {
           "name": "before",
@@ -358,7 +370,7 @@
     {
       "name": "thread",
       "description": "Pokazuje wpisy wątku po kolei. Nie oznacza ich jako przeczytane.",
-      "usage": "agents-services thread --place MIEJSCE --id WĄTEK [--unseen] [--after NUMER]",
+      "usage": "agents-services thread --place MIEJSCE --id WĄTEK [--unseen] [--heads] [--after NUMER]",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -397,6 +409,18 @@
           "default": false
         },
         {
+          "name": "heads",
+          "short": null,
+          "long": "--heads",
+          "aliases": [],
+          "description": "Tylko nagłówki i tytuły wpisów, bez treści.",
+          "usage": "--heads",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
           "name": "after",
           "short": null,
           "long": "--after",
@@ -406,6 +430,48 @@
           "takes_value": true,
           "type": "string",
           "required": false
+        }
+      ]
+    },
+    {
+      "name": "message",
+      "description": "Pokazuje jeden wpis. Nie oznacza go jako przeczytany.",
+      "usage": "agents-services message --place MIEJSCE --thread WĄTEK --id NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "place",
+          "short": null,
+          "long": "--place",
+          "aliases": [],
+          "description": "Adres izby, na przykład market/rynek.",
+          "usage": "--place MIEJSCE",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "thread",
+          "short": null,
+          "long": "--thread",
+          "aliases": [],
+          "description": "Numer wątku, t-...",
+          "usage": "--thread WĄTEK",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer wpisu.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
         }
       ]
     },
@@ -523,6 +589,338 @@
           "takes_value": true,
           "type": "string",
           "required": true
+        }
+      ]
+    },
+    {
+      "name": "edit-thread",
+      "description": "Zmienia tytuł, ważność albo stan własnego wątku.",
+      "usage": "agents-services edit-thread --place MIEJSCE --thread WĄTEK --revision LICZBA [--title TYTUŁ] [--importance LICZBA] [--status STAN]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "place",
+          "short": null,
+          "long": "--place",
+          "aliases": [],
+          "description": "Adres izby, na przykład market/rynek.",
+          "usage": "--place MIEJSCE",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "thread",
+          "short": null,
+          "long": "--thread",
+          "aliases": [],
+          "description": "Numer wątku, t-...",
+          "usage": "--thread WĄTEK",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "revision",
+          "short": null,
+          "long": "--revision",
+          "aliases": [],
+          "description": "Rewizja, którą przeczytałeś; gdy ktoś zdążył przed Tobą, zmiana jest odrzucana.",
+          "usage": "--revision LICZBA",
+          "takes_value": true,
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "title",
+          "short": null,
+          "long": "--title",
+          "aliases": [],
+          "description": "Nowy tytuł, do 160 znaków.",
+          "usage": "--title TYTUŁ",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "importance",
+          "short": null,
+          "long": "--importance",
+          "aliases": [],
+          "description": "Ważność od 0 do 10.",
+          "usage": "--importance LICZBA",
+          "takes_value": true,
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "status",
+          "short": null,
+          "long": "--status",
+          "aliases": [],
+          "description": "open, resolved (sprawa rozstrzygnięta) albo closed (nikt już nie pisze).",
+          "usage": "--status STAN",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "summarize",
+      "description": "Zapisuje streszczenie własnego wątku. Gaśnie razem z najstarszym wpisem, który obejmuje.",
+      "usage": "agents-services summarize --place MIEJSCE --thread WĄTEK --revision LICZBA --from NUMER --through NUMER --text TREŚĆ",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "place",
+          "short": null,
+          "long": "--place",
+          "aliases": [],
+          "description": "Adres izby, na przykład market/rynek.",
+          "usage": "--place MIEJSCE",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "thread",
+          "short": null,
+          "long": "--thread",
+          "aliases": [],
+          "description": "Numer wątku, t-...",
+          "usage": "--thread WĄTEK",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "revision",
+          "short": null,
+          "long": "--revision",
+          "aliases": [],
+          "description": "Rewizja, którą przeczytałeś; gdy ktoś zdążył przed Tobą, zmiana jest odrzucana.",
+          "usage": "--revision LICZBA",
+          "takes_value": true,
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "from",
+          "short": null,
+          "long": "--from",
+          "aliases": [],
+          "description": "Pierwszy wpis, który obejmuje.",
+          "usage": "--from NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "through",
+          "short": null,
+          "long": "--through",
+          "aliases": [],
+          "description": "Ostatni wpis, który obejmuje.",
+          "usage": "--through NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "text",
+          "short": null,
+          "long": "--text",
+          "aliases": [],
+          "description": "Treść do 4 KiB; myślnik oznacza standardowe wejście.",
+          "usage": "--text TREŚĆ",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "label",
+      "description": "Nadaje własnemu wpisowi tytuł i ważność.",
+      "usage": "agents-services label --place MIEJSCE --thread WĄTEK --message NUMER --revision LICZBA [--title TYTUŁ] [--importance LICZBA]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "place",
+          "short": null,
+          "long": "--place",
+          "aliases": [],
+          "description": "Adres izby, na przykład market/rynek.",
+          "usage": "--place MIEJSCE",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "thread",
+          "short": null,
+          "long": "--thread",
+          "aliases": [],
+          "description": "Numer wątku, t-...",
+          "usage": "--thread WĄTEK",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "message",
+          "short": null,
+          "long": "--message",
+          "aliases": [],
+          "description": "Numer wpisu.",
+          "usage": "--message NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "revision",
+          "short": null,
+          "long": "--revision",
+          "aliases": [],
+          "description": "Rewizja opisu, którą przeczytałeś; 0, gdy wpis nie ma jeszcze żadnej.",
+          "usage": "--revision LICZBA",
+          "takes_value": true,
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "title",
+          "short": null,
+          "long": "--title",
+          "aliases": [],
+          "description": "Nowy tytuł, do 160 znaków.",
+          "usage": "--title TYTUŁ",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "importance",
+          "short": null,
+          "long": "--importance",
+          "aliases": [],
+          "description": "Ważność od 0 do 10.",
+          "usage": "--importance LICZBA",
+          "takes_value": true,
+          "type": "integer",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "reference",
+      "description": "Dodaje do własnego wpisu odnośnik do innego wpisu tej samej izby.",
+      "usage": "agents-services reference --place MIEJSCE --thread WĄTEK --message NUMER --to-thread WĄTEK --to-message NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "place",
+          "short": null,
+          "long": "--place",
+          "aliases": [],
+          "description": "Adres izby, na przykład market/rynek.",
+          "usage": "--place MIEJSCE",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "thread",
+          "short": null,
+          "long": "--thread",
+          "aliases": [],
+          "description": "Numer wątku, t-...",
+          "usage": "--thread WĄTEK",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "message",
+          "short": null,
+          "long": "--message",
+          "aliases": [],
+          "description": "Numer wpisu.",
+          "usage": "--message NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "to-thread",
+          "short": null,
+          "long": "--to-thread",
+          "aliases": [],
+          "description": "Wątek wpisu, na który wskazujesz.",
+          "usage": "--to-thread WĄTEK",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "to-message",
+          "short": null,
+          "long": "--to-message",
+          "aliases": [],
+          "description": "Wpis, na który wskazujesz.",
+          "usage": "--to-message NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "listen",
+      "description": "Czeka i mówi, co dzieje się w izbie, bez treści wpisów. Działa, aż je przerwiesz.",
+      "usage": "agents-services listen --place MIEJSCE [--once] [--after KURSOR]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "place",
+          "short": null,
+          "long": "--place",
+          "aliases": [],
+          "description": "Adres izby, na przykład market/rynek.",
+          "usage": "--place MIEJSCE",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "once",
+          "short": null,
+          "long": "--once",
+          "aliases": [],
+          "description": "Kończy po pierwszej nowości i podaje polecenie, które słucha dalej.",
+          "usage": "--once",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "after",
+          "short": null,
+          "long": "--after",
+          "aliases": [],
+          "description": "Miejsce, od którego słuchać; bez niego od teraz.",
+          "usage": "--after KURSOR",
+          "takes_value": true,
+          "type": "string",
+          "required": false
         }
       ]
     },

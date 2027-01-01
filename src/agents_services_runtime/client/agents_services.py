@@ -15,7 +15,7 @@ Usage:
     --message-id NUMBER                    for commands that send something: the program gives
                                            a number itself and tells it before sending; the same
                                            command repeated with that number sends nothing twice
-    --json                                 print the whole answer as JSON
+    --json                                 print the whole answer as JSON; listen prints one line for each
 
 Exit status: 0 done, 1 refused or failed, 2 bad usage.
 """
@@ -23,9 +23,11 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import secrets
 import socket
 import sys
+import time
 import uuid
 
 SOCKET_PATH = "{{SYSTEM_SERVICES_RUNTIME_SOCKET}}"
@@ -33,6 +35,9 @@ MODULE_NAME = "agents_services_runtime"
 TIMEOUT_SECONDS = 60
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 SENDING_COMMANDS = ("send", "post")
+LISTEN_EVERY_SECONDS = 5
+# Something is being restarted. The same cursor loses nothing, so it is enough to wait.
+PASSING_REFUSALS = ("SERVICE_UNAVAILABLE", "COMMUNICATION_UNAVAILABLE", "REPLAYED", "KEY_RETIRING")
 
 
 class UsageError(Exception):
@@ -118,15 +123,44 @@ def call(method: str, command: str | None, flags: dict[str, object]) -> dict:
     return {"status": False, "message": "Za długie: niczego nie wysłano." if is_too_long else str(error.get("message", "nieznany błąd"))}
 
 
+def listen(flags: dict[str, object], as_json: bool) -> int:
+    """Asks again and again, each time from where the last answer ended; ends when refused, or after the first news with --once."""
+    is_cut_off = False
+    while True:
+        try:
+            answer = call("execute", "listen", flags)
+        except (OSError, ValueError) as exc:
+            answer = {"message": f"Usługi nie odpowiadają: {exc}", "code": "SERVICE_UNAVAILABLE"}
+        if answer.get("status"):
+            is_cut_off = False
+            flags = {**flags, "after": answer["result"]["next"]}
+            if answer["message"]:
+                print(json.dumps(answer, ensure_ascii=False) if as_json else answer["message"], flush=True)
+                if "once" in flags:
+                    return 0
+        elif answer.get("code") not in PASSING_REFUSALS:
+            print(answer.get("message", ""), file=sys.stderr)
+            return 1
+        elif not is_cut_off:
+            is_cut_off = True
+            print(f"{answer['message']} Czekam dalej.", file=sys.stderr, flush=True)
+        # Not all at the same moment.
+        time.sleep(LISTEN_EVERY_SECONDS * random.uniform(0.8, 1.2))
+
+
 def main(arguments: list[str]) -> int:
     flags: dict[str, object] = {}
     try:
         command, flags, as_json = parse(arguments)
+        if command == "listen" and flags:
+            return listen(flags, as_json)
         if command and flags:
             flags = with_number(command, with_stdin(flags))
             answer = call("execute", command, flags)
         else:
             answer = call("help", command, {})
+    except KeyboardInterrupt:
+        return 130
     except UsageError as exc:
         print(f"agents-services: {exc}", file=sys.stderr)
         return 2
