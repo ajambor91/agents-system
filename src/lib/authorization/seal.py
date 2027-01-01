@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from typing import Any
 
 from .consts import (ACTIVE, AUTHORIZATION, CLOCK_SKEW_SECONDS, LASTING_TYPES, MAX_AUTHORIZATION_SECONDS,
                      MAX_PAYLOAD_BYTES, MAX_REQUEST_SECONDS, RECORD, REVOKED, ROLE_OF_TYPE, SEAL_DOMAIN)
-from .documents import check, parse
+from .documents import check, parse, to_payload
 from .encoding import from_base64, to_base64
 from .exceptions import Refused
 from .keys import KeyRegistry, PublicKey, SigningKey
@@ -25,7 +24,7 @@ class Opened:
 def seal(document_type: str, document: dict[str, Any], key: SigningKey) -> dict[str, str]:
     """The document is checked first, so a signer never seals what nobody would accept."""
     check(document_type, document)
-    payload = json.dumps(document, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+    payload = to_payload(document)
     if len(payload) > MAX_PAYLOAD_BYTES:
         raise Refused("MALFORMED_PAYLOAD", "The document is too large")
     return seal_bytes(document_type, payload, key)

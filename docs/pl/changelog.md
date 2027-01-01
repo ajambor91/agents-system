@@ -4,6 +4,14 @@ Co się zmieniło dla kogoś, kto używa systemu albo rozwija kod. Najnowsze na 
 
 Wydania mają numery od `0.1.0`. Starsze zmiany są ułożone według dnia, w którym trafiły do gałęzi `main`. Pełną historię pokazuje `git log`.
 
+## Niewydane
+
+Po aktualizacji przeinstaluj system i odtwórz kontenery, zob. [Aktualizacja](installation.md#aktualizacja).
+
+### Bezpieczeństwo
+
+- Opieczętowany dokument ma jeden dozwolony zapis. Dokument z polem podanym dwa razy jest odrzucany jako `MALFORMED_PAYLOAD`, choć podpis się zgadza. Wcześniej liczyło się drugie pole, a inny program mógł wziąć pierwsze. Prawa nadane wcześniej działają dalej.
+
 ## 0.1.0 (2027-01-01)
 
 Po aktualizacji przeinstaluj system i odtwórz kontenery, zob. [Aktualizacja](installation.md#aktualizacja). Bez odtworzenia kontenerów poprawki urzędu danych i listów nie zadziałają.

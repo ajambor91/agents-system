@@ -4,6 +4,14 @@ What has changed for those who use the system or work on the code. The newest co
 
 Releases have numbers from `0.1.0` on. Earlier changes are listed by the day they reached the `main` branch. The full history is in `git log`.
 
+## Unreleased
+
+After updating, reinstall the system and recreate the containers, see [Updating](installation.md#updating).
+
+### Security
+
+- A sealed document has only one accepted spelling. A document with a field given twice is refused as `MALFORMED_PAYLOAD`, even though the signature is right. Before, the second field counted, and another program could have taken the first. Rights given earlier still work.
+
 ## 0.1.0 (2027-01-01)
 
 After updating, reinstall the system and recreate the containers, see [Updating](installation.md#updating). Until the containers are recreated, the fixes to the data office and to letters do not work.

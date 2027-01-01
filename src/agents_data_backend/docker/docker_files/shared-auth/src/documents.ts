@@ -94,7 +94,10 @@ const FIELDS: Readonly<Record<DocumentType, Readonly<Record<string, Check>>>> = 
 /** ignoreBOM keeps a byte order mark in the text, so that JSON.parse refuses it. */
 const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** The document, or Refused MALFORMED_PAYLOAD. */
+/**
+ * The document, or Refused MALFORMED_PAYLOAD. Only one spelling is accepted, the one JSON.stringify writes.
+ * Any other, such as a field given twice, could mean something else to another parser, although the seal holds.
+ */
 export function parseDocument<T extends DocumentType>(type: T, payload: Uint8Array): Documents[T] {
   let document: unknown;
   try {
@@ -102,7 +105,11 @@ export function parseDocument<T extends DocumentType>(type: T, payload: Uint8Arr
   } catch {
     throw new Refused("MALFORMED_PAYLOAD", "The document is not a JSON object in UTF-8");
   }
-  return checkDocument(type, document);
+  const checked = checkDocument(type, document);
+  if (!Buffer.from(JSON.stringify(checked)).equals(payload)) {
+    throw new Refused("MALFORMED_PAYLOAD", "The document is not in its only accepted spelling");
+  }
+  return checked;
 }
 
 export function checkDocument<T extends DocumentType>(type: T, document: unknown): Documents[T] {

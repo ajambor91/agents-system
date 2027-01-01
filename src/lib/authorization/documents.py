@@ -62,13 +62,24 @@ FIELDS: dict[str, dict[str, Check]] = {
 
 
 def parse(document_type: str, payload: bytes) -> dict[str, Any]:
-    """The document, or Refused MALFORMED_PAYLOAD."""
+    """The document, or Refused MALFORMED_PAYLOAD.
+
+    Only one spelling is accepted, the one written by to_payload(). Any other, such as a field given twice,
+    could mean something else to another parser, although the seal holds.
+    """
     try:
-        document = json.loads(payload.decode("utf-8"), parse_constant=_no_constant, parse_float=_integral)
+        document = json.loads(payload.decode("utf-8"), parse_constant=_no_constant)
     except (ValueError, RecursionError) as exc:
         raise Refused("MALFORMED_PAYLOAD", "The document is not a JSON object in UTF-8") from exc
     check(document_type, document)
+    if to_payload(document) != payload:
+        raise Refused("MALFORMED_PAYLOAD", "The document is not in its only accepted spelling")
     return document
+
+
+def to_payload(document: dict[str, Any]) -> bytes:
+    """The same bytes as JSON.stringify in shared-auth."""
+    return json.dumps(document, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
 
 
 def check(document_type: str, document: Any) -> None:
@@ -95,9 +106,3 @@ def _check_authorization(document: dict[str, Any]) -> None:
 
 def _no_constant(name: str) -> None:
     raise ValueError(f"{name} is not JSON")
-
-
-def _integral(text: str) -> int | float:
-    """1000.0 is the integer 1000 in JavaScript, so it is here too."""
-    value = float(text)
-    return int(value) if value.is_integer() else value

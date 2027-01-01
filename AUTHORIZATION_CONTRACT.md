@@ -26,6 +26,11 @@ Zmiana kontraktu to zmiana tego pisma, obu bibliotek i prób naraz.
 - Base64 zwykły, z dopełnieniem, w jedynym poprawnym zapisie.
 - `payload` to obiekt JSON w UTF-8, najwyżej 16 KiB. Pole brakujące albo nieznane
   unieważnia dokument.
+- `payload` ma jeden dozwolony zapis, ten z `JSON.stringify`: bez zbędnych odstępów,
+  bez zbędnych sekwencji `\u`, liczby całkowite samymi cyframi, każde pole raz.
+  Kolejność pól jest dowolna. Po odczytaniu usługa składa dokument na nowo i porównuje
+  go z podpisanymi bajtami; inny zapis daje `MALFORMED_PAYLOAD`. Dzięki temu dwa
+  programy nie odczytają jednej pieczęci różnie.
 - `kid` to pierwsze 32 znaki szesnastkowe SHA-256 surowego klucza publicznego.
 
 ## 2. Rodzaje dokumentów

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from lib.authorization import SigningKey, seal, sha256_hex
+from lib.authorization.documents import to_payload
 from lib.authorization.seal import seal_bytes
 
 TARGET = Path(__file__).resolve().parents[1] / "resources" / "vectors.json"
@@ -63,7 +64,7 @@ def raw(document_type: str, text: str | bytes, signer: SigningKey = MIMIR) -> di
 
 
 def unchecked(document_type: str, document: dict[str, Any], signer: SigningKey = MIMIR) -> dict[str, str]:
-    return raw(document_type, json.dumps(document, ensure_ascii=False), signer)
+    return raw(document_type, to_payload(document), signer)
 
 
 def seals() -> list[dict[str, Any]]:
@@ -114,14 +115,33 @@ def seals() -> list[dict[str, Any]]:
         seal("authorization", authorization(resource="ipc/agents_manager_runtime", actions=["call"]), DATA), "WRONG_OFFICE")
 
     bad = "MALFORMED_PAYLOAD"
-    text = json.dumps(request())
+    text = to_payload(request()).decode()
     add("not JSON", "request", raw("request", "{"), bad)
     add("empty payload", "request", raw("request", ""), bad)
     add("JSON list", "request", raw("request", "[]"), bad)
     add("not UTF-8", "request", raw("request", b"\xff" + text.encode()), bad)
     add("byte order mark", "request", raw("request", b"\xef\xbb\xbf" + text.encode()), bad)
     add("NaN", "request", raw("request", text.replace(str(NOW + 60), "NaN")), bad)
-    add("time written as 1800000060.0", "request", raw("request", text.replace(str(NOW + 60), f"{NOW + 60}.0")))
+    add("one spelling", "request", raw("request", text))
+    field = '"resource":"data/room/sejm/thread/42"'
+    for name, spelling in {
+        "time written as 1800000060.0": text.replace(str(NOW + 60), f"{NOW + 60}.0"),
+        "time with a power of ten": text.replace(str(NOW + 60), "1.80000006e9"),
+        "time rounded to a whole second": text.replace(str(NOW + 60), f"{NOW + 60}.00000000001"),
+        "time above 2^53": text.replace(str(NOW + 60), "9007199254740993"),
+        "time with a leading zero": text.replace(str(NOW + 60), f"0{NOW + 60}"),
+        "a field given twice": text.replace(field, f'{field},"resource":"data/room/skarb"'),
+        "a field given twice, the same value": text.replace(field, f"{field},{field}"),
+        "a field given twice, the second one escaped": text.replace(field, field + ',"\\u0072esource":"data/room/skarb"'),
+        "an escaped letter": text.replace("sejm", "\\u0073ejm"),
+        "an escaped slash": text.replace("data/room", "data\\/room"),
+        "a space after a comma": text.replace(",", ", ", 1),
+        "a line break at the end": text + "\n",
+    }.items():
+        assert spelling != text, name
+        add(name, "request", raw("request", spelling), bad)
+    # Not read at the clock of the other cases, so that only the spelling can be at fault.
+    add("zero written as -0", "request", raw("request", to_payload(request(iat=0, exp=60)).decode().replace('"iat":0', '"iat":-0')), bad, now=0)
     add("fraction of a second", "request", raw("request", text.replace(str(NOW + 60), f"{NOW + 60}.5")), bad)
     add("number too large", "request", raw("request", text.replace(str(NOW + 60), "1e400")), bad)
     for name, changes in {
@@ -131,6 +151,17 @@ def seals() -> list[dict[str, Any]]:
         "resource with ..": {"resource": "data/room/../ledger"}, "resource with a double slash": {"resource": "data//room"},
         "resource with a trailing slash": {"resource": "data/room/"}, "resource with a capital": {"resource": "data/Room"},
         "resource with a line break": {"resource": "data/room\n"}, "resource with a Polish letter": {"resource": "data/izbą"},
+        "resource with a percent-encoded slash": {"resource": "data/room/sejm%2Fx"},
+        "resource with percent-encoded dots": {"resource": "data/room/%2e%2e/x"},
+        "resource with a percent-encoded letter": {"resource": "data/room/sej%6D"},
+        "resource with a Cyrillic letter": {"resource": "data/room/s\u0435jm"},
+        "resource with a full-width letter": {"resource": "data/room/\uff53ejm"},
+        "resource with a composed letter": {"resource": "data/room/\u017c"},
+        "resource with a combining mark": {"resource": "data/room/z\u0307"},
+        "resource with a zero-width space": {"resource": "data/room/se\u200bjm"},
+        "resource with a null character": {"resource": "data/room/sejm\0"},
+        "resource with a leading slash": {"resource": "/data/room"}, "resource part of a dash": {"resource": "data/room/-"},
+        "resource part too long": {"resource": "data/room/" + "a" * 65},
         "resource outside the offices": {"resource": "etc/passwd"}, "empty resource": {"resource": ""},
         "resource too deep": {"resource": "data" + "/a" * 12}, "subject with a line break": {"subject": "mimir\n"},
         "empty operationId": {"operationId": ""}, "sha in capitals": {"bodySha256": SHA.upper()},
@@ -138,6 +169,7 @@ def seals() -> list[dict[str, Any]]:
     }.items():
         add(name, "request", unchecked("request", request(**changes)), bad)
     add("deepest allowed resource", "request", unchecked("request", request(resource="data" + "/a" * 11)))
+    add("longest allowed resource part", "request", unchecked("request", request(resource="data/room/" + "a" * 64)))
     add("missing sessionId", "request", unchecked("request", {k: v for k, v in request().items() if k != "sessionId"}), bad)
     add("record number zero", "record", unchecked("record", record(seq=0)), bad)
     for name, changes in {
