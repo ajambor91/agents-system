@@ -26,6 +26,7 @@ SOURCE = ROOT / "src"
 PREFIXES = {"1": ("test_",), "2": ("extra_",), "all": ("test_", "extra_")}
 SKIPPED_DIRECTORIES = {"node_modules", "__pycache__", "build", ".git"}
 TIMEOUT_SECONDS = 300
+ANNOTATION_LENGTH = 3500
 # unittest itself, and after it a line for every skipped test: its own summary only counts them.
 UNITTEST = """import sys, unittest
 result = unittest.main(module=None, argv=["unittest", *sys.argv[1:]], exit=False).result
@@ -78,6 +79,14 @@ def run(job: tuple[Path, list[str]]) -> tuple[Path, bool, int, float, str]:
     return path, passed and number > 0, number, time.monotonic() - started, output
 
 
+def annotation(path: Path, output: str) -> str:
+    """The end of the output as an annotation of GitHub, which anyone can read; its logs need an account."""
+    text = output.strip()[-ANNOTATION_LENGTH:]
+    for character, code in (("%", "%25"), ("\r", "%0D"), ("\n", "%0A")):
+        text = text.replace(character, code)
+    return f"::error file={path.relative_to(ROOT)}::{text}"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--level", choices=tuple(PREFIXES), default="1", help="1 (default), 2 or all")
@@ -101,6 +110,8 @@ def main() -> int:
                 failed.append((path, output))
     for path, output in failed:
         print(f"\n===== {path.relative_to(ROOT)}\n{SKIPPED_LINE.sub('', output).strip()}")
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(annotation(path, output))
     if skipped:
         print("\nskipped, so NOT checked:")
     for path, line in skipped:

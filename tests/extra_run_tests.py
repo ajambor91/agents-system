@@ -1,6 +1,7 @@
 """The test runner itself: levels, failures, and files that test nothing."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -27,8 +28,10 @@ class RunnerTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(CASE.format(extra=extra) + body)
 
-    def run_tests(self, *arguments: str) -> tuple[int, str]:
+    def run_tests(self, *arguments: str, on_github: bool = False) -> tuple[int, str]:
+        environment = {name: value for name, value in os.environ.items() if name != "GITHUB_ACTIONS"}
         result = subprocess.run([sys.executable, str(self.root / "internal_scripts/run_tests.py"), *arguments],
+                                env={**environment, **({"GITHUB_ACTIONS": "true"} if on_github else {})},
                                 capture_output=True, text=True, timeout=60)
         return result.returncode, result.stdout + result.stderr
 
@@ -44,6 +47,16 @@ class RunnerTests(unittest.TestCase):
         code, output = self.run_tests()
         self.assertEqual(code, 1)
         self.assertIn("visible reason", output)
+
+    def test_on_github_a_failure_is_also_an_annotation(self) -> None:
+        self.add("tests/test_bad.py", "    def test_x(self): self.fail('100% visible')\n")
+        self.assertNotIn("::error", self.run_tests()[1])
+        output = self.run_tests(on_github=True)[1]
+        annotations = [line for line in output.splitlines() if line.startswith("::")]
+        self.assertEqual(len(annotations), 1, output)
+        self.assertTrue(annotations[0].startswith("::error file=tests/test_bad.py::"), annotations)
+        # A line of a command ends the command, so a line break is written as a code, and so is the sign of a code.
+        self.assertIn("AssertionError: 100%25 visible%0A", annotations[0])
 
     def test_a_file_without_tests_or_a_wrong_filter_is_not_a_success(self) -> None:
         self.assertEqual(self.run_tests("nothing-like-this")[0], 2)
