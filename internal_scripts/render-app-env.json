@@ -564,6 +564,13 @@
       "required": true
     },
     {
+      "name": "SILVA_RERUM_URL",
+      "value": "http://127.0.0.1:3004",
+      "description": "Local HTTP endpoint of the agents' own memory (silva_rerum).",
+      "example": "http://127.0.0.1:3004",
+      "required": true
+    },
+    {
       "name": "SERVICES_ACCOUNT",
       "value": "agents-services",
       "description": "System account of the services runtime, the only one that reads the agents' signing keys.",

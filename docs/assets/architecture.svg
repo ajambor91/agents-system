@@ -36,16 +36,18 @@ text{fill:#ebe6e1}.sub{fill:#a89f97}.box{fill:#211e1c;stroke:#5d554e}.root{strok
 <rect class="box " x="138" y="410" width="82" height="48" rx="6"/><text x="179.0" y="439.0">/home</text>
 <rect class="stack" x="260" y="380" width="660" height="186" rx="8"/><text class="sub" x="282" y="402" style="text-anchor:start">docker-compose.yml</text>
 <path class="line" d="M845 236V428" marker-end="url(#tip)"/>
-<path class="line" d="M795 236V362H670V428" marker-end="url(#tip)"/>
-<path class="line" d="M510 470V508" marker-end="url(#tip)"/>
-<path class="line" d="M670 470V508" marker-end="url(#tip)"/>
-<path class="line" d="M830 470V508" marker-end="url(#tip)"/>
+<path class="line" d="M795 236V362H590V428" marker-end="url(#tip)"/>
+<path class="line" d="M462 470V508" marker-end="url(#tip)"/>
+<path class="line" d="M590 470V508" marker-end="url(#tip)"/>
+<path class="line" d="M718 470V508" marker-end="url(#tip)"/>
+<path class="line" d="M846 470V508" marker-end="url(#tip)"/>
 <rect class="gate" x="580" y="388" width="330" height="24" rx="6"/><text class="sub" x="745" y="405">shared-auth · /etc/agents-system-data-office</text>
-<rect class="box " x="280" y="430" width="140" height="40" rx="6"/><text x="350.0" y="455.0">app-sync</text>
-<rect class="box " x="440" y="430" width="140" height="40" rx="6"/><text x="510.0" y="455.0">app-comm</text>
-<rect class="box " x="600" y="430" width="140" height="40" rx="6"/><text x="670.0" y="455.0">app-office</text>
-<rect class="box " x="760" y="430" width="140" height="40" rx="6"/><text x="830.0" y="455.0">app-data</text>
-<rect class="box " x="280" y="510" width="140" height="40" rx="6"/><text x="350.0" y="535.0">redis-cache</text>
-<rect class="box " x="440" y="510" width="140" height="40" rx="6"/><text x="510.0" y="535.0">redis-streams</text>
-<rect class="box " x="600" y="510" width="300" height="40" rx="6"/><text x="750.0" y="535.0">mongodb</text>
+<rect class="box " x="275" y="430" width="118" height="40" rx="6"/><text x="334.0" y="455.0">app-sync</text>
+<rect class="box " x="403" y="430" width="118" height="40" rx="6"/><text x="462.0" y="455.0">app-comm</text>
+<rect class="box " x="531" y="430" width="118" height="40" rx="6"/><text x="590.0" y="455.0">app-office</text>
+<rect class="box " x="659" y="430" width="118" height="40" rx="6"/><text x="718.0" y="455.0">app-data</text>
+<rect class="box " x="787" y="430" width="118" height="40" rx="6"/><text x="846.0" y="455.0">silva_rerum</text>
+<rect class="box " x="275" y="510" width="118" height="40" rx="6"/><text x="334.0" y="535.0">redis-cache</text>
+<rect class="box " x="403" y="510" width="118" height="40" rx="6"/><text x="462.0" y="535.0">redis-streams</text>
+<rect class="box " x="531" y="510" width="374" height="40" rx="6"/><text x="718.0" y="535.0">mongodb</text>
 </svg>

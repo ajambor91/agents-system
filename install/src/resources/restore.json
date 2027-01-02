@@ -3,7 +3,7 @@
   "command": "asystem-restore",
   "mode": "write",
   "steps_scope": "implemented_behavior_contract",
-  "description": "Odtwarza prawa, zakazy, klucze i listy z kopii. Obecny stan zapisuje przedtem jako nową kopię.",
+  "description": "Odtwarza prawa, zakazy, klucze, listy i notatki z kopii. Obecny stan zapisuje przedtem jako nową kopię.",
   "host_script": "${APPLICATION_ROOT}/install/restore.sh",
   "target": {
     "application": "install/src/__main__.py",

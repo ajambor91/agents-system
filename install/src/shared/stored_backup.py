@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import stat
@@ -14,14 +15,20 @@ from typing import Any
 
 from ..errors import InstallationError
 from .operations import atomic_json
-from .stack import DATABASES
+from .stack import DATABASES, MEMORY_PREFIX
 
 MANIFEST = "backup.json"
 KIND = "agents-system-backup"
 SCHEMA_VERSION = 1
 # In the order of OFFICES.
 OFFICE_FILES = ("ipc-office.tar", "data-office.tar")
-DATABASE_FILES = {database: f"{database}.archive" for database in DATABASES}
+_ARCHIVE = ".archive"
+# The names come from the manifest of a backup, so only those that an account could have are taken.
+_MEMORY_FILE = re.compile(rf"{MEMORY_PREFIX}[a-z_][a-z0-9_-]{{0,31}}{re.escape(_ARCHIVE)}")
+
+
+def database_file(database: str) -> str:
+    return f"{database}{_ARCHIVE}"
 
 
 def _sha256(path: Path) -> str:
@@ -66,6 +73,10 @@ class StoredBackup:
     def part(self, name: str) -> Path:
         return self.directory / name
 
+    @property
+    def databases(self) -> list[str]:
+        return [name.removesuffix(_ARCHIVE) for name in self.manifest["sha256"] if name.endswith(_ARCHIVE)]
+
     @staticmethod
     def new_directory(parent: Path, app_name: str) -> Path:
         """Unfinished until seal() renames it."""
@@ -75,8 +86,8 @@ class StoredBackup:
         return directory
 
     @classmethod
-    def seal(cls, directory: Path, release: dict[str, Any] | None) -> "StoredBackup":
-        names = (*OFFICE_FILES, *DATABASE_FILES.values())
+    def seal(cls, directory: Path, databases: list[str], release: dict[str, Any] | None) -> "StoredBackup":
+        names = (*OFFICE_FILES, *map(database_file, databases))
         for name in names:
             (directory / name).chmod(0o600)
             with (directory / name).open("rb") as stream:
@@ -102,7 +113,9 @@ class StoredBackup:
             manifest = json.loads((directory / MANIFEST).read_text(encoding="utf-8"))
             sums = manifest["sha256"]
             is_ours = manifest["kind"] == KIND and manifest["schema_version"] == SCHEMA_VERSION
-            is_complete = set(sums) == {*OFFICE_FILES, *DATABASE_FILES.values()}
+            always = {*OFFICE_FILES, *map(database_file, DATABASES)}
+            # Who has notes differs from one backup to another; one made before there were any has none.
+            is_complete = always <= set(sums) and all(_MEMORY_FILE.fullmatch(name) for name in set(sums) - always)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise InstallationError(f"To nie jest kopia zapasowa systemu: {directory}") from exc
         if not is_ours or not is_complete:

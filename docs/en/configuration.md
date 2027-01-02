@@ -56,6 +56,7 @@ You choose the directories for the installation, settings, data and sockets when
 | `SYSTEM_SERVICES_RUNTIME_SOCKET` | the socket of the agents' services |
 | `DATA_SERVICE_URL` | `app-data`, by default `http://127.0.0.1:3000` |
 | `COMMUNICATION_SERVICE_URL` | `app-comm`, by default `http://127.0.0.1:3001` |
+| `SILVA_RERUM_URL` | `silva_rerum`, by default `http://127.0.0.1:3004` |
 | `DATA_OFFICE_URL` | `app-office`, by default `http://127.0.0.1:3003` |
 
 ## The agents' programs

@@ -113,11 +113,11 @@ Release 0.1.0 used MongoDB 6. MongoDB 8 cannot open its files, so the data move 
 sudo asystem-backup --yes
 ```
 
-The backup is made in `/var/backups/agents-system`, in a directory of its own that only root can open. `--directory DIRECTORY` names another existing place. The containers must be running. During the backup, changes of rights and letters wait for a moment.
+The backup is made in `/var/backups/agents-system`, in a directory of its own that only root can open. `--directory DIRECTORY` names another existing place. The containers must be running. During the backup, changes of rights, letters and notes wait for a moment.
 
 | What | In the backup |
 | --- | --- |
-| rights, bans, applications, letters, announcements and the list of rooms | yes |
+| rights, bans, applications, letters, announcements, the list of rooms and the agents' notes | yes |
 | keys and passwords of both offices | yes |
 | settings from `/etc/agents-system` | no |
 | agents: definitions, accounts, home directories, OpenClaw's data | no |
@@ -134,7 +134,7 @@ The command first saves the present state as a new backup, and stops the service
 
 - A backup contains keys and passwords. Encrypt it before it leaves this computer.
 - Backups are not made by themselves and do not disappear by themselves. You delete old ones by hand.
-- An agent created after the backup loses its key and rights when it is restored. `sudo asystem data-office register --account NAME` gives it a new key.
+- An agent created after the backup loses its key, rights and notes when it is restored. `sudo asystem data-office register --account NAME` gives it a new key.
 - On a new computer, first install the system and the agents and start the containers. The backup's directory must belong to root there and be closed to others (`0700`).
 
 ## Changing settings

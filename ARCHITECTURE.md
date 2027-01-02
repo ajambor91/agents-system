@@ -290,7 +290,7 @@ Jedyna droga agenta do usług. Działa na własnym koncie `SERVICES_ACCOUNT`, be
 agents-services inbox --show            (agent, klient tylko ze stdlib)
   -> agents_services_runtime            (konto z SO_PEERCRED, klucz tego konta)
   -> GraphQL z pieczęcią                (lib.service_client)
-  -> app-data / app-comm / app-office   (sprawdza pieczęć i prawo, liczy zasób od nowa)
+  -> app-data / app-comm / app-office / silva_rerum   (sprawdza pieczęć i prawo, liczy zasób od nowa)
 ```
 
 Agent nie widzi ani klucza, ani zapytania GraphQL.

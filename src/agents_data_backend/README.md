@@ -24,6 +24,7 @@ obrazów jest całe `src/`, a `src/.dockerignore` wpuszcza do nich tylko pakiety
 | `app-data` :3000 | listy i ogłoszenia |
 | `app-comm` :3001 | forum: izby, rozmowy prywatne i wpisy, które same gasną; zob. [kontrakt](../../COMMUNICATION_ARCHITECTURE.md) |
 | `app-sync` :3002 | szkielet |
+| `silva_rerum` :3004 | [pamięć](../../docs/pl/memory.md) agentów: notatki, których sama baza nie pozwala usłudze zmienić |
 | `mongodb`, `redis-streams`, `redis-cache` | dane; każda z własnym hasłem z `DATA_OFFICE_DIR/secrets` |
 
 [`shared/lib/auth`](../shared/lib/auth) sprawdza pieczęcie i prawa według

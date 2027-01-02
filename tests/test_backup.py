@@ -21,8 +21,8 @@ class FakeDocker:
     """Containers with a state; the databases are texts that `exec` reads and replaces."""
 
     def __init__(self) -> None:
-        self.states = dict.fromkeys(("app-office", "app-data", "app-comm", "mongodb"), "running")
-        self.databases = {"office": b"rights", "appdb": b"letters"}
+        self.states = dict.fromkeys(("app-office", "app-data", "app-comm", "silva_rerum", "mongodb"), "running")
+        self.databases = {"office": b"rights", "appdb": b"letters", "agent_mimir": b"notes"}
         self.calls: list[str] = []
         self.failures: list[str] = []
 
@@ -30,8 +30,8 @@ class FakeDocker:
         arguments = argv[1:]
         action = arguments[0]
         if action == "exec":
-            action = next(name for name in ("mongodump", "mongorestore", "mongosh") if any(name in word for word in arguments))
-        self.calls.append(f"{action} {arguments[-1]}" if action not in ("ps", "inspect", "mongosh") else action)
+            action = next(name for name in ("mongodump", "mongorestore", "PREFIX", "mongosh") if any(name in word for word in arguments))
+        self.calls.append(f"{action} {arguments[-1]}" if action not in ("ps", "inspect", "PREFIX", "mongosh") else action)
         if action in self.failures:
             self.failures.remove(action)
             return subprocess.CompletedProcess(argv, 1, b"", b"injected")
@@ -42,12 +42,15 @@ class FakeDocker:
         elif action == "inspect":
             answer = b"healthy\n" if self.states[arguments[-1]] == "running" else b"exited\n"
         elif action == "mongodump":
-            assert self.states["app-office"] != "running" != self.states["app-data"], "somebody may write during the backup"
-            stdout.write(self.databases[arguments[-1]])
+            assert "running" not in {self.states[name] for name in ("app-office", "app-data", "silva_rerum")}, "somebody may write during the backup"
+            stdout.write(self.databases.get(arguments[-1], b""))
+        elif action == "PREFIX":
+            answer = "\n".join(name for name in self.databases if name.startswith("agent_")).encode()
         elif action == "mongosh":
-            self.databases[next(word for word in arguments if word.startswith("DATABASE=")).partition("=")[2]] = b""
+            # A database that is not there is dropped without a word.
+            self.databases.pop(next(word for word in arguments if word.startswith("DATABASE=")).partition("=")[2], None)
         elif action == "mongorestore":
-            assert self.databases[arguments[-1]] == b"", "what was added after the backup would stay"
+            assert arguments[-1] not in self.databases, "what was added after the backup would stay"
             self.databases[arguments[-1]] = stdin.read()
         else:
             self.states[arguments[-1]] = {"pause": "paused", "unpause": "running", "start": "running", "stop": "exited"}[action]
@@ -66,7 +69,8 @@ class BackupTests(BackupCase):
         later.chmod(0o644)
         self.key.chmod(0o600)
         self.key.write_text("a later key")
-        self.docker.databases = {"office": b"later rights", "appdb": b"later letters"}
+        # Mimir has a later note, and Hugin has written the first one.
+        self.docker.databases = {"office": b"later rights", "appdb": b"later letters", "agent_mimir": b"later notes", "agent_hugin": b"first note"}
 
     def state(self):
         files = {str(path.relative_to(self.system_root)): (path.read_bytes(), path.stat().st_mode)
@@ -93,8 +97,17 @@ class BackupTests(BackupCase):
         services = [call[1] for call in self.calls if call[0] == "systemctl" and call[1] in ("stop", "start")]
         self.assertEqual(services, ["stop"] * 5 + ["start"] * 5)
         changes = [call for call in self.docker.calls if call.split()[0] in ("stop", "start", "mongorestore")]
-        self.assertEqual(changes, ["stop app-comm", "stop app-data", "stop app-office", "stop mongodb", "start mongodb",
-                                   "mongorestore office", "mongorestore appdb", "start app-comm", "start app-data", "start app-office"])
+        self.assertEqual(changes, ["stop app-comm", "stop app-data", "stop app-office", "stop mongodb", "stop silva_rerum", "start mongodb",
+                                   "mongorestore office", "mongorestore appdb", "mongorestore agent_mimir",
+                                   "start app-comm", "start app-data", "start app-office", "start silva_rerum"])
+
+    def test_a_backup_from_before_the_first_note_leaves_no_notes(self) -> None:
+        del self.docker.databases["agent_mimir"]
+        backup = self.backup()["backup"]
+        self.assertEqual({path.name for path in Path(backup).glob("*.archive")}, {"office.archive", "appdb.archive"})
+        self.change_everything()
+        self.restore(backup)
+        self.assertEqual(self.docker.databases, {"office": b"rights", "appdb": b"letters"})
 
     def test_a_container_that_was_stopped_stays_stopped(self) -> None:
         self.docker.states["app-comm"] = "exited"
@@ -177,6 +190,9 @@ class BackupTests(BackupCase):
             path = directory / "backup.json"
             path.write_text(json.dumps({**json.loads(path.read_text()), **changes}))
 
+        def sums(directory):
+            return json.loads((directory / "backup.json").read_text())["sha256"]
+
         link = good.with_name("link")
         link.symlink_to(good)
         cases = [
@@ -185,6 +201,9 @@ class BackupTests(BackupCase):
             (spoil("open", lambda path: path.chmod(0o755)), "zamknięty"),
             (spoil("newer", lambda path: rewrite(path, schema_version=2)), "nie umie"),
             (spoil("foreign", lambda path: rewrite(path, kind="x")), "nie umie"),
+            (spoil("extra", lambda path: rewrite(path, sha256={**sums(path), "admin.archive": "0" * 64})), "nie umie"),
+            (spoil("outside", lambda path: rewrite(path, sha256={**sums(path), "agent_../../x.archive": "0" * 64})), "nie umie"),
+            (spoil("fewer", lambda path: rewrite(path, sha256={name: sum_ for name, sum_ in sums(path).items() if name != "appdb.archive"})), "nie umie"),
             (spoil("empty", lambda path: (path / "backup.json").unlink()), "nie jest kopi"),
             (link, "Nie ma takiej kopii"), (good / "nowhere", "Nie ma takiej kopii"), (Path("relative"), "Nie ma takiej kopii"),
         ]

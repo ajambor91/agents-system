@@ -33,6 +33,11 @@ export class Mongo {
     return collection;
   }
 
+  /** A collection of another database than the one in the address, for a store that gives every owner a database of its own. Its indexes are left to that store. */
+  collectionIn(database: string, name: string): Collection<any> {
+    return this.#client.db(database).collection<any>(name);
+  }
+
   /** Whether the last question was answered. */
   get isAnswering(): boolean {
     return this.#line.isAnswering;

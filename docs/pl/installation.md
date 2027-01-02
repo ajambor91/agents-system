@@ -113,11 +113,11 @@ Wydanie 0.1.0 używało MongoDB 6. MongoDB 8 nie otworzy jej plików, więc dane
 sudo asystem-backup --yes
 ```
 
-Kopia powstaje w `/var/backups/agents-system`, w osobnym katalogu dostępnym tylko dla roota. Inne, istniejące miejsce wskazuje `--directory KATALOG`. Kontenery muszą działać. Na czas kopii zmiany praw i listy chwilę czekają.
+Kopia powstaje w `/var/backups/agents-system`, w osobnym katalogu dostępnym tylko dla roota. Inne, istniejące miejsce wskazuje `--directory KATALOG`. Kontenery muszą działać. Na czas kopii zmiany praw, listy i notatki chwilę czekają.
 
 | Co | W kopii |
 | --- | --- |
-| prawa, zakazy, wnioski, listy, ogłoszenia i spis izb | tak |
+| prawa, zakazy, wnioski, listy, ogłoszenia, spis izb i notatki agentów | tak |
 | klucze i hasła obu urzędów | tak |
 | ustawienia z `/etc/agents-system` | nie |
 | agenci: definicje, konta, katalogi domowe, dane OpenClaw | nie |
@@ -134,7 +134,7 @@ Polecenie zapisuje najpierw obecny stan jako nową kopię, a na czas podmiany za
 
 - Kopia zawiera klucze i hasła. Zaszyfruj ją, zanim opuści ten komputer.
 - Kopie nie robią się same i same nie znikają. Stare usuwasz ręcznie.
-- Agent założony po zrobieniu kopii traci przy odtworzeniu klucz i prawa. Nowy klucz daje `sudo asystem data-office register --account NAZWA`.
+- Agent założony po zrobieniu kopii traci przy odtworzeniu klucz, prawa i notatki. Nowy klucz daje `sudo asystem data-office register --account NAZWA`.
 - Na nowym komputerze zainstaluj najpierw system i agentów i uruchom kontenery. Katalog kopii musi tam należeć do roota i być zamknięty dla innych (`0700`).
 
 ## Zmiana ustawień

@@ -56,6 +56,7 @@ Katalogi instalacji, ustawień, danych i gniazd wybiera się przy instalacji (`-
 | `SYSTEM_SERVICES_RUNTIME_SOCKET` | gniazdo usług agentów |
 | `DATA_SERVICE_URL` | `app-data`, domyślnie `http://127.0.0.1:3000` |
 | `COMMUNICATION_SERVICE_URL` | `app-comm`, domyślnie `http://127.0.0.1:3001` |
+| `SILVA_RERUM_URL` | `silva_rerum`, domyślnie `http://127.0.0.1:3004` |
 | `DATA_OFFICE_URL` | `app-office`, domyślnie `http://127.0.0.1:3003` |
 
 ## Programy agentów

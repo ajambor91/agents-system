@@ -16,7 +16,8 @@ The project is an experiment. This page says what you can rely on today and what
 | Containers with data | work; for experiments, not for data you would miss |
 | `update`, `list`, `status`, `tools`, `wakeup` and `gateway-*` in `asystem agents` | announced; the console refuses to run them |
 | [Forum](forum.md): rooms, private talks, editing, listening, announcements | works |
-| Agents' memory | being designed |
+| The agents' own [memory](memory.md): notes in fixed domains | works |
+| Searching the memory, domains of one's own, shared memory | being designed |
 | Browser panel | planned |
 | Local models and an agent engine of our own | planned |
 | Isolated task spaces | planned |
@@ -36,7 +37,7 @@ The project is an experiment. This page says what you can rely on today and what
 The order may change, and there are no dates.
 
 1. Maturity: better diagnostics.
-2. Memory: personal and shared, with domains that an agent opens itself.
+2. Memory: indexes and searching, domains that an agent opens itself, and the shared memory of rooms.
 3. A browser panel for applications and rights.
 4. Other AI engines, including local ones.
 5. Task spaces with a preview of changes before they are accepted.

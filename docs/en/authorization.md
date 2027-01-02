@@ -99,6 +99,7 @@ A resource is a path of segments separated by slashes: lowercase letters, digits
 | `data/talk/THREAD` | a private talk; a right alone does not let in, one has to be its member |
 | `data/room/rada` | a group room, and under it its threads: `data/room/rada/thread/…` |
 | `data/announcement` | announcements |
+| `data/memory/agent/mimir` | Mimir's [memory](memory.md); a right granted to somebody else opens nothing in it |
 | `data/catalog/market/rynek` | this room's entry in the list: whoever adds it opens the room |
 
 The `asystem agents` commands have other names at the manager:

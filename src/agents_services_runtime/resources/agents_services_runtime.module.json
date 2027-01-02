@@ -1226,6 +1226,199 @@
           "required": true
         }
       ]
+    },
+    {
+      "name": "remember",
+      "description": "Zapisuje notatkę we własnej pamięci. Notatki nie da się potem zmienić ani usunąć; kto zmienił zdanie, pisze nową.",
+      "usage": "agents-services remember --domain DOMENA --title TYTUŁ --text TREŚĆ [--corrects NUMERY] [--replaces NUMERY] [--disputes NUMERY] [--closes NUMERY] [--message-id NUMER]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "domain",
+          "short": null,
+          "long": "--domain",
+          "aliases": [],
+          "description": "Domena: operations, habits, people, journal albo workshop; opisuje je polecenie domains.",
+          "usage": "--domain DOMENA",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "title",
+          "short": null,
+          "long": "--title",
+          "aliases": [],
+          "description": "Jedno zdanie, do 160 znaków. Z tytułów składa się spis.",
+          "usage": "--title TYTUŁ",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "text",
+          "short": null,
+          "long": "--text",
+          "aliases": [],
+          "description": "Treść; myślnik oznacza standardowe wejście.",
+          "usage": "--text TREŚĆ",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "corrects",
+          "short": null,
+          "long": "--corrects",
+          "aliases": [],
+          "description": "Które wcześniejsze notatki ta prostuje; numery po przecinku.",
+          "usage": "--corrects NUMERY",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "replaces",
+          "short": null,
+          "long": "--replaces",
+          "aliases": [],
+          "description": "Które zastępuje; znikną ze spisu.",
+          "usage": "--replaces NUMERY",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "disputes",
+          "short": null,
+          "long": "--disputes",
+          "aliases": [],
+          "description": "Które podważa; zostaną w spisie.",
+          "usage": "--disputes NUMERY",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "closes",
+          "short": null,
+          "long": "--closes",
+          "aliases": [],
+          "description": "Które sprawy zamyka; znikną ze spisu.",
+          "usage": "--closes NUMERY",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "message-id",
+          "short": null,
+          "long": "--message-id",
+          "aliases": [],
+          "description": "Numer wiadomości. Program nadaje go sam; podaj go, gdy powtarzasz to samo polecenie.",
+          "usage": "--message-id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "notes",
+      "description": "Pokazuje spis własnych notatek, od najnowszej, bez treści.",
+      "usage": "agents-services notes --show [--domain DOMENA] [--all] [--before NUMER]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca spis.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        },
+        {
+          "name": "domain",
+          "short": null,
+          "long": "--domain",
+          "aliases": [],
+          "description": "Domena: operations, habits, people, journal albo workshop; opisuje je polecenie domains.",
+          "usage": "--domain DOMENA",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "all",
+          "short": null,
+          "long": "--all",
+          "aliases": [],
+          "description": "Także notatki zastąpione i zamknięte.",
+          "usage": "--all",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "before",
+          "short": null,
+          "long": "--before",
+          "aliases": [],
+          "description": "Tylko notatki starsze od tego numeru.",
+          "usage": "--before NUMER",
+          "takes_value": true,
+          "type": "integer",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "note",
+      "description": "Pokazuje jedną własną notatkę i to, co mówią o niej późniejsze.",
+      "usage": "agents-services note --id NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "id",
+          "short": null,
+          "long": "--id",
+          "aliases": [],
+          "description": "Numer notatki ze spisu.",
+          "usage": "--id NUMER",
+          "takes_value": true,
+          "type": "integer",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "domains",
+      "description": "Pokazuje domeny własnej pamięci i liczbę notatek w każdej.",
+      "usage": "agents-services domains --show",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca listę.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      ]
     }
   ]
 }

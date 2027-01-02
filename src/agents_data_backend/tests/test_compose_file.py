@@ -28,7 +28,7 @@ class ComposeFileTests(unittest.TestCase):
                 self.assertTrue(str(port).startswith("127.0.0.1:"), f"{name}: {port}")
 
     def test_the_databases_are_not_published(self) -> None:
-        self.assertEqual({name for name, service in self.services.items() if service.get("ports")}, {"app-office", "app-data", "app-comm", "app-sync"})
+        self.assertEqual({name for name, service in self.services.items() if service.get("ports")}, {"app-office", "app-data", "app-comm", "app-sync", "silva_rerum"})
 
     def test_passwords_are_files_of_the_office_and_never_text(self) -> None:
         text = COMPOSE.read_text(encoding="utf-8")
@@ -55,7 +55,7 @@ class ComposeFileTests(unittest.TestCase):
         """The context is the whole src, where Python and its settings lie too: they may neither enter an image nor make it out of date."""
         patterns = [line for line in (SRC / ".dockerignore").read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
         entering = {path for path in exclude_paths(str(SRC), patterns) if (SRC / path).is_file()}
-        apps = {path.parent.name for path in SRC.glob("app-*/package.json")}
+        apps = {path.parent.name for path in SRC.glob("*/package.json")}
         self.assertEqual({Path(path).parts[0] for path in entering}, apps | {"shared", "package.json", "package-lock.json", "tsconfig.base.json", ".dockerignore"})
         self.assertEqual([path for path in entering if path.startswith("shared/") and not path.startswith("shared/lib/")], [], "shared is a Python package too")
         self.assertEqual([path for path in entering if {"tests", "dist", "node_modules"} & set(Path(path).parts) or path.endswith(".md")], [])

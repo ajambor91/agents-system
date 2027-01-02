@@ -93,7 +93,31 @@ services:
     networks:
       - backend-network
 
-  # Waits for the agents' working memory; no service uses it yet.
+  silva_rerum:
+    build:
+      context: ../../..
+      dockerfile: silva_rerum/Dockerfile
+    ports:
+      - "127.0.0.1:3004:3004"
+    environment:
+      - MONGO_URL_FILE=/run/office/mongo.url
+    volumes:
+      - ${DATA_OFFICE_DIR}/public:/office/public:ro
+      - ${DATA_OFFICE_DIR}/registry:/office/registry:ro
+      - ${DATA_OFFICE_DIR}/secrets/silva_rerum:/run/office:ro
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3004/health | grep -q '\"status\":\"ok\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - backend-network
+
+  # Waits for the agents' drafts; no service uses it yet.
   redis-cache:
     image: redis:7-alpine
     command: ["redis-server", "/run/office/redis.conf", "--save", "", "--appendonly", "no", "--maxmemory", "500mb", "--maxmemory-policy", "allkeys-lru"]

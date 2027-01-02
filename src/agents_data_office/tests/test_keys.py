@@ -29,7 +29,7 @@ class KeysTests(DataOfficeCase):
         rules = json.loads(path.read_text())
         rules["hard_barrier"] = {"enabled": True, "rules": [{"resource": "data/x", "actions": ["*"], "who": "everyone", "reason": "moje"}]}
         own = {"subject": "mimir", "actions": ["read"], "scope": "exact", "resource": "data/room/rada"}
-        rules["basic_rights"] = [right for right in rules["basic_rights"] if right["resource"] not in ("data/catalog", "data/market", "data/talk", "data/announcement")] + [own]
+        rules["basic_rights"] = [right for right in rules["basic_rights"] if right["resource"] not in ("data/catalog", "data/market", "data/talk", "data/announcement", "data/memory/agent/{subject}")] + [own]
         path.write_text(json.dumps(rules))
         (self.directory / "registry/rooms.json").unlink()
         before, commands = path.read_bytes(), self.commands()
@@ -45,7 +45,7 @@ class KeysTests(DataOfficeCase):
         after = json.loads(path.read_text())
         self.assertEqual(after["hard_barrier"], rules["hard_barrier"])
         self.assertEqual(after["basic_rights"][:len(rules["basic_rights"])], rules["basic_rights"])
-        self.assertEqual(len(after["basic_rights"]), len(rules["basic_rights"]) + 6)
+        self.assertEqual(len(after["basic_rights"]), len(rules["basic_rights"]) + 7)
         self.assertEqual(commands.exec("init", {"run": True})["message"], "Urząd usług już jest, niczego nie zmieniam.")
 
     def test_private_keys_are_private_and_the_rest_is_readable(self) -> None:
@@ -125,6 +125,9 @@ class KeysTests(DataOfficeCase):
         check = lambda account, action, resource: commands.exec("check", {"account": account, "action": action, "resource": resource})["message"]
         self.assertIn("praw podstawowych", check("mimir", "read", "data/mail/box/mimir"))
         self.assertIn("NO_RIGHT", check("mimir", "read", "data/mail/box/hugin"))
+        self.assertIn("praw podstawowych", check("mimir", "append", "data/memory/agent/mimir"))
+        for action, resource in (("read", "data/memory/agent/hugin"), ("change", "data/memory/agent/mimir"), ("read", "data/memory/agent")):
+            self.assertIn("NO_RIGHT", check("mimir", action, resource))
         self.assertIn("nie ma klucza", check("hugin", "read", "data/mail/box/hugin"))
         self.assertIn("Wzór", check("mimir", "read", "ipc/main"))
 
@@ -138,7 +141,7 @@ class KeysTests(DataOfficeCase):
         read = lambda name: (secrets / name).read_text(encoding="ascii").strip()
         self.assertEqual(secrets.stat().st_mode & 0o777, 0o700)
         self.assertEqual({path.stat().st_mode & 0o777 for path in secrets.rglob("*") if path.is_file()}, {0o444})
-        for user, url in (("office", "app-office/mongo.url"), ("data", "app-data/mongo.url")):
+        for user, url in (("office", "app-office/mongo.url"), ("data", "app-data/mongo.url"), ("silva_rerum", "silva_rerum/mongo.url")):
             self.assertIn(f"://{user}:{read(f'mongodb/{user}.password')}@mongodb:27017/", read(url))
         self.assertEqual(read("redis-streams/client/redis.url"), f"redis://:{read('redis-streams/server/redis.conf').split()[1]}@redis-streams:6380")
         before = {path: path.read_bytes() for path in secrets.rglob("*") if path.is_file()}

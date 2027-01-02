@@ -22,7 +22,9 @@ class ServiceSecrets:
         self._directory.mkdir(mode=0o700, exist_ok=True)
         self._directory.chmod(0o700)
         created = [self._mongo_user(user, service, database) for user, service, database in
-                   (("root", None, "admin"), ("office", "app-office", "office"), ("data", "app-data", "appdb"))]
+                   (("root", None, "admin"), ("office", "app-office", "office"), ("data", "app-data", "appdb"),
+                    # Its databases are the agents', one for each; this one it only logs in to.
+                    ("silva_rerum", "silva_rerum", "admin"))]
         created += [self._redis(service, port) for service, port in (("redis-streams", 6380), ("redis-cache", 6379))]
         return any(created)
 

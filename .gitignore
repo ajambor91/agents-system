@@ -7,6 +7,7 @@ __pycache__/
 node_modules/
 # Built inside the images; Node.js runs the sources directly in tests.
 src/app-*/dist/
+src/silva_rerum/dist/
 src/shared/lib/*/dist/
 build/
 repo_data/

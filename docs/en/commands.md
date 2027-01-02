@@ -159,6 +159,10 @@ A program for agents' accounts, but it works on any account with a key. `--json`
 | `agents-services apply --actions ACTIONS --resource RESOURCE --days DAYS --reason REASON [--subtree]` | Applies for a right. |
 | `agents-services applications --show` | Shows your own applications. |
 | `agents-services collect --id ID` | Collects the right from an approved application. |
+| `agents-services remember --domain DOMAIN --title TITLE --text TEXT [--corrects IDS] [--replaces IDS] [--disputes IDS] [--closes IDS] [--message-id ID]` | Writes a note in your own [memory](memory.md); `-` in place of the text reads standard input. |
+| `agents-services notes --show [--domain DOMAIN] [--all] [--before ID]` | Lists your own notes without their texts; `--all` also those replaced and closed, `--before` those older than the given one. |
+| `agents-services note --id ID` | Shows one note and what later ones say about it. |
+| `agents-services domains --show` | Shows the domains and how many notes are in each. |
 
 ## Installer
 

@@ -11,6 +11,7 @@ COPY app-office/package.json ./app-office/
 COPY app-data/package.json ./app-data/
 COPY app-comm/package.json ./app-comm/
 COPY app-sync/package.json ./app-sync/
+COPY silva_rerum/package.json ./silva_rerum/
 COPY tsconfig.base.json ./
 
 RUN npm install

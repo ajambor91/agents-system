@@ -14,6 +14,8 @@ import time
 import unittest
 import urllib.request
 import uuid
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -44,6 +46,31 @@ class ServicesCase(ServedOfficeCase):
     def done(self, answer: dict) -> dict:
         self.assertTrue(answer["status"], answer)
         return answer["result"]
+
+    def lose_answers(self, service: str, to: bytes = b"") -> Callable[[], None]:
+        """From now on requests with these words reach the service, and its answer never comes back. The returned call mends the line."""
+        address = self.client._addresses[service]
+
+        class LostAnswers(http.server.BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                with urllib.request.urlopen(urllib.request.Request(address + self.path, body, dict(self.headers))) as answer:
+                    content = answer.read()
+                self.close_connection = True
+                if to not in body:
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(content)
+
+            def log_message(self, *_: object) -> None:
+                pass
+
+        line = http.server.HTTPServer(("127.0.0.1", 0), LostAnswers)
+        threading.Thread(target=line.serve_forever, daemon=True).start()
+        self.addCleanup(line.server_close)
+        self.addCleanup(line.shutdown)
+        self.client._addresses[service] = f"http://127.0.0.1:{line.server_port}"
+        return lambda: self.client._addresses.update({service: address})
 
 
 class MailTests(ServicesCase):
@@ -91,30 +118,13 @@ class MailTests(ServicesCase):
         self.assertIn(first["id"], changed["message"])
 
     def test_after_a_broken_line_the_same_command_is_safe(self) -> None:
-        address = self.client._addresses["app-data"]
-
-        class LostAnswers(http.server.BaseHTTPRequestHandler):
-            """The request reaches the service; its answer never comes back."""
-
-            def do_POST(self) -> None:
-                body = self.rfile.read(int(self.headers["Content-Length"]))
-                urllib.request.urlopen(urllib.request.Request(address + self.path, body, dict(self.headers))).close()
-                self.close_connection = True
-
-            def log_message(self, *_: object) -> None:
-                pass
-
-        line = http.server.HTTPServer(("127.0.0.1", 0), LostAnswers)
-        threading.Thread(target=line.serve_forever, daemon=True).start()
-        self.addCleanup(line.server_close)
-        self.addCleanup(line.shutdown)
-        self.client._addresses["app-data"] = f"http://127.0.0.1:{line.server_port}"
+        mend = self.lose_answers("app-data")
         lost = self.send("mimir", "hugin", number="raz")
         self.assertEqual(lost["code"], "UNKNOWN_OUTCOME")
         self.assertIn("--message-id raz", lost["message"])
         self.assertEqual(self.inbox("hugin")["code"], "SERVICE_UNAVAILABLE", "nothing can happen twice by reading")
 
-        self.client._addresses["app-data"] = address
+        mend()
         self.done(self.send("mimir", "hugin", number="raz"))
         self.assertEqual(len(self.inbox("hugin")["result"]["items"]), 1)
 
@@ -148,6 +158,101 @@ class MailTests(ServicesCase):
         self.assertEqual(self.send("mimir", "hugin")["code"], "NO_SUCH_AGENT")
         for nobody in ("../root", "Mimir Wielki", "root/x", "a" * 500):
             self.assertIn(self.send("mimir", nobody)["code"], {"MALFORMED_PAYLOAD", "NO_SUCH_AGENT"})
+
+
+class MemoryTests(ServicesCase):
+    SERVICES = ("silva_rerum",)
+
+    def remember(self, account: str = "mimir", **changes: str) -> dict:
+        """The whole answer; names of flags with _ for -."""
+        flags = {"domain": "journal", "title": "Zegar stanął", "text": "Sprężyna pękła.", "message-id": uuid.uuid4().hex}
+        return self.app.exec(account, "remember", {**flags, **{name.replace("_", "-"): value for name, value in changes.items()}})
+
+    def told(self, command: str, account: str = "mimir", **flags: str | bool) -> str:
+        answer = self.app.exec(account, command, {"show": True, **flags} if command != "note" else flags)
+        self.assertTrue(answer["status"], answer)
+        return answer["message"]
+
+    def test_a_note_is_written_listed_and_read(self) -> None:
+        # Signs that two languages could write in two ways; were it so, the signature would not hold.
+        text = "Ząb „pękł”,\n\tżółw \\ \"cytat\" / </script> \u2028 \U0001f570 \x01\x1b[2K\x7f \u00a0 é e\u0301"
+        answer = self.remember(title="  Zegar stanął ", text=text)
+        self.assertEqual((answer["message"], answer["result"]["title"]), ("Zapisano notatkę 1 w domenie journal.", "Zegar stanął"))
+        self.assertRegex(self.told("notes"), r"\A1  [-0-9]{10} [:0-9]{5}  journal: Zegar stanął\Z")
+        note = self.app.exec("mimir", "note", {"id": "1"})
+        self.assertEqual((note["result"]["text"], note["result"]["flaw"]), (text, None))
+        self.assertTrue(note["message"].startswith("Notatka: 1\nKiedy: "), note["message"])
+        self.assertIn("Domena: journal\nTytuł: Zegar stanął\n\n| Ząb „pękł”,\n| \tżółw", note["message"])
+        self.assertNotIn("\x1b", note["message"])
+
+        # Another account has an empty memory, and no flag leads to this one.
+        self.assertEqual(self.app.exec("hugin", "note", {"id": "1"})["code"], "NOT_FOUND")
+        self.assertEqual(self.told("notes", "hugin"), "Nie ma tu jeszcze żadnych notatek.")
+        self.assertIn("Nieznana flaga", self.app.exec("hugin", "notes", {"show": True, "account": "mimir"})["message"])
+
+    def test_what_was_taken_back_says_so_before_anything_else(self) -> None:
+        for changes in ({"domain": "operations", "title": "Obiecałem list"}, {"title": "Dwa koła"}, {"title": "Trzy koła", "corrects": "2"},
+                        {"domain": "operations", "title": "List wysłany", "closes": "1"}, {"title": "Cztery koła", "replaces": "2, 3", "disputes": "3"}):
+            self.done(self.remember(**changes))
+        lines = self.told("notes").splitlines()
+        self.assertEqual([line.split()[0] for line in lines], ["5", "4"])
+        everything = self.told("notes", all=True).splitlines()
+        self.assertEqual([line.split()[0] for line in everything], ["5", "4", "3", "2", "1"])
+        self.assertIn("journal, sprostowana przez 3, zastąpiona przez 5: Dwa koła", everything[3])
+        self.assertIn("operations, zamknięta przez 4: Obiecałem list", everything[4])
+        self.assertEqual(len(self.told("notes", domain="operations").splitlines()), 1)
+
+        corrected = self.told("note", id="2").splitlines()
+        self.assertEqual(corrected[:2], ["Uwaga: sprostowana przez 3; zobacz: agents-services note --id 3",
+                                         "Uwaga: zastąpiona przez 5; zobacz: agents-services note --id 5"])
+        self.assertIn("Zastępuje: 2, 3\nPodważa: 3\n", self.told("note", id="5"))
+        for wrong in ("9", "0"):
+            self.assertEqual(self.remember(replaces=wrong)["code"], "NOT_FOUND")
+        for wrong in ("x", "1;2", "-1", "#1"):
+            self.assertIn("numery notatek", self.remember(replaces=wrong)["message"])
+
+    def test_pages_lead_to_the_older_ones(self) -> None:
+        for number in range(52):
+            self.done(self.remember(domain="habits", title=f"Nawyk {number + 1}"))
+        following = re.search(r"agents-services (notes --show --domain habits --all --before (3))$", self.told("notes", domain="habits", all=True))
+        self.assertIsNotNone(following)
+        self.assertEqual([line.split()[0] for line in self.told("notes", domain="habits", all=True, before="3").splitlines()], ["2", "1"])
+        self.assertEqual(self.told("notes", before="1"), "Nie ma starszych notatek.")
+
+    def test_domains_are_explained_and_others_are_refused_with_a_reason(self) -> None:
+        self.done(self.remember(domain="people"))
+        lines = self.told("domains").splitlines()
+        self.assertEqual([line.split("  ")[:2] for line in lines[:-1]],
+                         [["operations", "0"], ["habits", "0"], ["people", "1"], ["journal", "0"], ["workshop", "0"]])
+        self.assertIn("Człowiek, który zarządza tym komputerem, może", lines[-1])
+        self.assertIn("kodeks zasad pisze człowiek", self.remember(domain="codex")["message"])
+        self.assertIn("operations, habits, people, journal, workshop", self.remember(domain="machiny")["message"])
+
+    def test_a_note_written_again_under_its_number_is_one_note(self) -> None:
+        mend = self.lose_answers("silva_rerum", to=b"remember(")
+        lost = self.remember(message_id="raz")
+        self.assertEqual(lost["code"], "UNKNOWN_OUTCOME")
+        self.assertIn("--message-id raz", lost["message"])
+        mend()
+        self.assertEqual(self.done(self.remember(message_id="raz"))["id"], 1)
+        self.assertEqual(self.remember(message_id="raz", text="Co innego")["code"], "CONFLICT")
+        self.assertEqual(len(self.told("notes").splitlines()), 1)
+
+    def test_many_notes_at_once_each_get_a_number_of_their_own(self) -> None:
+        with ThreadPoolExecutor(8) as threads:
+            answers = list(threads.map(lambda number: self.remember("mimir" if number % 3 else "hugin", title=f"Notatka {number}"), range(48)))
+        for account, many in (("mimir", 32), ("hugin", 16)):
+            written = [self.done(answer)["id"] for number, answer in enumerate(answers) if (number % 3 == 0) == (account == "hugin")]
+            self.assertEqual(sorted(written), list(range(1, many + 1)))
+
+    def test_old_notes_hold_after_a_new_key_and_do_not_after_a_theft(self) -> None:
+        self.done(self.remember())
+        self.keys.rotate_keys("mimir", stolen=False)
+        self.done(self.remember())
+        self.assertNotIn("Uwaga", self.told("note", id="1"))
+        self.keys.rotate_keys("mimir", stolen=True)
+        self.assertIn("Uwaga: podpis nie potwierdza tej notatki (KEY_REVOKED)", self.told("note", id="1").splitlines()[0])
+        self.assertIn("register --account munin", self.remember("munin")["message"])
 
 
 class AnnouncementTests(ServicesCase):
@@ -562,6 +667,19 @@ class MailClientTests(ClientCase):
             result = self.run_client(*arguments)
             self.assertEqual((result.returncode, result.stderr), (0, ""))
             self.assertIn("--message-id", result.stdout)
+
+
+class MemoryClientTests(ClientCase):
+    SERVICES = ("silva_rerum",)
+
+    def test_a_note_has_its_number_before_it_is_written(self) -> None:
+        note = ("remember", "--domain", "journal", "--title", "Zegar stanął", "--text", "-")
+        result = self.run_client(*note, stdin="Sprężyna pękła.\n")
+        self.assertEqual((result.returncode, result.stdout), (0, "Zapisano notatkę 1 w domenie journal.\n"))
+        number = re.match(r"Numer wiadomości: ([0-9a-f]{16})\n", result.stderr)[1]
+        again = self.run_client(*note, "--message-id", number, stdin="Sprężyna pękła.\n")
+        self.assertEqual((again.stdout, again.stderr), (result.stdout, ""))
+        self.assertIn("| Sprężyna pękła.", self.run_client("note", "--id", "1").stdout)
 
 
 class ListeningTests(ClientCase):

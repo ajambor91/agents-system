@@ -135,6 +135,7 @@ class ShippedStackTests(StackTestCase):
             "app-data": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/app-data", True)},
             "app-comm": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/redis-streams/client", True)},
             "app-sync": set(),
+            "silva_rerum": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/silva_rerum", True)},
             "redis-streams": {("/run/office", "secrets/redis-streams/server", True)},
             "redis-cache": {("/run/office", "secrets/redis-cache/server", True)},
             "mongodb": {("/run/office", "secrets/mongodb", True)},
@@ -284,7 +285,7 @@ class StackLifecycleTests(StackTestCase):
 class GenericCodeTests(unittest.TestCase):
     def test_docker_layer_knows_no_application_names(self) -> None:
         docker_dir = SRC / "agents_data_backend" / "docker"
-        forbidden = ("mongo", "redis", "app-comm", "app-data", "app-sync")
+        forbidden = ("mongo", "redis", "app-comm", "app-data", "app-sync", "silva_rerum")
         for path in docker_dir.rglob("*.py"):
             text = path.read_text().lower()
             for name in forbidden:

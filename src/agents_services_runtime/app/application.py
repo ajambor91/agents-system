@@ -7,7 +7,7 @@ from typing import Any
 from lib.configuration import Configuration
 from lib.office import DATA_OFFICE, OfficeFiles
 from lib.runtime import current_caller
-from lib.service_client import ServiceClient, forum_requests, mail_requests, office_requests
+from lib.service_client import ServiceClient, forum_requests, mail_requests, memory_requests, office_requests
 
 from .services import AppService, HelpService, SigningService
 
@@ -19,7 +19,7 @@ class ServicesApplication:
         settings = type(configuration)
         client = ServiceClient({
             office_requests.SERVICE: settings.DATA_OFFICE_URL, mail_requests.SERVICE: settings.DATA_SERVICE_URL,
-            forum_requests.SERVICE: settings.COMMUNICATION_SERVICE_URL,
+            forum_requests.SERVICE: settings.COMMUNICATION_SERVICE_URL, memory_requests.SERVICE: settings.SILVA_RERUM_URL,
         })
         self._help_service = HelpService(manifests)
         self._app_service = AppService(manifests, SigningService(OfficeFiles(settings.DATA_OFFICE_DIR, DATA_OFFICE), client))

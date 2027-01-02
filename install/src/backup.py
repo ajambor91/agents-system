@@ -1,4 +1,4 @@
-"""Save the rights, keys, bans and letters: both offices and the database."""
+"""Save the rights, keys, bans, letters and notes: both offices and the databases."""
 from __future__ import annotations
 
 import argparse
@@ -20,7 +20,7 @@ from .shared.login_shell import host_path, on_disk
 from .shared.offices import OFFICES
 from .shared.release import RELEASE_FILE
 from .shared.stack import Stack
-from .shared.stored_backup import DATABASE_FILES, OFFICE_FILES, StoredBackup, pack
+from .shared.stored_backup import OFFICE_FILES, StoredBackup, database_file, pack
 
 BACKUPS = Path("/var/backups")
 
@@ -49,14 +49,15 @@ class Backup(InstallerParent):
         directory = StoredBackup.new_directory(parent or self._default_directory(app_name), app_name)
         offices = office_directories(values, self.installer.system_root)
         try:
-            # Nobody changes a right or sends a letter meanwhile, so the files and the database tell the same story.
+            # Nobody changes a right, sends a letter or writes a note meanwhile, so the files and the database tell the same story.
             with locked(offices), self.stack.writers_paused():
                 for office, name in zip(offices, OFFICE_FILES):
                     pack(office, directory / name)
-                for database, name in DATABASE_FILES.items():
-                    self.stack.dump(database, directory / name)
+                databases = self.stack.databases()
+                for database in databases:
+                    self.stack.dump(database, directory / database_file(database))
             stamp = install_dir / RELEASE_FILE
-            return StoredBackup.seal(directory, json.loads(stamp.read_text(encoding="utf-8")) if stamp.is_file() else None)
+            return StoredBackup.seal(directory, databases, json.loads(stamp.read_text(encoding="utf-8")) if stamp.is_file() else None)
         except BaseException:
             shutil.rmtree(directory, ignore_errors=True)
             raise

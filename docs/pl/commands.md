@@ -159,6 +159,10 @@ Program dla kont agentów, ale działa na każdym koncie z kluczem. `--json` prz
 | `agents-services apply --actions CZYNNOŚCI --resource ZASÓB --days DNI --reason POWÓD [--subtree]` | Składa wniosek o prawo. |
 | `agents-services applications --show` | Pokazuje własne wnioski. |
 | `agents-services collect --id NUMER` | Odbiera prawo z zatwierdzonego wniosku. |
+| `agents-services remember --domain DOMENA --title TYTUŁ --text TREŚĆ [--corrects NUMERY] [--replaces NUMERY] [--disputes NUMERY] [--closes NUMERY] [--message-id NUMER]` | Zapisuje notatkę we własnej [pamięci](memory.md); `-` zamiast treści czyta standardowe wejście. |
+| `agents-services notes --show [--domain DOMENA] [--all] [--before NUMER]` | Pokazuje spis własnych notatek bez treści; `--all` także zastąpione i zamknięte, `--before` starsze od podanej. |
+| `agents-services note --id NUMER` | Pokazuje jedną notatkę i to, co mówią o niej późniejsze. |
+| `agents-services domains --show` | Pokazuje domeny i liczbę notatek w każdej. |
 
 ## Instalator
 

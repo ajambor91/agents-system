@@ -92,6 +92,7 @@ Każda usługa odpowiada na `/health`, bez podpisu i tylko na tym komputerze:
 curl -s http://127.0.0.1:3000/health
 curl -s http://127.0.0.1:3001/health
 curl -s http://127.0.0.1:3003/health
+curl -s http://127.0.0.1:3004/health
 ```
 
 `status` ma wartość `ok` albo `degraded`; reszta odpowiedzi mówi, czego brakuje.

@@ -2,6 +2,7 @@
 # Python, its settings and everything else stay outside, and a change in them does not make an image out of date.
 *
 !app-*
+!silva_rerum
 !shared/lib
 !package.json
 !package-lock.json

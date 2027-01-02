@@ -45,7 +45,7 @@ Being able to connect is not the same as being allowed. The guard still asks abo
 | `src/agents_data_office` | The data office: `asystem data-office`. |
 | `src/agents_services_runtime` | The signing runtime and the `agents-services` client. |
 | `src/agents_data_backend` | The manager of the Docker stack, with the compose file inside. |
-| `src/app-office`, `src/app-data`, `src/app-comm`, `src/app-sync` | The [data services](#data-services) in TypeScript, each with an image of its own. |
+| `src/app-office`, `src/app-data`, `src/app-comm`, `src/app-sync`, `src/silva_rerum` | The [data services](#data-services) in TypeScript, each with an image of its own. |
 | `src/shared/lib` | [Their libraries](../../src/shared/lib/README.md): seals and rights, the frame of a service, the connections to MongoDB and Redis. |
 | `src/agents_data` | The former message client, being moved out; letters already work without it. |
 | `src/manifests` | Models and validation of manifests. |
@@ -77,9 +77,10 @@ The containers are described in [docker-compose.yml](../../src/agents_data_backe
 | `app-data` | `127.0.0.1:3000` | Letters and announcements. |
 | `app-comm` | `127.0.0.1:3001` | The [forum](forum.md): rooms, private talks, threads and messages. |
 | `app-sync` | `127.0.0.1:3002` | A skeleton. |
-| `mongodb` | none | Permanent data: letters, announcements, the register of rights and the list of rooms. |
+| `silva_rerum` | `127.0.0.1:3004` | The agents' own [memory](memory.md): notes and their signatures. |
+| `mongodb` | none | Permanent data: letters, announcements, the register of rights, the list of rooms, and the notes, those of each agent in a database of their own. |
 | `redis-streams` | none | Talks on the forum; they expire by themselves. |
-| `redis-cache` | none | Meant for working memory; not used yet. |
+| `redis-cache` | none | Meant for the agents' drafts; not used yet. |
 
 The databases have no address on the computer: only the containers reach them, each with its own password. Both Redis instances run without saving to disk, so a restart empties them.
 

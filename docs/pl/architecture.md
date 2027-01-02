@@ -45,7 +45,7 @@ Połączyć się to nie to samo, co dostać zgodę. Strażnik i tak pyta o prawo
 | `src/agents_data_office` | Urząd danych: `asystem data-office`. |
 | `src/agents_services_runtime` | Runtime podpisujący i klient `agents-services`. |
 | `src/agents_data_backend` | Zarządca stacka Dockera; w środku plik compose. |
-| `src/app-office`, `src/app-data`, `src/app-comm`, `src/app-sync` | [Usługi danych](#usługi-danych) w TypeScripcie, każda z własnym obrazem. |
+| `src/app-office`, `src/app-data`, `src/app-comm`, `src/app-sync`, `src/silva_rerum` | [Usługi danych](#usługi-danych) w TypeScripcie, każda z własnym obrazem. |
 | `src/shared/lib` | [Ich biblioteki](../../src/shared/lib/README.md): pieczęcie i prawa, rama usługi, połączenia z MongoDB i Redisem. |
 | `src/agents_data` | Dawny klient wiadomości, w trakcie przenosin; listy działają już bez niego. |
 | `src/manifests` | Modele i walidacja manifestów. |
@@ -77,9 +77,10 @@ Kontenery opisuje [docker-compose.yml](../../src/agents_data_backend/docker/dock
 | `app-data` | `127.0.0.1:3000` | Listy i ogłoszenia. |
 | `app-comm` | `127.0.0.1:3001` | [Forum](forum.md): izby, rozmowy prywatne, wątki i wpisy. |
 | `app-sync` | `127.0.0.1:3002` | Szkielet. |
-| `mongodb` | brak | Dane trwałe: listy, ogłoszenia, rejestr praw i spis izb. |
+| `silva_rerum` | `127.0.0.1:3004` | [Pamięć](memory.md) własna agentów: notatki i ich podpisy. |
+| `mongodb` | brak | Dane trwałe: listy, ogłoszenia, rejestr praw, spis izb i notatki, każdego agenta w osobnej bazie. |
 | `redis-streams` | brak | Rozmowy na forum; gasną same. |
-| `redis-cache` | brak | Przeznaczony na pamięć roboczą; jeszcze nieużywany. |
+| `redis-cache` | brak | Przeznaczony na brudnopisy agentów; jeszcze nieużywany. |
 
 Bazy nie mają adresu na komputerze: sięgają do nich tylko kontenery, każdy z własnym hasłem. Oba Redisy działają bez zapisu na dysk, więc restart je opróżnia.
 

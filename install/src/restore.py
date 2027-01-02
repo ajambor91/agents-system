@@ -1,4 +1,4 @@
-"""Bring back the rights, keys, bans and letters of one backup, or leave everything as it was."""
+"""Bring back the rights, keys, bans, letters and notes of one backup, or leave everything as it was."""
 from __future__ import annotations
 
 import argparse
@@ -14,7 +14,7 @@ from .models import InstallConfiguration
 from .parent import InstallerParent
 from .shared.lifecycle import active_installation, require_root
 from .shared.stack import DATABASE, Stack
-from .shared.stored_backup import DATABASE_FILES, OFFICE_FILES, StoredBackup, unpack
+from .shared.stored_backup import OFFICE_FILES, StoredBackup, database_file, unpack
 
 
 class Restore(InstallerParent):
@@ -60,8 +60,11 @@ class Restore(InstallerParent):
             unpack(backup.part(name), office)
         # At its start the database takes the passwords from the restored files.
         self.stack.start({DATABASE})
-        for database, name in DATABASE_FILES.items():
-            self.stack.replace(database, backup.part(name))
+        # An agent that wrote its first note after the backup had no memory then.
+        for database in set(self.stack.databases()) - set(backup.databases):
+            self.stack.drop(database)
+        for database in backup.databases:
+            self.stack.replace(database, backup.part(database_file(database)))
         self.stack.start(running - {DATABASE})
         for unit in units:
             self.installer._run(["systemctl", "start", unit])

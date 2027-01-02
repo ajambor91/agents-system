@@ -13,18 +13,25 @@ from ..errors import InstallationError
 OWNER = "agents_data_backend"
 LABEL = "com.agents-system"
 DATABASE = "mongodb"
+# Always there. Every agent that has written a note has one more.
 DATABASES = ("office", "appdb")
+MEMORY_PREFIX = "agent_"
 # The only containers that write to the database and to the data office's files.
-WRITERS = ("app-office", "app-data")
+WRITERS = ("app-office", "app-data", "silva_rerum")
 HEALTHY_SECONDS = 120.0
 
 # The password stays inside the container and out of its list of processes.
 _LOGIN = """--quiet --username root --authenticationDatabase admin --config <(printf 'password: "%s"\\n' "$(</run/office/root.password)")"""
 _DUMP = f'exec mongodump {_LOGIN} --archive --db "$1"'
 _RESTORE = f'exec mongorestore {_LOGIN} --archive --nsInclude "$1.*" --stopOnError'
-_EMPTY = """
+_AUTH = """
 const password = require("fs").readFileSync("/run/office/root.password", "utf8").trim();
 if (!db.getSiblingDB("admin").auth("root", password).ok) throw new Error("login");
+"""
+_NAMES = _AUTH + """
+print(db.adminCommand({ listDatabases: 1, nameOnly: true, filter: { name: new RegExp("^" + process.env.PREFIX) } }).databases.map(({ name }) => name).join("\\n"));
+"""
+_DROP = _AUTH + """
 if (!db.getSiblingDB(process.env.DATABASE).dropDatabase().ok) throw new Error("drop");
 """
 
@@ -71,15 +78,23 @@ class Stack:
                     raise InstallationError(f"Kontener {service} nie wstał (stan: {state}); zobacz: docker logs {service}")
                 time.sleep(0.5)
 
+    def databases(self) -> list[str]:
+        """All that belong to the system; those of the agents appear by themselves."""
+        found = self._docker("exec", "--env", f"PREFIX={MEMORY_PREFIX}", self._id(DATABASE), "mongosh", "--quiet", "--eval", _NAMES)
+        return [*DATABASES, *sorted(found.split())]
+
     def dump(self, database: str, target: Path) -> None:
         with target.open("xb") as stream:
             self._docker("exec", self._id(DATABASE), "bash", "-c", _DUMP, "dump", database, stdout=stream)
 
     def replace(self, database: str, source: Path) -> None:
         """Empty first: restoring alone would leave what was added after the backup."""
-        self._docker("exec", "--env", f"DATABASE={database}", self._id(DATABASE), "mongosh", "--quiet", "--eval", _EMPTY)
+        self.drop(database)
         with source.open("rb") as stream:
             self._docker("exec", "--interactive", self._id(DATABASE), "bash", "-c", _RESTORE, "restore", database, stdin=stream)
+
+    def drop(self, database: str) -> None:
+        self._docker("exec", "--env", f"DATABASE={database}", self._id(DATABASE), "mongosh", "--quiet", "--eval", _DROP)
 
     def _containers(self) -> dict[str, tuple[str, str]]:
         """{service: (id, state)}"""

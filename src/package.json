@@ -10,13 +10,15 @@
     "app-office",
     "app-data",
     "app-comm",
-    "app-sync"
+    "app-sync",
+    "silva_rerum"
   ],
   "scripts": {
     "dev:office": "npm run dev -w app-office",
     "dev:data": "npm run dev -w app-data",
     "dev:comm": "npm run dev -w app-comm",
     "dev:sync": "npm run dev -w app-sync",
+    "dev:memory": "npm run dev -w silva_rerum",
     "build": "npm run build --workspaces",
     "check": "tsc -p tsconfig.check.json"
   },

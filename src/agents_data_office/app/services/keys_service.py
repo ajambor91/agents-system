@@ -40,6 +40,8 @@ DEFAULT_RULES: dict[str, Any] = {
         # The human announces, and everybody reads.
         {"subject": HUMAN, "actions": ["append", "change"], "scope": "exact", "resource": "data/announcement"},
         {"subject": "*", "actions": ["read"], "scope": "exact", "resource": "data/announcement"},
+        # Everybody writes down and reads what is their own. No operation of silva_rerum can name another's memory.
+        {"subject": "*", "actions": ["read", "append"], "scope": "subtree", "resource": "data/memory/agent/{subject}"},
     ],
 }
 

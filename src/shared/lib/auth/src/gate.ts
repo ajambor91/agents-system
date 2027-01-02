@@ -3,7 +3,7 @@
 import { SEGMENT } from "./consts.ts";
 import { decide, type Decision, type Rules } from "./decision.ts";
 import { checkDelivery, MemoryReplayGuard, type ReplayGuard } from "./delivery.ts";
-import type { RequestDocument } from "./documents.ts";
+import type { RecordDocument, RequestDocument } from "./documents.ts";
 import { sha256Hex } from "./encoding.ts";
 import { ConfigurationInvalid, Refused } from "./errors.ts";
 import type { OfficeFiles } from "./office-files.ts";
@@ -50,6 +50,11 @@ export class Gate {
     const { document, key } = openSeal("request", sealed, this.#files.keys(), this.#clock());
     checkDelivery(document, this.service, sha256Hex(body));
     return new Caller(document, key.kid, (caller) => this.#judge(caller), (caller) => this.#rightsOf(caller));
+  }
+
+  /** What an agent signed to last, such as a note, or Refused. Whether it is about the thing at hand is for the service to compare. */
+  openRecord(sealed: unknown): RecordDocument {
+    return openSeal("record", sealed, this.#files.keys(), this.#clock()).document;
   }
 
   async #judge({ document, kid }: Caller): Promise<string | null> {

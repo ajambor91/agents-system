@@ -14,5 +14,5 @@
       "shared-redis": ["./shared/lib/redis/src/index.ts"]
     }
   },
-  "include": ["shared/lib/*/src/**/*", "app-*/src/**/*", "shared/lib/*/tests/**/*", "app-*/tests/**/*"]
+  "include": ["shared/lib/*/src/**/*", "app-*/src/**/*", "silva_rerum/src/**/*", "shared/lib/*/tests/**/*", "app-*/tests/**/*", "silva_rerum/tests/**/*"]
 }

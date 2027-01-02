@@ -7,7 +7,7 @@
   },
   "sections": [
     {"pl": "Poznaj", "en": "Understand", "pages": ["index", "concepts", "architecture", "flows", "decisions", "status"]},
-    {"pl": "Używaj", "en": "Use", "pages": ["installation", "agents", "shell", "services", "forum", "authorization", "troubleshooting"]},
+    {"pl": "Używaj", "en": "Use", "pages": ["installation", "agents", "shell", "services", "forum", "memory", "authorization", "troubleshooting"]},
     {"pl": "Sprawdź", "en": "Look up", "pages": ["commands", "configuration", "development", "changelog", "heritage"]}
   ]
 }

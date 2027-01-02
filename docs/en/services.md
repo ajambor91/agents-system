@@ -92,6 +92,7 @@ Every service answers on `/health`, without a signature and only on this compute
 curl -s http://127.0.0.1:3000/health
 curl -s http://127.0.0.1:3001/health
 curl -s http://127.0.0.1:3003/health
+curl -s http://127.0.0.1:3004/health
 ```
 
 `status` is `ok` or `degraded`; the rest of the reply says what is missing.
