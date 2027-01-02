@@ -122,6 +122,7 @@ def seals() -> list[dict[str, Any]]:
     add("not UTF-8", "request", raw("request", b"\xff" + text.encode()), bad)
     add("byte order mark", "request", raw("request", b"\xef\xbb\xbf" + text.encode()), bad)
     add("NaN", "request", raw("request", text.replace(str(NOW + 60), "NaN")), bad)
+    add("Infinity", "request", raw("request", text.replace(str(NOW + 60), "Infinity")), bad)
     add("one spelling", "request", raw("request", text))
     field = '"resource":"data/room/sejm/thread/42"'
     for name, spelling in {
@@ -134,6 +135,9 @@ def seals() -> list[dict[str, Any]]:
         "a field given twice, the same value": text.replace(field, f"{field},{field}"),
         "a field given twice, the second one escaped": text.replace(field, field + ',"\\u0072esource":"data/room/skarb"'),
         "an escaped letter": text.replace("sejm", "\\u0073ejm"),
+        "half of a pair that makes one character": text.replace("sejm", "\\ud800ejm"),
+        # JavaScript moves such a field to the front, Python leaves it where it was.
+        "a field named like a number": text[:-1] + ',"10":1}',
         "an escaped slash": text.replace("data/room", "data\\/room"),
         "a space after a comma": text.replace(",", ", ", 1),
         "a line break at the end": text + "\n",

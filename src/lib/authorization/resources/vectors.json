@@ -477,6 +477,17 @@
    "expect": "MALFORMED_PAYLOAD"
   },
   {
+   "name": "Infinity",
+   "type": "request",
+   "sealed": {
+    "kid": "6c8c13682c5fd8da548b2f4f90b8f4c6",
+    "payload": "eyJzdWJqZWN0IjoibWltaXIiLCJhdWQiOiJhcHAtY29tbSIsImFjdGlvbiI6ImFwcGVuZCIsInJlc291cmNlIjoiZGF0YS9yb29tL3Nlam0vdGhyZWFkLzQyIiwiYm9keVNoYTI1NiI6IjU5ZTM4MjlmMjk3YTcxZTY2OWY5M2JlMjM2MzhhZGEyNTk5ZmVkNjEyMTFjYzkxMDk0NDEwZTkyYTI4MzRiYzIiLCJvcGVyYXRpb25JZCI6Im9wLTEiLCJzZXNzaW9uSWQiOm51bGwsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjpJbmZpbml0eX0=",
+    "signature": "fZVJcsSeqDo6bn9Ldht2pIByj/7fop7UStmhUtpd0qeAbhyVXFfH7ca2X3nw9HystodcPPC41NtEsuzFjQBgCA=="
+   },
+   "now": 1800000000,
+   "expect": "MALFORMED_PAYLOAD"
+  },
+  {
    "name": "one spelling",
    "type": "request",
    "sealed": {
@@ -582,6 +593,28 @@
     "kid": "6c8c13682c5fd8da548b2f4f90b8f4c6",
     "payload": "eyJzdWJqZWN0IjoibWltaXIiLCJhdWQiOiJhcHAtY29tbSIsImFjdGlvbiI6ImFwcGVuZCIsInJlc291cmNlIjoiZGF0YS9yb29tL1x1MDA3M2VqbS90aHJlYWQvNDIiLCJib2R5U2hhMjU2IjoiNTllMzgyOWYyOTdhNzFlNjY5ZjkzYmUyMzYzOGFkYTI1OTlmZWQ2MTIxMWNjOTEwOTQ0MTBlOTJhMjgzNGJjMiIsIm9wZXJhdGlvbklkIjoib3AtMSIsInNlc3Npb25JZCI6bnVsbCwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAwNjB9",
     "signature": "reAtNDBSgvPzL7QJAUVHLYwGYzVM9hWqTQaU/vHhKbfIfmMdngRluJqgQLwGcOi4R3AV641pBP6SC0FNM2QfDw=="
+   },
+   "now": 1800000000,
+   "expect": "MALFORMED_PAYLOAD"
+  },
+  {
+   "name": "half of a pair that makes one character",
+   "type": "request",
+   "sealed": {
+    "kid": "6c8c13682c5fd8da548b2f4f90b8f4c6",
+    "payload": "eyJzdWJqZWN0IjoibWltaXIiLCJhdWQiOiJhcHAtY29tbSIsImFjdGlvbiI6ImFwcGVuZCIsInJlc291cmNlIjoiZGF0YS9yb29tL1x1ZDgwMGVqbS90aHJlYWQvNDIiLCJib2R5U2hhMjU2IjoiNTllMzgyOWYyOTdhNzFlNjY5ZjkzYmUyMzYzOGFkYTI1OTlmZWQ2MTIxMWNjOTEwOTQ0MTBlOTJhMjgzNGJjMiIsIm9wZXJhdGlvbklkIjoib3AtMSIsInNlc3Npb25JZCI6bnVsbCwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAwNjB9",
+    "signature": "pBurpJvdLpy2Vf9ju4SXqY73YDx0hxm2NFp/kT748u9rIX1/fwVATatzmUyNu887hGcWPctBdi2x9amXUEPBCg=="
+   },
+   "now": 1800000000,
+   "expect": "MALFORMED_PAYLOAD"
+  },
+  {
+   "name": "a field named like a number",
+   "type": "request",
+   "sealed": {
+    "kid": "6c8c13682c5fd8da548b2f4f90b8f4c6",
+    "payload": "eyJzdWJqZWN0IjoibWltaXIiLCJhdWQiOiJhcHAtY29tbSIsImFjdGlvbiI6ImFwcGVuZCIsInJlc291cmNlIjoiZGF0YS9yb29tL3Nlam0vdGhyZWFkLzQyIiwiYm9keVNoYTI1NiI6IjU5ZTM4MjlmMjk3YTcxZTY2OWY5M2JlMjM2MzhhZGEyNTk5ZmVkNjEyMTFjYzkxMDk0NDEwZTkyYTI4MzRiYzIiLCJvcGVyYXRpb25JZCI6Im9wLTEiLCJzZXNzaW9uSWQiOm51bGwsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMDYwLCIxMCI6MX0=",
+    "signature": "PM5o7vqbojtZcEMLgQUpp5HWKHgKkmqvUb9EO9sHAO0VidnUaxXLhZNIkiglnP/a42DXPwvK37lBRpQWsHMfAA=="
    },
    "now": 1800000000,
    "expect": "MALFORMED_PAYLOAD"

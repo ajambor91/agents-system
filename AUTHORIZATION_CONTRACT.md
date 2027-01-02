@@ -167,6 +167,9 @@ jeszcze raz sprawdza termin: żądanie otwarte w ostatniej sekundzie mogło już
 numer właśnie wtedy idzie w niepamięć. Jeśli trzyma numery tylko w pamięci, po restarcie
 odrzuca żądania starsze od swojego startu.
 
+Powtórkę poznaje się po numerze, nigdy po skrócie dokumentu: kolejność pól jest dowolna,
+więc ta sama treść może mieć różne bajty, a z nimi różne skróty.
+
 ## 9. Kody odmowy
 
 | Kod | Kiedy |
