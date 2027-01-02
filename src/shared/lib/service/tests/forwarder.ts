@@ -24,7 +24,7 @@ export class Forwarder {
     this.#server = createServer((inside) => {
       const outside = createConnection(this.#port, this.#host);
       let isLost = false;
-      inside.on("data", (bytes) => {
+      inside.on("data", (bytes: Buffer) => {
         this.#requests.push(bytes);
         isLost ||= this.loseAnswerTo !== undefined && bytes.includes(this.loseAnswerTo);
       });

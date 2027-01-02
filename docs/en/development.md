@@ -38,7 +38,7 @@ npm ci --prefix src
 The `TEST_MONGO_URL` and `TEST_REDIS_URL` variables switch on the tests against real databases. Do not point them at databases you use: the tests write to them, and for a moment they stop Redis and fill it up. Give them disposable containers. The backup test starts and removes containers of its own, and `TEST_DOCKER=1` switches it on:
 
 ```bash
-docker run --rm --detach --name test-mongo --publish 127.0.0.1:27018:27017 mongo:6
+docker run --rm --detach --name test-mongo --publish 127.0.0.1:27018:27017 mongo:8.0
 docker run --rm --detach --name test-redis --publish 127.0.0.1:6381:6379 redis:7-alpine
 TEST_DOCKER=1 TEST_MONGO_URL=mongodb://127.0.0.1:27018 TEST_REDIS_URL=redis://127.0.0.1:6381 python3 internal_scripts/run_tests.py --level all --no-skips
 docker stop test-mongo test-redis

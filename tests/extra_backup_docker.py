@@ -1,4 +1,4 @@
-"""Backup and restore with the real database in throwaway containers. Set TEST_DOCKER=1; needs the image mongo:6."""
+"""Backup and restore with the real database in throwaway containers. Set TEST_DOCKER=1; needs the image mongo:8.0."""
 from __future__ import annotations
 
 import json
@@ -46,7 +46,7 @@ class RealDatabaseTests(BackupCase):
         name = f"{self.name}-{service}"
         self.addCleanup(subprocess.run, ["docker", "rm", "--force", "--volumes", name], capture_output=True, check=False)
         self.docker("run", "--detach", "--name", name, "--network", self.name, "--label", f"{LABEL}.app_name={self.name}",
-                    "--label", f"{LABEL}.service_name={service}", *options, "mongo:6", *command)
+                    "--label", f"{LABEL}.service_name={service}", *options, "mongo:8.0", *command)
 
     @staticmethod
     def docker(*arguments: str) -> str:

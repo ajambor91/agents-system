@@ -80,6 +80,33 @@ After a change of the rules or of the code of the data services, recreate the co
 sudo asystem agents_data_backend docker_up --run --recreate
 ```
 
+### Moving from MongoDB 6 to 8
+
+Release 0.1.0 used MongoDB 6. MongoDB 8 cannot open its files, so the data move through a backup. As long as the old volume is in place, the `mongodb` container does not start, and `docker logs mongodb` gives the reason.
+
+1. **Before** you deploy the new version, make a backup and note the directory it names:
+
+   ```bash
+   sudo asystem-backup --yes
+   ```
+
+2. Deploy the new version as above. Do not add rights or recreate the containers yet.
+3. Remove the old containers and the volume. The second command deletes the data for good, so run it only when the backup from step 1 has succeeded:
+
+   ```bash
+   sudo asystem agents_data_backend docker_remove --force
+   sudo docker volume rm mongodb_data
+   ```
+
+4. Start the new containers and restore the backup:
+
+   ```bash
+   sudo asystem agents_data_backend docker_up --run
+   sudo asystem-restore --yes --backup DIRECTORY
+   ```
+
+5. Only now add the missing rights and recreate the containers, as above. The backup also brings back the old rules, so rights added earlier would be lost.
+
 ## Backups
 
 ```bash

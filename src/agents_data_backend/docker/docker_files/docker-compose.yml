@@ -124,7 +124,7 @@ services:
       - backend-network
 
   mongodb:
-    image: mongo:6
+    image: mongo:8.0
     command: ["bash", "/setup/start.sh"]
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]

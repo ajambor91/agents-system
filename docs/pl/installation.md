@@ -80,6 +80,33 @@ Po zmianie reguł albo kodu usług danych odtwórz też kontenery:
 sudo asystem agents_data_backend docker_up --run --recreate
 ```
 
+### Przejście z MongoDB 6 na 8
+
+Wydanie 0.1.0 używało MongoDB 6. MongoDB 8 nie otworzy jej plików, więc dane przechodzą przez kopię zapasową. Dopóki stary wolumen leży na miejscu, kontener `mongodb` nie wstaje, a `docker logs mongodb` podaje powód.
+
+1. **Zanim** wdrożysz nową wersję, zrób kopię i zapisz podany przez nią katalog:
+
+   ```bash
+   sudo asystem-backup --yes
+   ```
+
+2. Wdróż nową wersję, jak wyżej. Praw jeszcze nie dopisuj, a kontenerów nie odtwarzaj.
+3. Usuń stare kontenery i wolumen. Drugie polecenie kasuje dane bezpowrotnie, więc wydaj je dopiero, gdy kopia z kroku 1 się udała:
+
+   ```bash
+   sudo asystem agents_data_backend docker_remove --force
+   sudo docker volume rm mongodb_data
+   ```
+
+4. Uruchom nowe kontenery i odtwórz kopię:
+
+   ```bash
+   sudo asystem agents_data_backend docker_up --run
+   sudo asystem-restore --yes --backup KATALOG
+   ```
+
+5. Dopiero teraz dopisz brakujące prawa i odtwórz kontenery, jak wyżej. Kopia przywraca też dawne reguły, więc prawa dopisane wcześniej by przepadły.
+
 ## Kopie zapasowe
 
 ```bash

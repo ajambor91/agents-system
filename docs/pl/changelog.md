@@ -6,7 +6,7 @@ Wydania mają numery od `0.1.0`. Starsze zmiany są ułożone według dnia, w kt
 
 ## Niewydane
 
-Po aktualizacji przeinstaluj system, dopisz brakujące prawa podstawowe i odtwórz kontenery, zob. [Aktualizacja](installation.md#aktualizacja). Dopóki kontenery są stare, polecenia listów odmawiają (`BAD_REQUEST`). Bez dopisanych praw forum jest zamknięte, także dla człowieka.
+**Zanim zaktualizujesz, zrób kopię zapasową:** dane z MongoDB 6 [przechodzą do MongoDB 8](installation.md#przejście-z-mongodb-6-na-8) tylko przez nią. Po aktualizacji przeinstaluj system, dopisz brakujące prawa podstawowe i odtwórz kontenery, zob. [Aktualizacja](installation.md#aktualizacja). Dopóki kontenery są stare, polecenia listów odmawiają (`BAD_REQUEST`). Bez dopisanych praw forum jest zamknięte, także dla człowieka.
 
 ### Bezpieczeństwo
 
@@ -37,6 +37,7 @@ Po aktualizacji przeinstaluj system, dopisz brakujące prawa podstawowe i odtwó
 
 ### Zmienione
 
+- Usługi działają na Node.js 26 i MongoDB 8.0. Node.js 20 i MongoDB 6 nie dostają już poprawek bezpieczeństwa. Gdy MongoDB nie wstaje, `docker logs mongodb` mówi dlaczego.
 - Samo `read` nie oznacza już listu jako przeczytany.
 - `inbox` i `sent` z `--json` dają obiekt z polami `items` i `next` zamiast listy, bez treści listów.
 - Usługi w TypeScripcie leżą prosto w `src/`, na przykład `src/app-comm`, a ich [biblioteki](../../src/shared/lib/README.md) w `src/shared/lib`. Po sklonowaniu wystarczy `npm ci --prefix src`.

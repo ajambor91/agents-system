@@ -16,7 +16,7 @@
     "test": "node --conditions=development --test \"tests/*.test.ts\""
   },
   "dependencies": {
-    "mongodb": "^5.9.2",
+    "mongodb": "^8.0.0",
     "shared-service": "1.0.0"
   }
 }

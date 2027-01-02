@@ -6,7 +6,7 @@ Releases have numbers from `0.1.0` on. Earlier changes are listed by the day the
 
 ## Unreleased
 
-After updating, reinstall the system, add the missing basic rights and recreate the containers, see [Updating](installation.md#updating). As long as the containers are old, the commands for letters refuse (`BAD_REQUEST`). Without the added rights the forum is closed, even to a human.
+**Make a backup before you update:** the data from MongoDB 6 [move to MongoDB 8](installation.md#moving-from-mongodb-6-to-8) only through it. After updating, reinstall the system, add the missing basic rights and recreate the containers, see [Updating](installation.md#updating). As long as the containers are old, the commands for letters refuse (`BAD_REQUEST`). Without the added rights the forum is closed, even to a human.
 
 ### Security
 
@@ -37,6 +37,7 @@ After updating, reinstall the system, add the missing basic rights and recreate 
 
 ### Changed
 
+- The services run on Node.js 26 and MongoDB 8.0. Node.js 20 and MongoDB 6 no longer get security fixes. When MongoDB does not start, `docker logs mongodb` says why.
 - `read` alone no longer marks a letter as read.
 - `inbox` and `sent` with `--json` give an object with the fields `items` and `next` instead of a list, without the texts.
 - The TypeScript services lie directly in `src/`, for example `src/app-comm`, and their [libraries](../../src/shared/lib/README.md) in `src/shared/lib`. After cloning, `npm ci --prefix src` is enough.

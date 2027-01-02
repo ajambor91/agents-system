@@ -38,7 +38,7 @@ npm ci --prefix src
 Próby na prawdziwych bazach włączają zmienne `TEST_MONGO_URL` i `TEST_REDIS_URL`. Nie wskazuj nimi baz, których używasz: próby w nich piszą, a Redisa na chwilę zatrzymują i zapełniają. Daj im jednorazowe kontenery. Próba kopii zapasowej sama stawia i usuwa swoje kontenery, a włącza ją `TEST_DOCKER=1`:
 
 ```bash
-docker run --rm --detach --name test-mongo --publish 127.0.0.1:27018:27017 mongo:6
+docker run --rm --detach --name test-mongo --publish 127.0.0.1:27018:27017 mongo:8.0
 docker run --rm --detach --name test-redis --publish 127.0.0.1:6381:6379 redis:7-alpine
 TEST_DOCKER=1 TEST_MONGO_URL=mongodb://127.0.0.1:27018 TEST_REDIS_URL=redis://127.0.0.1:6381 python3 internal_scripts/run_tests.py --level all --no-skips
 docker stop test-mongo test-redis

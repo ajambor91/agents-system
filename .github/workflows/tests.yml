@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 10
     services:
       mongo:
-        image: mongo:6  # the same as in docker-compose.yml
+        image: mongo:8.0  # the same as in docker-compose.yml
         ports: ["127.0.0.1:27017:27017"]
         options: >-
           --health-cmd "mongosh --quiet --eval 1"

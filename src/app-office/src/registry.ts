@@ -84,7 +84,7 @@ export class MongoRegistry implements Registry {
   revokeGrant(grantId: string, at: number): Promise<string | null> {
     return this.#mongo.change(async () => {
       const grant = await this.#mongo.collection("grants").findOneAndUpdate({ _id: { $eq: grantId }, revokedAt: null }, { $set: { revokedAt: at } });
-      return grant.value?.account ?? null;
+      return grant?.account ?? null;
     });
   }
 
