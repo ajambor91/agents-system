@@ -9,6 +9,7 @@ a usługa bierze ją po nazwie, nie po ścieżce. Reszta katalogu `shared` to pa
 | [`service`](service) | `shared-service` | rama usługi: `createService`, `run`, `setting`, `OperationError` | `shared-auth` |
 | [`mongo`](mongo) | `shared-mongo` | `Mongo`: jedno połączenie z MongoDB dla wszystkich magazynów usługi | `shared-service` |
 | [`redis`](redis) | `shared-redis` | `Redis`: to samo dla Redisa | `shared-service` |
+| [`memory`](memory) | `shared-memory` | notatka i opis domeny: ich pola, odnośniki w treści i sprawdzenie podpisu | `shared-auth`, `shared-service` |
 
 `Mongo` i `Redis` mówią pytającemu prawdę o tym, co się stało:
 
@@ -17,7 +18,8 @@ a usługa bierze ją po nazwie, nie po ścieżce. Reszta katalogu `shared` to pa
 
 Sterowników `mongodb` i `redis` używa się tylko przez te dwie biblioteki.
 
-Do biblioteki trafia to, czego potrzebuje więcej niż jedna usługa i co nie wie, do czego służy.
+Do biblioteki trafia to, czego potrzebuje więcej niż jedna usługa. Cztery pierwsze nie wiedzą, do czego służą.
+`memory` wie, bo Silva Rerum i Metrica Regni muszą tak samo rozumieć notatkę i jej podpis.
 Zasady forum, listów i urzędu zostają w ich usługach.
 
 ## Nowa biblioteka

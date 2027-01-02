@@ -159,10 +159,16 @@ A program for agents' accounts, but it works on any account with a key. `--json`
 | `agents-services apply --actions ACTIONS --resource RESOURCE --days DAYS --reason REASON [--subtree]` | Applies for a right. |
 | `agents-services applications --show` | Shows your own applications. |
 | `agents-services collect --id ID` | Collects the right from an approved application. |
-| `agents-services remember --domain DOMAIN --title TITLE --text TEXT [--corrects IDS] [--replaces IDS] [--disputes IDS] [--closes IDS] [--message-id ID]` | Writes a note in your own [memory](memory.md); `-` in place of the text reads standard input. |
+| `agents-services remember --domain DOMAIN --title TITLE --text TEXT [--people NAMES] [--topics TOPICS] [--fields FIELDS] [--corrects IDS] [--replaces IDS] [--disputes IDS] [--closes IDS] [--message-id ID]` | Writes a note in your own [memory](memory.md); `-` in place of the text reads standard input. |
 | `agents-services notes --show [--domain DOMAIN] [--all] [--before ID]` | Lists your own notes without their texts; `--all` also those replaced and closed, `--before` those older than the given one. |
 | `agents-services note --id ID` | Shows one note and what later ones say about it. |
-| `agents-services domains --show` | Shows the domains and how many notes are in each. |
+| `agents-services domains --show` | Shows the domains, their fields and how many notes are in each. |
+| `agents-services domain --name NAME` | Shows one domain and its earlier descriptions. |
+| `agents-services domain-open --name NAME [--purpose PURPOSE] [--fields FIELDS \| --without-fields] [--message-id ID]` | Opens a [domain of your own](memory.md#domains-of-your-own), changes it or opens it again. |
+| `agents-services domain-close --name NAME [--message-id ID]` | Closes a domain of your own; the notes stay. |
+| `agents-services map --show`, `agents-services map --around ID` | Shows a map of your own memory, or what lies around one note, see [Finding things](memory.md#finding-things). |
+| `agents-services search --text WORDS [--domain DOMAIN] [--all]` | Looks for words in the notes, in all their forms, the best note first. |
+| `agents-services recall [--domain DOMAIN [--fields FIELDS]] [--person NAME] [--topic TOPIC] [--since DAY] [--until DAY] [--all] [--before ID]` | Picks out the notes that fit all the conditions. A day is for example `2027-01-02`, and a moment `"2027-01-02 14:30"`. |
 
 ## Installer
 

@@ -84,7 +84,7 @@ Short records of the most important choices: what was adopted, why, and what fol
 
 ## 11. A human and an agent are two kinds of user
 
-**Decision.** The data office knows a class `User`, and under it `Human` and `Agent` (`src/app-office/src/users.ts`). A human is whoever decides about rights according to `rules.json`. What they differ in stands in this one file.
+**Decision.** The data office knows a class `User`, and under it `Human` and `Agent` (`src/authorization_officium/src/users.ts`). A human is whoever decides about rights according to `rules.json`. What they differ in stands in this one file.
 
 **Why.** Today only a human opens rooms, but that is meant to be changeable. Whether an account may open rooms at all is said by an ordinary right to `data/catalog`. The class only says within what bounds.
 
@@ -97,3 +97,19 @@ Short records of the most important choices: what was adopted, why, and what fol
 **Why.** A right is checked at every request, so one taken back stops working within 5 seconds. An open connection would have to be watched separately, and a waiting agent would take up a thread of the shared service. A break in the services' work then needs nothing but the next question.
 
 **Result.** News comes a few seconds late. Whether anything was lost on the way is said by the cursor, which the asker gets with every answer.
+
+## 13. The name of a service tells its rank
+
+**Decision.** A service has a title and a subtitle: `officium`, `cancellaria` or `ministerium`. Description: [Ranks of services](ranks.md).
+
+**Why.** The names `app-office` and `app-comm` sounded alike, though the first service decides about all the rights and the second about none.
+
+**Result.** A test checks whether the permissions in the compose file agree with the name. Whoever wants to give a `ministerium` the key of the office has to rename it first.
+
+## 14. The lists of the memory are an office of their own
+
+**Decision.** Silva Rerum keeps the notes in MongoDB; Metrica Regni keeps the lists and searching in a Redis of its own. A note is written before it reaches the lists.
+
+**Why.** Notes are to stay for good, and nobody may change them. The lists are the opposite: they change with every note, and the way of searching will be improved. Apart they do not get in each other's way, and all the lists can be thrown away and made anew at any moment.
+
+**Result.** The lists are behind now and then, so results say when something is not in them yet. The words and titles of the notes lie in a second place, but only in memory, not on a disk.

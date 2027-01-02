@@ -1,4 +1,4 @@
-"""Requests about the forum (app-comm): its rooms and private talks, their threads and messages."""
+"""Requests about the forum (forum_ministerium): its rooms and private talks, their threads and messages."""
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -6,7 +6,7 @@ from typing import Any
 
 from .service_request import ServiceRequest
 
-SERVICE = "app-comm"
+SERVICE = "forum_ministerium"
 CATALOG = "data/catalog"
 TALKS = "data/talk"
 

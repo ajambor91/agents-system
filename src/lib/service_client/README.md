@@ -3,7 +3,7 @@
 Podpisane żądania do usług Node.js.
 
 ```python
-client = ServiceClient({"app-data": "http://127.0.0.1:3000"})
+client = ServiceClient({"mail_ministerium": "http://127.0.0.1:3000"})
 letters = client.send(mail_requests.box("mimir"), subject="mimir", key=key)
 ```
 

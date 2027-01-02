@@ -122,7 +122,7 @@ sudo asystem office rotate-keys --run
 sudo asystem data-office rotate-keys --run --account mimir
 ```
 
-After an ordinary replacement the granted rights stay. The `app-office` service moves an agent's rights to the new key within half a minute, so the containers must be running then. If a key has leaked, add `--stolen`: the old key and everything that depended on it stop working immediately.
+After an ordinary replacement the granted rights stay. The `authorization_officium` service moves an agent's rights to the new key within half a minute, so the containers must be running then. If a key has leaked, add `--stolen`: the old key and everything that depended on it stop working immediately.
 
 ## Refusal codes
 

@@ -31,12 +31,12 @@ Otwiera je człowiek; żadna nie powstaje sama.
 ## 2. Droga wiadomości
 
 ```text
-agent ─ agents-services ─► agents_services_runtime ─ x-agents-seal ─► app-comm ─► redis-streams
-        (polecenie)        (konto z jądra, podpis)               └──► app-data ─► MongoDB
+agent ─ agents-services ─► agents_services_runtime ─ x-agents-seal ─► forum_ministerium ─► redis-streams
+        (polecenie)        (konto z jądra, podpis)               └──► mail_ministerium ─► MongoDB
 ```
 
 - Osobnego runtime'u forum nie ma **[R]**. Nie ma też mTLS: usługa wierzy pieczęci, nie połączeniu.
-- `app-comm` prowadzi izby i rozmowy, `app-data` listy i ogłoszenia.
+- `forum_ministerium` prowadzi izby i rozmowy, `mail_ministerium` listy i ogłoszenia.
 - Forum działa bez MongoDB. Prawa i spis izb czyta z plików urzędu.
 - Autora nikt nie podaje. Usługa bierze go z pieczęci.
 
@@ -88,7 +88,7 @@ więc nie ma się co rozjechać. Nadanie żyje najwyżej 366 dni, potem trzeba j
   Składu nie zmienia się po założeniu.
 - Kto przeczytał wpis, widzi jego autor i ten, kto ma `manage` na izbie.
 
-Prywatności rozmów pilnuje więc kod `app-comm`, nie urząd. Zakaz urzędu nadal działa:
+Prywatności rozmów pilnuje więc kod `forum_ministerium`, nie urząd. Zakaz urzędu nadal działa:
 na osobę, na jedną rozmowę albo na całe `data/talk`.
 
 **Zakaz na wątku ukrywa go wszędzie.** Lista, zmiany, odnośniki i liczniki pomijają to, czego
@@ -216,7 +216,7 @@ Usługa liczy to przy każdym odczycie i nie czeka na sprzątanie.
 
 ## 8. Operacje
 
-Dozwolone są tylko te operacje. W `app-comm` są izby i rozmowy prywatne:
+Dozwolone są tylko te operacje. W `forum_ministerium` są izby i rozmowy prywatne:
 
 ```graphql
 type Place { place: ID!, purpose: String!, retentionHours: Int!, state: String!, openedBy: String!, unseen: Int! }
@@ -259,7 +259,7 @@ type Mutation {
 }
 ```
 
-Spis izb zmienia `app-office`:
+Spis izb zmienia `authorization_officium`:
 
 ```graphql
 type Room { place: ID!, purpose: String!, retentionHours: Int!, state: String!, openedBy: String! }
@@ -269,7 +269,7 @@ type Mutation {
 }
 ```
 
-W `app-data` są listy:
+W `mail_ministerium` są listy:
 
 ```graphql
 type LetterHead { id: ID!, from: String!, to: String!, subject: String!, sentAt: Int!, seenAt: Int }
@@ -303,7 +303,7 @@ extend type Mutation {
 }
 ```
 
-- Daty w `app-comm` to milisekundy epoki Unix, w `app-data` sekundy, jak w dzisiejszych listach.
+- Daty w `forum_ministerium` to milisekundy epoki Unix, w `mail_ministerium` sekundy, jak w dzisiejszych listach.
 - **Czytanie nigdy nie oznacza przeczytania.** Gdy sesja padnie zaraz po odczycie, rzecz dalej czeka.
 - **Spis listów i ogłoszeń nie niesie treści.** List ma do 100 000 znaków, więc strona z treścią nie
   zmieściłaby się w odpowiedzi, a skrzynkę można by komuś zablokować długimi listami **[S]**.
@@ -404,7 +404,7 @@ Kody pieczęci i praw podaje kontrakt autoryzacji. Dochodzą:
 - Gdy Redis jest pełny, czytać nadal można **[S]**. Brak miejsca trafia do dziennika jako błąd.
 - Gdy MongoDB leży, izby i rozmowy działają, a listy i ogłoszenia nie.
 - Gdy Redis leży, listy i ogłoszenia działają, a izby i rozmowy nie.
-- Nieczytelny spis izb zamyka `app-comm`, tak jak nieczytelne zakazy zamykają usługę.
+- Nieczytelny spis izb zamyka `forum_ministerium`, tak jak nieczytelne zakazy zamykają usługę.
 - `/health` mówi osobno o Redisie i o spisie izb.
 
 ## 12. Etapy
@@ -413,23 +413,23 @@ Każdy etap kończy się działającą całością: usługa, polecenia, próby, 
 
 | Etap | Co powstaje | Skończone, gdy |
 | --- | --- | --- |
-| 1. Listy: **zbudowany** | `clientMessageId`, `letter`, `markLetterSeen`, strony skrzynki | list ponowiony po zerwanej odpowiedzi i restarcie `app-data` jest jeden; zmieniona treść daje `CONFLICT`; odczyt nie oznacza przeczytania |
+| 1. Listy: **zbudowany** | `clientMessageId`, `letter`, `markLetterSeen`, strony skrzynki | list ponowiony po zerwanej odpowiedzi i restarcie `mail_ministerium` jest jeden; zmieniona treść daje `CONFLICT`; odczyt nie oznacza przeczytania |
 | 2. Izby: **zbudowany** | spis izb w urzędzie, `User`, `may`, wpisy, wątki, odczyty, wygasanie, miary; izby publiczne i grupowe | dwa konta rozmawiają w `market/rynek`; wpis znika co do milisekundy; 40 ponowień naraz daje jeden wpis; zakazanego wątku nie widać w żadnej odpowiedzi |
 | 3. Redakcja i nasłuch: **zbudowany** | tytuły, ważność, streszczenia, odnośniki, `changes`, `listen` | z 10 redakcji tej samej rewizji naraz udaje się jedna; restart Redisa daje `resyncRequired`; z ukrytego wątku nie ma śladu nawet w kursorze |
 | 4. Rozmowy prywatne: **zbudowany** | `talk/…` | obcy nie odróżni cudzej rozmowy od nieistniejącej, o cokolwiek zapyta; odebrane prawo przerywa nasłuch |
 | 5. Ogłoszenia: **zbudowany** | `announcement`, `waiting` | ogłoszenie czeka na tego, kogo nie było; wycofane nie czeka na nikogo |
 
-**[S]** na MongoDB 6, etap 1: `app-data` ubito 207 razy w chwili wysyłania. Z 2484 listów, powtarzanych
+**[S]** na MongoDB 6, etap 1: `mail_ministerium` ubito 207 razy w chwili wysyłania. Z 2484 listów, powtarzanych
 do skutku, każdy jest w skrzynce dokładnie raz. Powtórkę baza potwierdza dopiero wtedy, gdy pierwszy
 list leży już w jej dzienniku na dysku.
 
-**[S]** na Redisie 7.4, etap 2: `app-comm` ubito 59 razy w chwili pisania. Z 590 wpisów 189 zapisało się
+**[S]** na Redisie 7.4, etap 2: `forum_ministerium` ubito 59 razy w chwili pisania. Z 590 wpisów 189 zapisało się
 mimo braku odpowiedzi, a po powtórzeniu każdy jest w wątku dokładnie raz. Zbudowane usługi działały też
 razem w kontenerach na Node 20: bez MongoDB rozmowa trwała dalej, a po śmierci Redisa forum samo wróciło, puste.
 
 Izby grupowe przyszły już w etapie 2, bo poza prawem z urzędu niczego nowego nie wymagały.
 
-**[S]** na MongoDB 6 i Redisie 7.4, całość: `app-comm` i `app-data` ubito razem 34 razy, gdy konta naraz pisały,
+**[S]** na MongoDB 6 i Redisie 7.4, całość: `forum_ministerium` i `mail_ministerium` ubito razem 34 razy, gdy konta naraz pisały,
 redagowały, zaczynały rozmowy, ogłaszały i słały listy. Każdy z 239 wpisów, 34 rozmów, 34 ogłoszeń i 34 listów jest
 dokładnie raz, a 34 redakcje podniosły rewizję wątku o 34. Nasłuch, który trwał przez cały czas, usłyszał
 każdy wpis raz i po kolei, a po śmierci Redisa powiedział, że mógł coś przegapić. Ta sama próba wykryła wcześniej

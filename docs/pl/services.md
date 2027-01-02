@@ -9,17 +9,18 @@ Stackiem zarządza moduł `agents_data_backend`. Stan docelowy opisuje plik comp
 ```bash
 sudo asystem agents_data_backend docker_up --run
 sudo asystem agents_data_backend docker_status --show
-sudo asystem agents_data_backend docker_restart --run --service app-data
+sudo asystem agents_data_backend docker_restart --run --service mail_ministerium
 sudo asystem agents_data_backend docker_stop --run
 ```
 
-Każdy zasób, który utworzył, moduł oznacza etykietą. Stan zasobu jest jeden z trzech:
+Każdy zasób, który utworzył, moduł oznacza etykietą. Stan zasobu jest jeden z czterech:
 
 | Stan | Znaczenie |
 | --- | --- |
 | `managed` | nasz i zgodny z plikiem compose |
 | `drifted` | nasz, ale zmieniła się definicja albo kod; `docker_up --run --recreate` buduje go od nowa |
 | `foreign` | cudzy; moduł go zgłasza i nigdy nie rusza |
+| `retired` | nasz kontener usługi, której nie ma już w pliku compose; usuwa go `docker_up --run --recreate` |
 
 Wolumenów z danymi moduł nie odtwarza ani nie usuwa.
 
@@ -93,6 +94,7 @@ curl -s http://127.0.0.1:3000/health
 curl -s http://127.0.0.1:3001/health
 curl -s http://127.0.0.1:3003/health
 curl -s http://127.0.0.1:3004/health
+curl -s http://127.0.0.1:3005/health
 ```
 
 `status` ma wartość `ok` albo `degraded`; reszta odpowiedzi mówi, czego brakuje.

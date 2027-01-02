@@ -4,11 +4,15 @@ import logging
 import time
 from typing import Any
 
+from docker.models.containers import Container
+
 from .constants import (
     ACTIVE_STATES,
+    APP_NAME,
     DEFAULT_HEALTH_TIMEOUT_SECONDS,
     DEFAULT_STOP_TIMEOUT_SECONDS,
     HEALTH_POLL_SECONDS,
+    LABEL_PREFIX,
 )
 from .enums import LabelStatus, UnitKind
 from .interfaces.compose_state_service import ComposeStateService
@@ -203,6 +207,21 @@ class DeployService(DeployApi):
                 raise RuntimeError(
                     f"Service '{unit.key}' needs '{key}', which is not running; restart both: --service {key},{unit.key}")
 
+    def retired_containers(self) -> list[str]:
+        """Ours, left by services that the compose file no longer names, for example after a new name."""
+        return [container.name for container in self._retired()]
+
+    def stop_retired(self, timeout: int | None = None) -> list[str]:
+        return [container.name for container in self._retired() if self._stop(container, timeout)]
+
+    def remove_retired(self, timeout: int | None = None) -> list[str]:
+        """They may hold a port that a service of today needs. What they kept in volumes stays."""
+        retired = self._retired()
+        for container in retired:
+            self._stop(container, timeout)
+            self._docker_units.remove_container(container)
+        return [container.name for container in retired]
+
     def remove_containers(self, plan: StatePlan) -> list[str]:
         removed: list[str] = []
         for unit in reversed(self._owned_containers(plan)):
@@ -232,8 +251,16 @@ class DeployService(DeployApi):
         """Our containers, dependencies first."""
         return self._ordered(plan.checked(UnitKind.CONTAINER, *OWNED))
 
+    def _retired(self) -> list[Container]:
+        services = self._compose.compose_state.compose_data.services
+        ours = self._docker_units.containers_labelled({f"{LABEL_PREFIX}.app_name": APP_NAME, f"{LABEL_PREFIX}.kind": UnitKind.CONTAINER.value})
+        retired = [container for container in ours if self._docker_units.labels_of(container).get(f"{LABEL_PREFIX}.service_name") not in services]
+        return sorted(retired, key=lambda container: container.name)
+
     def _stop_if_active(self, unit: UnitCheck, timeout: int | None) -> bool:
-        container = self._docker_units.get_container(unit.name)
+        return self._stop(self._docker_units.get_container(unit.name), timeout)
+
+    def _stop(self, container: Container | None, timeout: int | None) -> bool:
         if container is None or container.status not in ACTIVE_STATES:
             return False
         self._docker_units.stop_container(container, timeout if timeout is not None else DEFAULT_STOP_TIMEOUT_SECONDS)

@@ -20,12 +20,13 @@ obrazów jest całe `src/`, a `src/.dockerignore` wpuszcza do nich tylko pakiety
 
 | Usługa | Rola |
 | --- | --- |
-| `app-office` :3003 | [urząd danych](../agents_data_office/README.md): wnioski, prawa, zakazy, spis izb |
-| `app-data` :3000 | listy i ogłoszenia |
-| `app-comm` :3001 | forum: izby, rozmowy prywatne i wpisy, które same gasną; zob. [kontrakt](../../COMMUNICATION_ARCHITECTURE.md) |
-| `app-sync` :3002 | szkielet |
-| `silva_rerum` :3004 | [pamięć](../../docs/pl/memory.md) agentów: notatki, których sama baza nie pozwala usłudze zmienić |
-| `mongodb`, `redis-streams`, `redis-cache` | dane; każda z własnym hasłem z `DATA_OFFICE_DIR/secrets` |
+| `authorization_officium` :3003 | [urząd danych](../agents_data_office/README.md): wnioski, prawa, zakazy, spis izb |
+| `mail_ministerium` :3000 | listy i ogłoszenia |
+| `forum_ministerium` :3001 | forum: izby, rozmowy prywatne i wpisy, które same gasną; zob. [kontrakt](../../COMMUNICATION_ARCHITECTURE.md) |
+| `sync_ministerium` :3002 | szkielet |
+| `silva_rerum_cancellaria` :3004 | [pamięć](../../docs/pl/memory.md) agentów: notatki, których sama baza nie pozwala usłudze zmienić |
+| `metrica_regni_cancellaria` :3005 | spisy tej pamięci i wyszukiwanie; powstają z notatek |
+| `mongodb`, `redis-streams`, `redis-index`, `redis-cache` | dane; każda z własnym hasłem z `DATA_OFFICE_DIR/secrets` |
 
 [`shared/lib/auth`](../shared/lib/auth) sprawdza pieczęcie i prawa według
 [AUTHORIZATION_CONTRACT.md](../../AUTHORIZATION_CONTRACT.md), a [`shared/lib/service`](../shared/lib/service) daje usłudze

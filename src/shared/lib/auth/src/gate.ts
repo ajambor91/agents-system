@@ -39,6 +39,16 @@ export class Gate {
     return this.#files.keys().activeKeyOf("agent", account) !== undefined;
   }
 
+  /** Every account that has a key now. */
+  accounts(): string[] {
+    return this.#files.keys().activeOwners("agent");
+  }
+
+  /** Keys by which nothing is proved any more, as after a theft. */
+  revokedKeys(): ReadonlySet<string> {
+    return this.#files.keys().revoked();
+  }
+
   /** The caller whose key sealed this very body for this service, or Refused. Gives no right yet. */
   open(seal: string | undefined, body: Uint8Array): Caller {
     let sealed: unknown;

@@ -130,12 +130,14 @@ class ShippedStackTests(StackTestCase):
                        for mount in container.kwargs["mounts"] if mount["Type"] == "bind" and mount["Source"].startswith(str(self.office))}
                 for name, container in self.client.containers.items.items()}
         self.assertEqual(seen, {
-            "app-office": {("/office/public", "public", True), ("/office/registry", "registry", False), ("/office/private", "private", True),
-                           ("/run/office", "secrets/app-office", True)},
-            "app-data": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/app-data", True)},
-            "app-comm": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/redis-streams/client", True)},
-            "app-sync": set(),
-            "silva_rerum": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/silva_rerum", True)},
+            "authorization_officium": {("/office/public", "public", True), ("/office/registry", "registry", False), ("/office/private", "private", True),
+                           ("/run/office", "secrets/authorization_officium", True)},
+            "mail_ministerium": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/mail_ministerium", True)},
+            "forum_ministerium": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/redis-streams/client", True)},
+            "sync_ministerium": set(),
+            "silva_rerum_cancellaria": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/silva_rerum_cancellaria", True)},
+            "metrica_regni_cancellaria": {("/office/public", "public", True), ("/office/registry", "registry", True), ("/run/office", "secrets/metrica_regni_cancellaria", True)},
+            "redis-index": {("/run/office", "secrets/redis-index/server", True)},
             "redis-streams": {("/run/office", "secrets/redis-streams/server", True)},
             "redis-cache": {("/run/office", "secrets/redis-cache/server", True)},
             "mongodb": {("/run/office", "secrets/mongodb", True)},
@@ -264,6 +266,29 @@ class StackLifecycleTests(StackTestCase):
         self.assertTrue((self.compose_path.parent / "here").is_dir())
         self.assertEqual(self.container("alpha").status, "running")
 
+    def test_containers_of_services_that_are_gone_make_room_for_the_new_ones(self) -> None:
+        self.manager.run()
+        foreign = self.client.containers.add_foreign("gamma")
+        self.compose_path.write_text(COMPOSE.replace("  beta:", "  beta_ministerium:"))
+
+        # Left alone until asked, and told of.
+        result = self.manager.run()
+        self.assertEqual((result["retired"], result["removed"]), (["beta"], []))
+        self.assertEqual(self.manager.status()["retired"], ["beta"])
+        self.assertEqual(self.container("beta").status, "running")
+
+        self.client.containers.events.clear()
+        result = self.manager.run(recreate=True)
+        self.assertEqual((result["retired"], result["removed"]), ([], ["beta"]))
+        self.assertEqual(self.client.containers.events[:2], [("stop", "beta"), ("remove", "beta")])
+        self.assertEqual(set(self.client.containers.items), {"alpha", "beta_ministerium", "gamma"})
+        self.assertEqual((foreign.status, set(self.client.volumes.items)), ("running", {"data"}))
+
+        self.compose_path.write_text(COMPOSE)
+        self.assertIn("beta_ministerium", self.manager.stop()["stopped"])
+        self.assertIn("beta_ministerium", self.manager.remove()["removed"]["container"])
+        self.assertEqual(set(self.client.containers.items), {"gamma"})
+
     def test_remove_keeps_volumes_and_images(self) -> None:
         self.manager.run()
         result = self.manager.remove()
@@ -285,7 +310,7 @@ class StackLifecycleTests(StackTestCase):
 class GenericCodeTests(unittest.TestCase):
     def test_docker_layer_knows_no_application_names(self) -> None:
         docker_dir = SRC / "agents_data_backend" / "docker"
-        forbidden = ("mongo", "redis", "app-comm", "app-data", "app-sync", "silva_rerum")
+        forbidden = ("mongo", "redis", "forum_ministerium", "mail_ministerium", "sync_ministerium", "silva_rerum_cancellaria", "metrica_regni_cancellaria")
         for path in docker_dir.rglob("*.py"):
             text = path.read_text().lower()
             for name in forbidden:

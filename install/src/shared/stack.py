@@ -16,8 +16,9 @@ DATABASE = "mongodb"
 # Always there. Every agent that has written a note has one more.
 DATABASES = ("office", "appdb")
 MEMORY_PREFIX = "agent_"
-# The only containers that write to the database and to the data office's files.
-WRITERS = ("app-office", "app-data", "silva_rerum")
+# The only containers that write to the database and to the data office's files. Until they are recreated
+# after an update, those of 0.1.0 still run under their old names.
+WRITERS = ("authorization_officium", "mail_ministerium", "silva_rerum_cancellaria", "app-office", "app-data")
 HEALTHY_SECONDS = 120.0
 
 # The password stays inside the container and out of its list of processes.

@@ -41,7 +41,7 @@ class DataOfficeCase(unittest.TestCase):
 
 
 class ServedOfficeCase(DataOfficeCase):
-    SERVICES = ("app-office",)
+    SERVICES = ("authorization_officium",)
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -61,7 +61,7 @@ class ServedOfficeCase(DataOfficeCase):
 
     def _serve(self, name: str) -> subprocess.Popen[str]:
         process = subprocess.Popen(
-            ["node", "--no-warnings", "--conditions=development", str(SRC / name / "tests" / "serve.ts"), str(self.directory)],
+            ["node", "--no-warnings", "--conditions=development", str(SRC / name / "tests" / "serve.ts"), str(self.directory), *self.SERVICES],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         self.addCleanup(process.wait, 10)
         self.addCleanup(process.stdout.close)

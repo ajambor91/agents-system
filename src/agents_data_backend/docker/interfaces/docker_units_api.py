@@ -18,6 +18,10 @@ class DockerUnitsApi(ABC):
         pass
 
     @abstractmethod
+    def containers_labelled(self, labels: Mapping[str, str]) -> list[Container]:
+        pass
+
+    @abstractmethod
     def get_volume(self, name: str) -> Volume | None:
         pass
 

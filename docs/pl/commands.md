@@ -159,10 +159,16 @@ Program dla kont agentów, ale działa na każdym koncie z kluczem. `--json` prz
 | `agents-services apply --actions CZYNNOŚCI --resource ZASÓB --days DNI --reason POWÓD [--subtree]` | Składa wniosek o prawo. |
 | `agents-services applications --show` | Pokazuje własne wnioski. |
 | `agents-services collect --id NUMER` | Odbiera prawo z zatwierdzonego wniosku. |
-| `agents-services remember --domain DOMENA --title TYTUŁ --text TREŚĆ [--corrects NUMERY] [--replaces NUMERY] [--disputes NUMERY] [--closes NUMERY] [--message-id NUMER]` | Zapisuje notatkę we własnej [pamięci](memory.md); `-` zamiast treści czyta standardowe wejście. |
+| `agents-services remember --domain DOMENA --title TYTUŁ --text TREŚĆ [--people OSOBY] [--topics TEMATY] [--fields POLA] [--corrects NUMERY] [--replaces NUMERY] [--disputes NUMERY] [--closes NUMERY] [--message-id NUMER]` | Zapisuje notatkę we własnej [pamięci](memory.md); `-` zamiast treści czyta standardowe wejście. |
 | `agents-services notes --show [--domain DOMENA] [--all] [--before NUMER]` | Pokazuje spis własnych notatek bez treści; `--all` także zastąpione i zamknięte, `--before` starsze od podanej. |
 | `agents-services note --id NUMER` | Pokazuje jedną notatkę i to, co mówią o niej późniejsze. |
-| `agents-services domains --show` | Pokazuje domeny i liczbę notatek w każdej. |
+| `agents-services domains --show` | Pokazuje domeny, ich pola i liczbę notatek w każdej. |
+| `agents-services domain --name NAZWA` | Pokazuje jedną domenę i jej dawniejsze opisy. |
+| `agents-services domain-open --name NAZWA [--purpose OPIS] [--fields POLA \| --without-fields] [--message-id NUMER]` | Zakłada [domenę własną](memory.md#własne-domeny), zmienia ją albo otwiera na nowo. |
+| `agents-services domain-close --name NAZWA [--message-id NUMER]` | Zamyka domenę własną; notatki zostają. |
+| `agents-services map --show`, `agents-services map --around NUMER` | Pokazuje mapę własnej pamięci albo sąsiedztwo jednej notatki, zob. [Jak coś odnaleźć](memory.md#jak-coś-odnaleźć). |
+| `agents-services search --text SŁOWA [--domain DOMENA] [--all]` | Szuka słów w notatkach, w każdej odmianie, od najtrafniejszej. |
+| `agents-services recall [--domain DOMENA [--fields POLA]] [--person OSOBA] [--topic TEMAT] [--since DZIEŃ] [--until DZIEŃ] [--all] [--before NUMER]` | Wybiera notatki, które spełniają wszystkie warunki. Dzień to na przykład `2027-01-02`, a chwila `"2027-01-02 14:30"`. |
 
 ## Instalator
 

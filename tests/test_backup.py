@@ -21,7 +21,7 @@ class FakeDocker:
     """Containers with a state; the databases are texts that `exec` reads and replaces."""
 
     def __init__(self) -> None:
-        self.states = dict.fromkeys(("app-office", "app-data", "app-comm", "silva_rerum", "mongodb"), "running")
+        self.states = dict.fromkeys(("authorization_officium", "mail_ministerium", "forum_ministerium", "silva_rerum_cancellaria", "mongodb"), "running")
         self.databases = {"office": b"rights", "appdb": b"letters", "agent_mimir": b"notes"}
         self.calls: list[str] = []
         self.failures: list[str] = []
@@ -42,7 +42,7 @@ class FakeDocker:
         elif action == "inspect":
             answer = b"healthy\n" if self.states[arguments[-1]] == "running" else b"exited\n"
         elif action == "mongodump":
-            assert "running" not in {self.states[name] for name in ("app-office", "app-data", "silva_rerum")}, "somebody may write during the backup"
+            assert "running" not in {self.states[name] for name in ("authorization_officium", "mail_ministerium", "silva_rerum_cancellaria")}, "somebody may write during the backup"
             stdout.write(self.databases.get(arguments[-1], b""))
         elif action == "PREFIX":
             answer = "\n".join(name for name in self.databases if name.startswith("agent_")).encode()
@@ -97,9 +97,9 @@ class BackupTests(BackupCase):
         services = [call[1] for call in self.calls if call[0] == "systemctl" and call[1] in ("stop", "start")]
         self.assertEqual(services, ["stop"] * 5 + ["start"] * 5)
         changes = [call for call in self.docker.calls if call.split()[0] in ("stop", "start", "mongorestore")]
-        self.assertEqual(changes, ["stop app-comm", "stop app-data", "stop app-office", "stop mongodb", "stop silva_rerum", "start mongodb",
-                                   "mongorestore office", "mongorestore appdb", "mongorestore agent_mimir",
-                                   "start app-comm", "start app-data", "start app-office", "start silva_rerum"])
+        services = ["authorization_officium", "forum_ministerium", "mail_ministerium", "silva_rerum_cancellaria"]
+        self.assertEqual(changes, [f"stop {name}" for name in sorted([*services, "mongodb"])] + ["start mongodb"]
+                         + [f"mongorestore {name}" for name in ("office", "appdb", "agent_mimir")] + [f"start {name}" for name in services])
 
     def test_a_backup_from_before_the_first_note_leaves_no_notes(self) -> None:
         del self.docker.databases["agent_mimir"]
@@ -109,10 +109,28 @@ class BackupTests(BackupCase):
         self.restore(backup)
         self.assertEqual(self.docker.databases, {"office": b"rights", "appdb": b"letters"})
 
+    def test_an_older_office_gets_what_the_services_of_today_need(self) -> None:
+        needed = self.forget_services()
+        backup = self.backup()["backup"]
+        self.init_data_office()
+        self.restore(backup)
+        secrets = self.data_office / "secrets"
+        self.assertEqual({name for name in needed if not (secrets / name).is_file()}, set())
+        password = (secrets / "mongodb/office.password").read_text().strip()
+        self.assertIn(f":{password}@", (secrets / "authorization_officium/mongo.url").read_text())
+
+    def test_containers_still_under_their_old_names_do_not_write_during_the_backup(self) -> None:
+        for old, new in (("app-office", "authorization_officium"), ("app-data", "mail_ministerium")):
+            self.docker.states[old] = self.docker.states.pop(new)
+        self.docker.states.update(dict.fromkeys(("authorization_officium", "mail_ministerium"), "exited"))
+        self.backup()
+        self.assertIn("pause app-office", self.docker.calls)
+        self.assertIn("pause app-data", self.docker.calls)
+
     def test_a_container_that_was_stopped_stays_stopped(self) -> None:
-        self.docker.states["app-comm"] = "exited"
+        self.docker.states["forum_ministerium"] = "exited"
         self.restore(self.backup()["backup"])
-        self.assertEqual(self.docker.states["app-comm"], "exited")
+        self.assertEqual(self.docker.states["forum_ministerium"], "exited")
 
     def test_the_backup_is_closed_to_others_and_complete_or_absent(self) -> None:
         directory = Path(self.backup()["backup"])

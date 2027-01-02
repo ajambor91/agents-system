@@ -11,8 +11,10 @@ from lib.service_client import ServiceError, explain, mail_requests, office_requ
 
 from .announcement_commands import AnnouncementCommands
 from .command_error import CommandError
+from .domain_commands import DomainCommands
 from .forum_commands import ForumCommands
 from .memory_commands import MemoryCommands
+from .metrica_commands import MetricaCommands
 from .signing_service import SigningService
 from .waiting_command import WaitingCommand
 
@@ -29,7 +31,7 @@ class AppService:
             "rights": self._rights, "applications": self._applications, "apply": self._apply, "collect": self._collect,
             "send": self._send, "inbox": self._inbox, "sent": self._sent, "read": self._read, "letter-seen": self._letter_seen,
             **AnnouncementCommands(signing).commands, **ForumCommands(signing).commands, **WaitingCommand(signing).commands,
-            **MemoryCommands(signing).commands,
+            **MemoryCommands(signing).commands, **DomainCommands(signing).commands, **MetricaCommands(signing).commands,
         }
 
     def exec(self, account: str | None, method_name: str, flags: Mapping[str, Any] | None = None) -> dict[str, Any]:

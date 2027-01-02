@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from .installer import Installer
 from .models import InstallConfiguration
 from .parent import InstallerParent
 from .shared.lifecycle import active_installation, require_root
+from .shared.offices import complete_offices
 from .shared.stack import DATABASE, Stack
 from .shared.stored_backup import OFFICE_FILES, StoredBackup, database_file, unpack
 
@@ -58,6 +60,7 @@ class Restore(InstallerParent):
         self.stack.stop(self.stack.running())
         for office, name in zip(office_directories(values, self.installer.system_root), OFFICE_FILES):
             unpack(backup.part(name), office)
+        complete_offices(configuration.install_dir, values, self.installer._run, sys.executable, root=self.installer.system_root)
         # At its start the database takes the passwords from the restored files.
         self.stack.start({DATABASE})
         # An agent that wrote its first note after the backup had no memory then.

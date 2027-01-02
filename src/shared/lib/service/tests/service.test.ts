@@ -31,7 +31,7 @@ const operations: Operations = {
 before(async () => {
   office.writeGrant("mimir", { actions: ["read", "append"] });
   console.warn = console.error = () => undefined;
-  const app = createService({ gate: new Gate("app-comm", office.files, office.clock), schema: SCHEMA, operations, health: () => ({ redis: true }) });
+  const app = createService({ gate: new Gate("forum_ministerium", office.files, office.clock), schema: SCHEMA, operations, health: () => ({ redis: true }) });
   await new Promise<void>((resolve) => void (server = app.listen(0, "127.0.0.1", resolve)));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -40,7 +40,7 @@ beforeEach(() => void (done = []));
 
 async function send(action: string, resource: string, query: string, variables: object = {}, account = "mimir", sent?: string) {
   const body = JSON.stringify({ query, variables });
-  const headers = { "x-agents-seal": office.request(account, "app-comm", action, resource, body) };
+  const headers = { "x-agents-seal": office.request(account, "forum_ministerium", action, resource, body) };
   const response = await fetch(`${url}/graphql`, { method: "POST", headers, body: sent ?? body });
   const content = await response.json() as any;
   return { status: response.status, data: content.data, code: content.errors?.[0]?.extensions.code, message: content.errors?.[0]?.message };
@@ -66,7 +66,7 @@ test("the resource comes from the arguments, whatever the seal says", async () =
 
 test("a packed body is refused before anybody unpacks it", async () => {
   const body = JSON.stringify({ query: NOTE, variables: { room: "sejm", text: "x" } });
-  const headers = { "x-agents-seal": office.request("mimir", "app-comm", "append", "data/room/sejm", body), "content-encoding": "gzip" };
+  const headers = { "x-agents-seal": office.request("mimir", "forum_ministerium", "append", "data/room/sejm", body), "content-encoding": "gzip" };
   for (const packed of [gzipSync(body), Buffer.concat([gzipSync(body), Buffer.alloc(200_000, "x")])]) {
     const response = await fetch(`${url}/graphql`, { method: "POST", headers, body: packed, signal: AbortSignal.timeout(2000) });
     assert.deepEqual([response.status, (await response.json() as any).errors[0].extensions.code], [415, "BAD_REQUEST"]);
@@ -111,12 +111,12 @@ test("too large a body is refused without a word about it", async () => {
 });
 
 test("a field without an operation, or an operation without a field, keeps the service down", () => {
-  const gate = new Gate("app-comm", office.files, office.clock);
+  const gate = new Gate("forum_ministerium", office.files, office.clock);
   const { note, ...missing } = operations;
   assert.throws(() => createService({ gate, schema: SCHEMA, operations: missing, health: () => ({}) }), ConfigurationInvalid);
   assert.throws(() => createService({ gate, schema: SCHEMA, operations: { ...operations, other: note! }, health: () => ({}) }), ConfigurationInvalid);
 });
 
 test("health says whether the barrier is on", async () => {
-  assert.deepEqual(await (await fetch(`${url}/health`)).json(), { status: "ok", service: "app-comm", hardBarrier: false, redis: true });
+  assert.deepEqual(await (await fetch(`${url}/health`)).json(), { status: "ok", service: "forum_ministerium", hardBarrier: false, redis: true });
 });

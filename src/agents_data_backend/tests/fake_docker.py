@@ -63,6 +63,10 @@ class FakeContainers:
             raise NotFound(name)
         return self.items[name]
 
+    def list(self, all=False, filters=None):
+        wanted = dict(word.split("=", 1) for word in (filters or {}).get("label", []))
+        return [item for item in self.items.values() if (all or item.status == "running") and wanted.items() <= item.labels.items()]
+
     def create(self, **kwargs):
         name = kwargs["name"]
         if name in self.items:

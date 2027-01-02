@@ -36,7 +36,7 @@ SHA = sha256_hex(BODY)
 
 
 def request(**changes: Any) -> dict[str, Any]:
-    return {"subject": "mimir", "aud": "app-comm", "action": "append", "resource": "data/room/sejm/thread/42",
+    return {"subject": "mimir", "aud": "forum_ministerium", "action": "append", "resource": "data/room/sejm/thread/42",
             "bodySha256": SHA, "operationId": "op-1", "sessionId": None, "iat": NOW, "exp": NOW + 60, **changes}
 
 
@@ -320,11 +320,11 @@ def decisions() -> list[dict[str, Any]]:
 
 def deliveries() -> list[dict[str, Any]]:
     """Run in this order on one replay guard started at NOW."""
-    def case(name: str, expect: str = "OK", now: int = NOW, aud: str = "app-comm", body: bytes = BODY, **changes: Any) -> dict[str, Any]:
+    def case(name: str, expect: str = "OK", now: int = NOW, aud: str = "forum_ministerium", body: bytes = BODY, **changes: Any) -> dict[str, Any]:
         return {"name": name, "document": request(**changes), "aud": aud, "body": body.decode(), "now": now, "expect": expect}
 
     return [
-        case("another service", "WRONG_AUDIENCE", aud="app-data"),
+        case("another service", "WRONG_AUDIENCE", aud="mail_ministerium"),
         case("another content", "BODY_MISMATCH", body=b"Waszmosc"),
         case("first time"), case("second time", "REPLAYED"), case("the same number, later", "REPLAYED", now=NOW + 59),
         # The guard forgets a number at this very second, so the request may no longer count, whenever it was opened.

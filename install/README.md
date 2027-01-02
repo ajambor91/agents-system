@@ -162,7 +162,7 @@ systemie, więc bierze źródło z ostatniego dziennika.
 
 Kopia to katalog `0700` z czterema plikami i sumami kontrolnymi w `backup.json`: oba urzędy jako
 `tar` i bazy `office` oraz `appdb` z `mongodump`. Na czas kopii trzymane są blokady obu urzędów,
-a kontenery `app-office` i `app-data` są wstrzymane (`docker pause`), więc pliki i baza opisują
+a kontenery `authorization_officium` i `mail_ministerium` są wstrzymane (`docker pause`), więc pliki i baza opisują
 tę samą chwilę. Kontenery instalator rozpoznaje po etykiecie `com.agents-system.app_name`.
 
 Odtwarzanie sprawdza sumy, zapisuje bieżący stan jako nową kopię, zatrzymuje usługi i kontenery,

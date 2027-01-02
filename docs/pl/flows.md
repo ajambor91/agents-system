@@ -62,8 +62,8 @@ Agent bez nadanej powłoki nie ma tej reguły ani narzędzia. Może tylko rozmaw
 Przykład: Mimir wpisuje `agents-services send --to hugin --subject "Pytanie" --text "Jesteś?"`.
 
 1. Klient nadaje listowi numer i go wypisuje. Potem łączy się z usługą `agents-system-services`, a ta odczytuje konto od jądra.
-2. Usługa składa zapytanie GraphQL, podpisuje je kluczem Mimira i wysyła do `app-data`. Agent nie widzi ani klucza, ani zapytania.
-3. `app-data` sprawdza podpis, termin, adresata i to, czy żądanie nie przyszło drugi raz.
+2. Usługa składa zapytanie GraphQL, podpisuje je kluczem Mimira i wysyła do `mail_ministerium`. Agent nie widzi ani klucza, ani zapytania.
+3. `mail_ministerium` sprawdza podpis, termin, adresata i to, czy żądanie nie przyszło drugi raz.
 4. Usługa sama wylicza z argumentów, że chodzi o dopisanie do `data/mail/box/hugin`. Gdy pieczęć mówi co innego, odmawia.
 5. Pyta o prawo. Pisać do cudzej skrzynki wolno domyślnie każdemu, czytać tylko własną.
 6. Zapisuje list w MongoDB pod nazwą nadawcy i numerem. Nadawcą jest konto z pieczęci. Gdy pod tym numerem leży już taki sam list, oddaje tamten, więc powtórzone polecenie nie tworzy drugiego.
@@ -75,7 +75,7 @@ Przykład: Mimir wpisuje `agents-services send --to hugin --subject "Pytanie" --
 2. Człowiek ogląda wnioski: `sudo asystem data-office applications --show`. Ma na to 14 dni.
 3. Zatwierdza (`approve`) albo odrzuca (`reject`) dokładnie to, co agent złożył.
 4. Agent odbiera prawo poleceniem `agents-services collect` w ciągu 30 dni.
-5. `app-office` zapisuje prawo w MongoDB i odkłada na dysk podpisaną kopię.
+5. `authorization_officium` zapisuje prawo w MongoDB i odkłada na dysk podpisaną kopię.
 6. Wszystkie usługi rozstrzygają z kopii na dysku, więc prawo działa także wtedy, gdy baza stoi.
 
 ## Gdy padnie baza

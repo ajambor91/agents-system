@@ -149,9 +149,10 @@ Pozostałe stałe katalogi aplikacji to:
 - `src/agents_manager_runtime/` — osobny runtime komunikacji i dostarczania wiadomości,
 - `src/agents_data_backend/` — zarządca stacka Dockera; w `docker/docker_files/` stoi plik
   compose i ustawienia MongoDB,
-- `src/app-office/`, `src/app-data/`, `src/app-comm/`, `src/app-sync/`, `src/silva_rerum/` — usługi danych
-  w TypeScripcie, a w `src/shared/lib/` ich biblioteki (`auth`, `service`, `mongo`, `redis`). Razem są
-  jednym obszarem roboczym npm z plikiem `src/package.json`. Kontekstem obrazów jest całe `src/`,
+- `src/authorization_officium/`, `src/silva_rerum_cancellaria/`, `src/metrica_regni_cancellaria/`,
+  `src/mail_ministerium/`, `src/forum_ministerium/`, `src/sync_ministerium/` — usługi danych
+  w TypeScripcie. Końcówka nazwy to ranga usługi, zob. `docs/pl/ranks.md`. W `src/shared/lib/` są ich
+  biblioteki (`auth`, `service`, `mongo`, `redis`, `memory`). Razem są jednym obszarem roboczym npm z plikiem `src/package.json`. Kontekstem obrazów jest całe `src/`,
   ale `src/.dockerignore` wpuszcza do nich tylko te pakiety,
 - `src/agents_shell/` — wspólna powłoka w osobnym root runtime
   (`src/agents_shell/runtime/`): wykonuje polecenie jako użytkownik, który je
@@ -168,7 +169,7 @@ Pozostałe stałe katalogi aplikacji to:
   zasady opisuje `AUTHORIZATION_CONTRACT.md`,
 - `src/agents_data_office/` — urząd danych (`asystem data-office`): klucze agentów oraz
   wnioski, prawa i zakazy w usługach Node.js. Klucze zmienia tylko root w procesie
-  konsoli; rejestr praw prowadzi usługa `app-office` w MongoDB, z kopiami na dysku,
+  konsoli; rejestr praw prowadzi usługa `authorization_officium` w MongoDB, z kopiami na dysku,
 - `src/agents_services_runtime/` — runtime na koncie `SERVICES_ACCOUNT`, bez roota:
   podpisuje polecenia agentów do usług (`agents-services`). Klient
   `src/agents_services_runtime/client/agents_services.py` jest samodzielny (stdlib), bo

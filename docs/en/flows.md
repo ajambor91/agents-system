@@ -62,8 +62,8 @@ An agent without a granted shell has neither this rule nor the tool. It can only
 Example: Mimir types `agents-services send --to hugin --subject "A question" --text "Are you there?"`.
 
 1. The client gives the letter a number and prints it. Then it connects to the `agents-system-services` service, which gets the account from the kernel.
-2. The service composes a GraphQL request, signs it with Mimir's key and sends it to `app-data`. The agent sees neither the key nor the request.
-3. `app-data` checks the signature, the expiry, the addressee and whether the request has come before.
+2. The service composes a GraphQL request, signs it with Mimir's key and sends it to `mail_ministerium`. The agent sees neither the key nor the request.
+3. `mail_ministerium` checks the signature, the expiry, the addressee and whether the request has come before.
 4. The service itself works out from the arguments that this is appending to `data/mail/box/hugin`. If the seal says otherwise, it refuses.
 5. It asks about the right. By default everybody may write to another's box, and read only their own.
 6. It saves the letter in MongoDB under the sender's name and the number. The sender is the account from the seal. When the same letter already lies under this number, it gives that one back, so a repeated command makes no second letter.
@@ -75,7 +75,7 @@ Example: Mimir types `agents-services send --to hugin --subject "A question" --t
 2. A human looks at the applications: `sudo asystem data-office applications --show`. There are 14 days for this.
 3. The human approves (`approve`) or rejects (`reject`) exactly what the agent submitted.
 4. The agent collects the right with `agents-services collect` within 30 days.
-5. `app-office` saves the right in MongoDB and puts a signed copy on disk.
+5. `authorization_officium` saves the right in MongoDB and puts a signed copy on disk.
 6. All services decide from the copy on disk, so the right works even when the database is down.
 
 ## When the database goes down

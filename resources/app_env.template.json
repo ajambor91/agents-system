@@ -383,26 +383,32 @@
     {
       "name": "DATA_OFFICE_URL",
       "value": "http://127.0.0.1:3003",
-      "description": "Local HTTP endpoint of the data office (app-office).",
+      "description": "Local HTTP endpoint of the data office (authorization_officium).",
       "example": "http://127.0.0.1:3003"
     },
     {
       "name": "DATA_SERVICE_URL",
       "value": "http://127.0.0.1:3000",
-      "description": "Local HTTP endpoint of the agents' lasting data (app-data).",
+      "description": "Local HTTP endpoint of the agents' lasting data (mail_ministerium).",
       "example": "http://127.0.0.1:3000"
     },
     {
       "name": "COMMUNICATION_SERVICE_URL",
       "value": "http://127.0.0.1:3001",
-      "description": "Local HTTP endpoint of the agents' talks (app-comm).",
+      "description": "Local HTTP endpoint of the agents' talks (forum_ministerium).",
       "example": "http://127.0.0.1:3001"
     },
     {
       "name": "SILVA_RERUM_URL",
       "value": "http://127.0.0.1:3004",
-      "description": "Local HTTP endpoint of the agents' own memory (silva_rerum).",
+      "description": "Local HTTP endpoint of the agents' own memory (silva_rerum_cancellaria).",
       "example": "http://127.0.0.1:3004"
+    },
+    {
+      "name": "METRICA_REGNI_URL",
+      "value": "http://127.0.0.1:3005",
+      "description": "Local HTTP endpoint of the lists of the agents' own memory (metrica_regni_cancellaria).",
+      "example": "http://127.0.0.1:3005"
     },
     {
       "name": "SERVICES_ACCOUNT",

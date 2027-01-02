@@ -74,6 +74,7 @@ class Configuration(ConfigurationAbstract):
     DATA_SERVICE_URL: ClassVar[str]
     COMMUNICATION_SERVICE_URL: ClassVar[str]
     SILVA_RERUM_URL: ClassVar[str]
+    METRICA_REGNI_URL: ClassVar[str]
     SERVICES_ACCOUNT: ClassVar[str]
     SYSTEM_SERVICES_RUNTIME_DIR: ClassVar[str]
     SYSTEM_SERVICES_RUNTIME_SOCKET: ClassVar[str]
@@ -153,6 +154,7 @@ class Configuration(ConfigurationAbstract):
             'DATA_SERVICE_URL': str,
             'COMMUNICATION_SERVICE_URL': str,
             'SILVA_RERUM_URL': str,
+            'METRICA_REGNI_URL': str,
             'SERVICES_ACCOUNT': str,
             'SYSTEM_SERVICES_RUNTIME_DIR': str,
             'SYSTEM_SERVICES_RUNTIME_SOCKET': str,

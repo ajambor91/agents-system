@@ -13,7 +13,7 @@ An old office had its own range of matters, its own seal and its own books, and 
 | the IPC office and the data office | two chanceries, each with its own seal |
 | `agents-system-services` | the keeper of the seals: holds the agents' keys and seals only on behalf of whoever stands before it |
 | the guard in every service | the clerk who checks a letter before acting on it |
-| `app-office` and its register | the chancery's books |
+| `authorization_officium` and its register | the chancery's books |
 | a human with root access | the one who grants |
 
 ## What we took and how
@@ -48,7 +48,7 @@ An old office had its own range of matters, its own seal and its own books, and 
 
 **Here.** An agent applies and gives a reason, a human decides, the right goes into the register and a signed copy onto the disk. The services use the copy.
 
-**The difference.** Only some of the documents leaving the chancery were registered in its books, the Metryka [2]. Here every right is recorded, and every right has an expiry date.
+**The difference.** Only some of the documents leaving the chancery were registered in its books, the Metryka [2]. Here every right is recorded, and every right has an expiry date. The name of the Metryka belongs here to something else: the service of the [lists of the memory](ranks.md).
 
 ## Loose resemblances
 

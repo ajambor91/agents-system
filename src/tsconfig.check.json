@@ -11,8 +11,9 @@
       "shared-auth": ["./shared/lib/auth/src/index.ts"],
       "shared-service": ["./shared/lib/service/src/index.ts"],
       "shared-mongo": ["./shared/lib/mongo/src/index.ts"],
-      "shared-redis": ["./shared/lib/redis/src/index.ts"]
+      "shared-redis": ["./shared/lib/redis/src/index.ts"],
+      "shared-memory": ["./shared/lib/memory/src/index.ts"]
     }
   },
-  "include": ["shared/lib/*/src/**/*", "app-*/src/**/*", "silva_rerum/src/**/*", "shared/lib/*/tests/**/*", "app-*/tests/**/*", "silva_rerum/tests/**/*"]
+  "include": ["shared/lib/*/src/**/*", "*_officium/src/**/*", "*_cancellaria/src/**/*", "*_ministerium/src/**/*", "shared/lib/*/tests/**/*", "*_officium/tests/**/*", "*_cancellaria/tests/**/*", "*_ministerium/tests/**/*"]
 }

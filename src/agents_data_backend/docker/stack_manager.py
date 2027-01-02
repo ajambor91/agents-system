@@ -87,6 +87,7 @@ class StackManager(StackManagerApi, Initializer):
         return {
             "compose_file": self.docker_compose_file,
             "plan": plan.to_dict(),
+            "retired": self._deploy_service.retired_containers(),
             "health": self._monitor_service.check(plan).to_dict(),
         }
 
@@ -100,6 +101,7 @@ class StackManager(StackManagerApi, Initializer):
         plan = self._compose_service.check_current_state()
         LOGGER.info("Reconciling stack: conflicts=%s drifted=%s", len(plan.conflicts), len(plan.drifted))
 
+        removed = self._deploy_service.remove_retired() if recreate else []
         created = self._deploy_service.create_missing(plan)
         plan = self._plan()
 
@@ -118,10 +120,12 @@ class StackManager(StackManagerApi, Initializer):
         return {
             "created": {kind.value: names for kind, names in created.items()},
             "recreated": recreated,
+            "removed": removed,
             "started": start["started"],
             "failed": start["failed"],
             "drifted": [unit.to_dict() for unit in plan.drifted],
             "conflicts": [unit.to_dict() for unit in plan.conflicts],
+            "retired": self._deploy_service.retired_containers(),
             "health": self._monitor_service.check(plan).to_dict(),
         }
 
@@ -129,7 +133,7 @@ class StackManager(StackManagerApi, Initializer):
         """Stop our containers in reverse dependency order."""
         self.refresh()
         plan = self._compose_service.check_current_state()
-        return {"stopped": self._deploy_service.stop_containers(plan, timeout=timeout)}
+        return {"stopped": [*self._deploy_service.stop_containers(plan, timeout=timeout), *self._deploy_service.stop_retired(timeout)]}
 
     def restart(self, services: list[str] | None = None, timeout: int | None = None,
                 health_timeout: int | None = None) -> dict[str, Any]:
@@ -145,7 +149,7 @@ class StackManager(StackManagerApi, Initializer):
         """Stop and remove our containers and networks; volumes and images are kept."""
         stopped = self.stop(timeout=timeout)["stopped"]
         plan = self._plan()
-        removed_containers = self._deploy_service.remove_containers(plan)
+        removed_containers = [*self._deploy_service.remove_containers(plan), *self._deploy_service.remove_retired(timeout)]
         plan = self._plan()
         removed_networks = self._deploy_service.remove_networks(plan)
         return {

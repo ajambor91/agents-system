@@ -10,7 +10,7 @@ from pathlib import Path
 from lib.compose_loader import ComposeLoader, ComposeData, Service, Port
 
 compose: ComposeData = ComposeLoader.loadYaml(Path("docker-compose.yml"))
-service: Service = compose.services["app-data"]
+service: Service = compose.services["mail_ministerium"]
 context = service.build.context if service.build else None
 port: Port = service.ports[0]
 print(context, port.published, port.target)

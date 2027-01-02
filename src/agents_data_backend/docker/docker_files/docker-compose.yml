@@ -8,10 +8,10 @@
 # The context of the images is src/, where the Node.js packages lie; src/.dockerignore
 # lets nothing else in.
 services:
-  app-office:
+  authorization_officium:
     build:
       context: ../../..
-      dockerfile: app-office/Dockerfile
+      dockerfile: authorization_officium/Dockerfile
     ports:
       - "127.0.0.1:3003:3003"
     environment:
@@ -20,7 +20,7 @@ services:
       - ${DATA_OFFICE_DIR}/public:/office/public:ro
       - ${DATA_OFFICE_DIR}/registry:/office/registry
       - ${DATA_OFFICE_DIR}/private:/office/private:ro
-      - ${DATA_OFFICE_DIR}/secrets/app-office:/run/office:ro
+      - ${DATA_OFFICE_DIR}/secrets/authorization_officium:/run/office:ro
     depends_on:
       mongodb:
         condition: service_healthy
@@ -33,10 +33,10 @@ services:
     networks:
       - backend-network
 
-  app-data:
+  mail_ministerium:
     build: 
       context: ../../..
-      dockerfile: app-data/Dockerfile
+      dockerfile: mail_ministerium/Dockerfile
     ports:
       - "127.0.0.1:3000:3000"
     environment:
@@ -44,7 +44,7 @@ services:
     volumes:
       - ${DATA_OFFICE_DIR}/public:/office/public:ro
       - ${DATA_OFFICE_DIR}/registry:/office/registry:ro
-      - ${DATA_OFFICE_DIR}/secrets/app-data:/run/office:ro
+      - ${DATA_OFFICE_DIR}/secrets/mail_ministerium:/run/office:ro
     depends_on:
       mongodb:
         condition: service_healthy
@@ -57,10 +57,10 @@ services:
     networks:
       - backend-network
 
-  app-comm:
+  forum_ministerium:
     build: 
       context: ../../..
-      dockerfile: app-comm/Dockerfile
+      dockerfile: forum_ministerium/Dockerfile
     ports:
       - "127.0.0.1:3001:3001"
     environment:
@@ -69,7 +69,7 @@ services:
       - ${DATA_OFFICE_DIR}/public:/office/public:ro
       - ${DATA_OFFICE_DIR}/registry:/office/registry:ro
       - ${DATA_OFFICE_DIR}/secrets/redis-streams/client:/run/office:ro
-    # Not on app-office: rights and rooms are read from the disk, so talks go on without MongoDB.
+    # Not on authorization_officium: rights and rooms are read from the disk, so talks go on without MongoDB.
     depends_on:
       redis-streams:
         condition: service_healthy
@@ -82,10 +82,10 @@ services:
     networks:
       - backend-network
 
-  app-sync:
+  sync_ministerium:
     build: 
       context: ../../..
-      dockerfile: app-sync/Dockerfile
+      dockerfile: sync_ministerium/Dockerfile
     ports:
       - "127.0.0.1:3002:3002"
     volumes:
@@ -93,23 +93,67 @@ services:
     networks:
       - backend-network
 
-  silva_rerum:
+  silva_rerum_cancellaria:
     build:
       context: ../../..
-      dockerfile: silva_rerum/Dockerfile
+      dockerfile: silva_rerum_cancellaria/Dockerfile
     ports:
       - "127.0.0.1:3004:3004"
+    # Notes are kept without metrica_regni_cancellaria too, so it is not awaited; what it missed is brought later.
     environment:
       - MONGO_URL_FILE=/run/office/mongo.url
+      - METRICA_URL=http://metrica_regni_cancellaria:3105
+      - METRICA_PASSWORD_FILE=/run/office/metrica.password
     volumes:
       - ${DATA_OFFICE_DIR}/public:/office/public:ro
       - ${DATA_OFFICE_DIR}/registry:/office/registry:ro
-      - ${DATA_OFFICE_DIR}/secrets/silva_rerum:/run/office:ro
+      - ${DATA_OFFICE_DIR}/secrets/silva_rerum_cancellaria:/run/office:ro
     depends_on:
       mongodb:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3004/health | grep -q '\"status\":\"ok\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - backend-network
+
+  # Port 3105, where silva_rerum_cancellaria brings the notes, is for the containers only.
+  metrica_regni_cancellaria:
+    build:
+      context: ../../..
+      dockerfile: metrica_regni_cancellaria/Dockerfile
+    ports:
+      - "127.0.0.1:3005:3005"
+    environment:
+      - REDIS_URL_FILE=/run/office/redis.url
+      - FEED_PASSWORD_FILE=/run/office/feed.password
+    volumes:
+      - ${DATA_OFFICE_DIR}/public:/office/public:ro
+      - ${DATA_OFFICE_DIR}/registry:/office/registry:ro
+      - ${DATA_OFFICE_DIR}/secrets/metrica_regni_cancellaria:/run/office:ro
+    depends_on:
+      redis-index:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3005/health | grep -q '\"status\":\"ok\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - backend-network
+
+  # Lists made from the notes; lost ones are made anew. A full one refuses, for a list with holes would mislead.
+  redis-index:
+    image: redis:7-alpine
+    command: ["redis-server", "/run/office/redis.conf", "--port", "6381", "--save", "", "--appendonly", "no", "--maxmemory", "500mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - ${DATA_OFFICE_DIR}/secrets/redis-index/server:/run/office:ro
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 6381 ping | grep -qE 'PONG|NOAUTH'"]
       interval: 5s
       timeout: 5s
       retries: 12

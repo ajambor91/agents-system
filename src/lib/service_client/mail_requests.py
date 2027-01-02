@@ -1,9 +1,9 @@
-"""Requests about letters (app-data)."""
+"""Requests about letters (mail_ministerium)."""
 from __future__ import annotations
 
 from .service_request import ServiceRequest
 
-SERVICE = "app-data"
+SERVICE = "mail_ministerium"
 BOX = "data/mail/box"
 SENT = "data/mail/sent"
 

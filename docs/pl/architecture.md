@@ -45,8 +45,8 @@ Połączyć się to nie to samo, co dostać zgodę. Strażnik i tak pyta o prawo
 | `src/agents_data_office` | Urząd danych: `asystem data-office`. |
 | `src/agents_services_runtime` | Runtime podpisujący i klient `agents-services`. |
 | `src/agents_data_backend` | Zarządca stacka Dockera; w środku plik compose. |
-| `src/app-office`, `src/app-data`, `src/app-comm`, `src/app-sync`, `src/silva_rerum` | [Usługi danych](#usługi-danych) w TypeScripcie, każda z własnym obrazem. |
-| `src/shared/lib` | [Ich biblioteki](../../src/shared/lib/README.md): pieczęcie i prawa, rama usługi, połączenia z MongoDB i Redisem. |
+| `src/authorization_officium`, `src/mail_ministerium`, `src/forum_ministerium`, `src/sync_ministerium`, `src/silva_rerum_cancellaria`, `src/metrica_regni_cancellaria` | [Usługi danych](#usługi-danych) w TypeScripcie, każda z własnym obrazem. |
+| `src/shared/lib` | [Ich biblioteki](../../src/shared/lib/README.md): pieczęcie i prawa, rama usługi, budowa notatki, połączenia z MongoDB i Redisem. |
 | `src/agents_data` | Dawny klient wiadomości, w trakcie przenosin; listy działają już bez niego. |
 | `src/manifests` | Modele i walidacja manifestów. |
 | `src/_runtime` | Wspólny runtime, który ładuje moduły. |
@@ -69,20 +69,24 @@ Połączyć się to nie to samo, co dostać zgodę. Strażnik i tak pyta o prawo
 
 ## Usługi danych
 
-Kontenery opisuje [docker-compose.yml](../../src/agents_data_backend/docker/docker_files/docker-compose.yml). Obrazy usług powstają z pakietów w `src/`, a [src/.dockerignore](../../src/.dockerignore) nie wpuszcza do nich niczego innego.
+Kontenery opisuje [docker-compose.yml](../../src/agents_data_backend/docker/docker_files/docker-compose.yml). Obrazy usług powstają z pakietów w `src/`, a [src/.dockerignore](../../src/.dockerignore) nie wpuszcza do nich niczego innego. Podtytuł w nazwie usługi to jej [ranga](ranks.md).
 
 | Kontener | Adres na komputerze | Praca |
 | --- | --- | --- |
-| `app-office` | `127.0.0.1:3003` | Wnioski, prawa i zakazy urzędu danych oraz spis izb. |
-| `app-data` | `127.0.0.1:3000` | Listy i ogłoszenia. |
-| `app-comm` | `127.0.0.1:3001` | [Forum](forum.md): izby, rozmowy prywatne, wątki i wpisy. |
-| `app-sync` | `127.0.0.1:3002` | Szkielet. |
-| `silva_rerum` | `127.0.0.1:3004` | [Pamięć](memory.md) własna agentów: notatki i ich podpisy. |
+| `authorization_officium` | `127.0.0.1:3003` | Wnioski, prawa i zakazy urzędu danych oraz spis izb. |
+| `mail_ministerium` | `127.0.0.1:3000` | Listy i ogłoszenia. |
+| `forum_ministerium` | `127.0.0.1:3001` | [Forum](forum.md): izby, rozmowy prywatne, wątki i wpisy. |
+| `sync_ministerium` | `127.0.0.1:3002` | Szkielet. |
+| `silva_rerum_cancellaria` | `127.0.0.1:3004` | [Pamięć](memory.md) własna agentów: notatki i ich podpisy. |
+| `metrica_regni_cancellaria` | `127.0.0.1:3005` | Spisy tej pamięci: mapa, wyszukiwanie, odnośniki. |
 | `mongodb` | brak | Dane trwałe: listy, ogłoszenia, rejestr praw, spis izb i notatki, każdego agenta w osobnej bazie. |
 | `redis-streams` | brak | Rozmowy na forum; gasną same. |
+| `redis-index` | brak | Spisy pamięci; zgubione powstają na nowo z notatek. |
 | `redis-cache` | brak | Przeznaczony na brudnopisy agentów; jeszcze nieużywany. |
 
-Bazy nie mają adresu na komputerze: sięgają do nich tylko kontenery, każdy z własnym hasłem. Oba Redisy działają bez zapisu na dysk, więc restart je opróżnia.
+Bazy nie mają adresu na komputerze: sięgają do nich tylko kontenery, każdy z własnym hasłem. Redisy działają bez zapisu na dysk, więc restart je opróżnia.
+
+Notatki przynosi Metryce sama Silva Rerum, przez port 3105, który widzą tylko kontenery. Pokazuje przy tym hasło z urzędu danych, a Metryka i tak sprawdza podpis autora pod każdą notatką.
 
 Każda usługa danych powstaje na wspólnej ramie `src/shared/lib/service`: ma jedno strzeżone wejście `POST /graphql` i jawne `/health`. Operacji bez podanej czynności i zasobu nie da się wystawić, bo usługa wtedy nie wstanie.
 
@@ -105,7 +109,7 @@ Przy zatrzymaniu usługa przestaje przyjmować żądania, kończy rozpoczęte i 
 | `/opt/agents-system` | kod | root |
 | `/etc/agents-system` | ustawienia i lista modułów | root |
 | `/etc/agents-system-ipc` | urząd IPC: reguły, klucze, prawa, zakazy | root |
-| `/etc/agents-system-data-office` | urząd danych, klucze agentów, hasła baz | root; kopie praw pisze `app-office` |
+| `/etc/agents-system-data-office` | urząd danych, klucze agentów, hasła baz | root; kopie praw pisze `authorization_officium` |
 | `/var/lib/agents-system` | dane: rejestr i definicje agentów | konto i grupa `user-system` |
 | `/var/lib/agents-system-installer` | dzienniki instalatora | root |
 | `/run/agents-system`, `-shell`, `-services` | gniazda; znikają przy wyłączeniu i wracają przy rozruchu | usługi |

@@ -141,21 +141,24 @@ class KeysTests(DataOfficeCase):
         read = lambda name: (secrets / name).read_text(encoding="ascii").strip()
         self.assertEqual(secrets.stat().st_mode & 0o777, 0o700)
         self.assertEqual({path.stat().st_mode & 0o777 for path in secrets.rglob("*") if path.is_file()}, {0o444})
-        for user, url in (("office", "app-office/mongo.url"), ("data", "app-data/mongo.url"), ("silva_rerum", "silva_rerum/mongo.url")):
+        for user, url in (("office", "authorization_officium/mongo.url"), ("data", "mail_ministerium/mongo.url"), ("silva_rerum", "silva_rerum_cancellaria/mongo.url")):
             self.assertIn(f"://{user}:{read(f'mongodb/{user}.password')}@mongodb:27017/", read(url))
         self.assertEqual(read("redis-streams/client/redis.url"), f"redis://:{read('redis-streams/server/redis.conf').split()[1]}@redis-streams:6380")
+        self.assertEqual(read("metrica_regni_cancellaria/redis.url"), f"redis://:{read('redis-index/server/redis.conf').split()[1]}@redis-index:6381")
+        # The one between two services is the same at both ends; no other file is like another.
+        self.assertEqual(read("silva_rerum_cancellaria/metrica.password"), read("metrica_regni_cancellaria/feed.password"))
         before = {path: path.read_bytes() for path in secrets.rglob("*") if path.is_file()}
-        self.assertEqual(len(set(before.values())), len(before))
+        self.assertEqual(len(set(before.values())), len(before) - 1)
         self.assertEqual(self.keys.init()["created"], [])
         self.assertEqual(before, {path: path.read_bytes() for path in before})
         # Half of a pair is worth nothing: both ends get a new password, the others keep theirs.
-        (secrets / "app-data/mongo.url").unlink()
+        (secrets / "mail_ministerium/mongo.url").unlink()
         self.assertEqual(self.keys.init()["created"], ["passwords"])
-        self.assertIn(read("mongodb/data.password"), read("app-data/mongo.url"))
-        self.assertEqual({path.relative_to(secrets).as_posix() for path in before if path.read_bytes() != before[path]}, {"mongodb/data.password", "app-data/mongo.url"})
+        self.assertIn(read("mongodb/data.password"), read("mail_ministerium/mongo.url"))
+        self.assertEqual({path.relative_to(secrets).as_posix() for path in before if path.read_bytes() != before[path]}, {"mongodb/data.password", "mail_ministerium/mongo.url"})
 
     def test_no_service_no_decision(self) -> None:
-        commands = self.commands(ServiceClient({"app-office": "http://127.0.0.1:1"}))
+        commands = self.commands(ServiceClient({"authorization_officium": "http://127.0.0.1:1"}))
         answer = commands.exec("revoke", {"id": "g-1"})
         self.assertEqual((answer["status"], answer["code"]), (False, "SERVICE_UNAVAILABLE"))
         self.assertTrue(commands.exec("list", {"show": True})["status"])

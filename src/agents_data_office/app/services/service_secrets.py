@@ -1,4 +1,4 @@
-"""Passwords between the services and their databases; nobody types them and nothing prints them."""
+"""Passwords between the services, and between them and their databases; nobody types them and nothing prints them."""
 from __future__ import annotations
 
 import secrets
@@ -22,10 +22,12 @@ class ServiceSecrets:
         self._directory.mkdir(mode=0o700, exist_ok=True)
         self._directory.chmod(0o700)
         created = [self._mongo_user(user, service, database) for user, service, database in
-                   (("root", None, "admin"), ("office", "app-office", "office"), ("data", "app-data", "appdb"),
+                   (("root", None, "admin"), ("office", "authorization_officium", "office"), ("data", "mail_ministerium", "appdb"),
                     # Its databases are the agents', one for each; this one it only logs in to.
-                    ("silva_rerum", "silva_rerum", "admin"))]
-        created += [self._redis(service, port) for service, port in (("redis-streams", 6380), ("redis-cache", 6379))]
+                    ("silva_rerum", "silva_rerum_cancellaria", "admin"))]
+        created += [self._redis(server, port, client) for server, port, client in
+                    (("redis-streams", 6380, "redis-streams/client"), ("redis-cache", 6379, "redis-cache/client"), ("redis-index", 6381, "metrica_regni_cancellaria"))]
+        created.append(self._shared("silva_rerum_cancellaria/metrica.password", "metrica_regni_cancellaria/feed.password"))
         return any(created)
 
     def _mongo_user(self, user: str, service: str | None, database: str) -> bool:
@@ -35,10 +37,15 @@ class ServiceSecrets:
             files[f"{service}/mongo.url"] = f"mongodb://{user}:{password}@mongodb:27017/{database}?authSource=admin"
         return self._write_together(files)
 
-    def _redis(self, service: str, port: int) -> bool:
+    def _redis(self, server: str, port: int, client: str) -> bool:
         password = secrets.token_urlsafe(32)
-        return self._write_together({f"{service}/server/redis.conf": f"requirepass {password}",
-                                     f"{service}/client/redis.url": f"redis://:{password}@{service}:{port}"})
+        return self._write_together({f"{server}/server/redis.conf": f"requirepass {password}",
+                                     f"{client}/redis.url": f"redis://:{password}@{server}:{port}"})
+
+    def _shared(self, *files: str) -> bool:
+        """Between two services that talk without an agent."""
+        password = secrets.token_urlsafe(32)
+        return self._write_together(dict.fromkeys(files, password))
 
     def _write_together(self, files: dict[str, str]) -> bool:
         paths = [self._directory / name for name in files]

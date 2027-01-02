@@ -9,17 +9,18 @@ The `agents_data_backend` module manages the stack. The compose file describes t
 ```bash
 sudo asystem agents_data_backend docker_up --run
 sudo asystem agents_data_backend docker_status --show
-sudo asystem agents_data_backend docker_restart --run --service app-data
+sudo asystem agents_data_backend docker_restart --run --service mail_ministerium
 sudo asystem agents_data_backend docker_stop --run
 ```
 
-The module labels everything it creates. A resource is in one of three states:
+The module labels everything it creates. A resource is in one of four states:
 
 | State | Meaning |
 | --- | --- |
 | `managed` | ours and matching the compose file |
 | `drifted` | ours, but the definition or the code has changed; `docker_up --run --recreate` builds it anew |
 | `foreign` | somebody else's; the module reports it and never touches it |
+| `retired` | our container of a service that is no longer in the compose file; `docker_up --run --recreate` removes it |
 
 The module neither recreates nor removes volumes with data.
 
@@ -93,6 +94,7 @@ curl -s http://127.0.0.1:3000/health
 curl -s http://127.0.0.1:3001/health
 curl -s http://127.0.0.1:3003/health
 curl -s http://127.0.0.1:3004/health
+curl -s http://127.0.0.1:3005/health
 ```
 
 `status` is `ok` or `degraded`; the rest of the reply says what is missing.

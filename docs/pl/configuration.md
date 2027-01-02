@@ -54,10 +54,11 @@ Katalogi instalacji, ustawień, danych i gniazd wybiera się przy instalacji (`-
 | `SYSTEM_DOCKER_RUNTIME_SOCKET` | gniazdo usługi kontenerów |
 | `SYSTEM_SHELL_RUNTIME_SOCKET` | gniazdo powłoki |
 | `SYSTEM_SERVICES_RUNTIME_SOCKET` | gniazdo usług agentów |
-| `DATA_SERVICE_URL` | `app-data`, domyślnie `http://127.0.0.1:3000` |
-| `COMMUNICATION_SERVICE_URL` | `app-comm`, domyślnie `http://127.0.0.1:3001` |
-| `SILVA_RERUM_URL` | `silva_rerum`, domyślnie `http://127.0.0.1:3004` |
-| `DATA_OFFICE_URL` | `app-office`, domyślnie `http://127.0.0.1:3003` |
+| `DATA_SERVICE_URL` | `mail_ministerium`, domyślnie `http://127.0.0.1:3000` |
+| `COMMUNICATION_SERVICE_URL` | `forum_ministerium`, domyślnie `http://127.0.0.1:3001` |
+| `SILVA_RERUM_URL` | `silva_rerum_cancellaria`, domyślnie `http://127.0.0.1:3004` |
+| `METRICA_REGNI_URL` | `metrica_regni_cancellaria`, domyślnie `http://127.0.0.1:3005` |
+| `DATA_OFFICE_URL` | `authorization_officium`, domyślnie `http://127.0.0.1:3003` |
 
 ## Programy agentów
 

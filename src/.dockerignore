@@ -1,8 +1,9 @@
 # The context of every image (docker-compose.yml) is this whole directory. Only the Node.js packages may enter it:
 # Python, its settings and everything else stay outside, and a change in them does not make an image out of date.
 *
-!app-*
-!silva_rerum
+!*_officium
+!*_cancellaria
+!*_ministerium
 !shared/lib
 !package.json
 !package-lock.json

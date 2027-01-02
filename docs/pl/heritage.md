@@ -13,7 +13,7 @@ Dawny urząd miał własny zakres spraw, własną pieczęć i własne księgi, a
 | urząd IPC i urząd danych | dwie kancelarie, każda z własną pieczęcią |
 | `agents-system-services` | pieczętarz: trzyma klucze agentów i pieczętuje tylko w imieniu tego, kto przed nim stoi |
 | strażnik w każdej usłudze | urzędnik, który sprawdza pismo, zanim nada mu bieg |
-| `app-office` i jego rejestr | księgi kancelarii |
+| `authorization_officium` i jego rejestr | księgi kancelarii |
 | człowiek z uprawnieniami roota | ten, kto nadaje |
 
 ## Co przejęliśmy i jak
@@ -48,7 +48,7 @@ Dawny urząd miał własny zakres spraw, własną pieczęć i własne księgi, a
 
 **U nas.** Agent składa wniosek z powodem, człowiek decyduje, prawo trafia do rejestru, a podpisana kopia na dysk. Z kopii korzystają usługi.
 
-**Różnica.** W Metryce rejestrowano tylko część dokumentów wychodzących z kancelarii [2]. U nas zapisane jest każde prawo i każde ma termin.
+**Różnica.** W Metryce rejestrowano tylko część dokumentów wychodzących z kancelarii [2]. U nas zapisane jest każde prawo i każde ma termin. Nazwę Metryki nosi za to co innego: usługa [spisów pamięci](ranks.md).
 
 ## Luźne podobieństwa
 

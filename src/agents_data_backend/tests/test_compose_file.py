@@ -27,8 +27,25 @@ class ComposeFileTests(unittest.TestCase):
             for port in service.get("ports", []):
                 self.assertTrue(str(port).startswith("127.0.0.1:"), f"{name}: {port}")
 
+    def test_the_rank_in_a_name_says_what_the_service_may(self) -> None:
+        """docs/pl/ranks.md: only an officium decides about rights, and a ministerium holds nothing that others depend on."""
+        ranks = {name: name.rpartition("_")[2] for name, service in self.services.items() if "build" in service}
+        self.assertEqual(set(ranks.values()), {"officium", "cancellaria", "ministerium"})
+
+        def mounting(part: str) -> set[str]:
+            return {ranks.get(name, name) for name, service in self.services.items() for volume in service.get("volumes", []) if re.search(part, volume)}
+
+        # The key that signs the rights, and the register where they are written down.
+        self.assertEqual(mounting(r"/private\b"), {"officium"})
+        self.assertEqual(mounting(r":/office/registry$"), {"officium"})
+        for name, service in self.services.items():
+            for needed in service.get("depends_on", {}):
+                self.assertNotEqual(ranks.get(needed), "ministerium", f"{name} -> {needed}")
+
     def test_the_databases_are_not_published(self) -> None:
-        self.assertEqual({name for name, service in self.services.items() if service.get("ports")}, {"app-office", "app-data", "app-comm", "app-sync", "silva_rerum"})
+        self.assertEqual({name for name, service in self.services.items() if service.get("ports")}, {"authorization_officium", "mail_ministerium", "forum_ministerium", "sync_ministerium", "silva_rerum_cancellaria", "metrica_regni_cancellaria"})
+        # The side door of the lists takes notes of everybody.
+        self.assertEqual(self.services["metrica_regni_cancellaria"]["ports"], ["127.0.0.1:3005:3005"])
 
     def test_passwords_are_files_of_the_office_and_never_text(self) -> None:
         text = COMPOSE.read_text(encoding="utf-8")
@@ -39,8 +56,8 @@ class ComposeFileTests(unittest.TestCase):
                 # A whole secrets directory would hand one service the passwords of all.
                 self.assertTrue(all(volume.startswith(f"${{DATA_OFFICE_DIR}}/secrets/") and volume.endswith(":ro") for volume in secrets), secrets)
                 self.assertLessEqual(len(secrets), 1)
-        self.assertEqual({name for name, service in self.services.items() if any("/private" in volume for volume in service.get("volumes", []))}, {"app-office"})
-        self.assertEqual({name for name, service in self.services.items() if any(volume.endswith(":/office/registry") for volume in service.get("volumes", []))}, {"app-office"})
+        self.assertEqual({name for name, service in self.services.items() if any("/private" in volume for volume in service.get("volumes", []))}, {"authorization_officium"})
+        self.assertEqual({name for name, service in self.services.items() if any(volume.endswith(":/office/registry") for volume in service.get("volumes", []))}, {"authorization_officium"})
 
     def test_every_mounted_secret_is_one_the_office_makes(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

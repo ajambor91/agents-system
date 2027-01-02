@@ -1,9 +1,9 @@
-"""Requests about announcements for everybody (app-data)."""
+"""Requests about announcements for everybody (mail_ministerium)."""
 from __future__ import annotations
 
 from .service_request import ServiceRequest
 
-SERVICE = "app-data"
+SERVICE = "mail_ministerium"
 ANNOUNCEMENT = "data/announcement"
 
 _HEAD = "id author at title withdrawnAt seenByMe"

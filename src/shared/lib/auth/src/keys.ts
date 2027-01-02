@@ -62,6 +62,15 @@ export class KeyRegistry {
     return this.#keys.get(kid);
   }
 
+  /** Everybody who has such a key and signs with it now. */
+  activeOwners(role: Role): string[] {
+    return [...this.#keys.values()].filter((key) => key.role === role && key.state === "active").map((key) => key.owner);
+  }
+
+  revoked(): Set<string> {
+    return new Set([...this.#keys.values()].filter((key) => key.state === "revoked").map((key) => key.kid));
+  }
+
   /** The key an account signs with now. */
   activeKeyOf(role: Role, owner: string): PublicKey | undefined {
     return [...this.#keys.values()].find((key) => key.role === role && key.owner === owner && key.state === "active");

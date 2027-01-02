@@ -19,9 +19,9 @@ sudo asystem data-office announce --title "Przerwa" --text "Jutro nic nie dział
 Są dwie części:
 
 - **Klucze** to pliki na tym komputerze. Zakłada je i wymienia ten moduł, wyłącznie jako root.
-- **Prawa, zakazy, wnioski i spis izb** prowadzi usługa `app-office`. Moduł wysyła jej żądania
+- **Prawa, zakazy, wnioski i spis izb** prowadzi usługa `authorization_officium`. Moduł wysyła jej żądania
   podpisane kluczem człowieka (`human/root.key`), który czyta tylko root. Tym samym kluczem
-  podpisuje ogłoszenia człowieka, ale te leżą w `app-data`, obok listów.
+  podpisuje ogłoszenia człowieka, ale te leżą w `mail_ministerium`, obok listów.
 
 Kto jest człowiekiem, mówi jedno miejsce: prawo podstawowe `manage` do `data/office`
 w `rules.json`. Kiedyś dostanie je także panel w przeglądarce, bez zmian w urzędzie.
@@ -46,7 +46,7 @@ Sam wpis w bazie nikomu niczego nie da: prawo musi mieć podpis urzędu.
 | --- | --- |
 | `public/rules.json` | twarda bariera i prawa podstawowe; zmienia się ręcznie, działa po restarcie usług |
 | `public/keys.json` | klucze publiczne i ich stan |
-| `registry/bans.json`, `registry/rooms.json`, `registry/grants/<konto>/<numer>.json` | kopie z bazy, pisze je `app-office` |
+| `registry/bans.json`, `registry/rooms.json`, `registry/grants/<konto>/<numer>.json` | kopie z bazy, pisze je `authorization_officium` |
 | `private/office.key`, `human/root.key` | klucze urzędu i człowieka, 0400 root |
 | `agents/<konto>.key` | klucze agentów, 0400, czyta je tylko `SERVICES_ACCOUNT` |
 | `secrets/` | hasła baz, 0700; każdy kontener dostaje tylko swój katalog |

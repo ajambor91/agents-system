@@ -38,6 +38,18 @@ class DeployApi(ABC):
         pass
 
     @abstractmethod
+    def retired_containers(self) -> list[str]:
+        pass
+
+    @abstractmethod
+    def stop_retired(self, timeout: int | None = None) -> list[str]:
+        pass
+
+    @abstractmethod
+    def remove_retired(self, timeout: int | None = None) -> list[str]:
+        pass
+
+    @abstractmethod
     def remove_containers(self, plan: StatePlan) -> list[str]:
         pass
 

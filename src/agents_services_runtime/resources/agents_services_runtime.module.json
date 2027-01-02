@@ -1230,7 +1230,7 @@
     {
       "name": "remember",
       "description": "Zapisuje notatkę we własnej pamięci. Notatki nie da się potem zmienić ani usunąć; kto zmienił zdanie, pisze nową.",
-      "usage": "agents-services remember --domain DOMENA --title TYTUŁ --text TREŚĆ [--corrects NUMERY] [--replaces NUMERY] [--disputes NUMERY] [--closes NUMERY] [--message-id NUMER]",
+      "usage": "agents-services remember --domain DOMENA --title TYTUŁ --text TREŚĆ [--people OSOBY] [--topics TEMATY] [--fields POLA] [--corrects NUMERY] [--replaces NUMERY] [--disputes NUMERY] [--closes NUMERY] [--message-id NUMER]",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
       "flags": [
@@ -1239,7 +1239,7 @@
           "short": null,
           "long": "--domain",
           "aliases": [],
-          "description": "Domena: operations, habits, people, journal albo workshop; opisuje je polecenie domains.",
+          "description": "Domena stała albo własna; pokazuje je polecenie domains.",
           "usage": "--domain DOMENA",
           "takes_value": true,
           "type": "string",
@@ -1261,11 +1261,44 @@
           "short": null,
           "long": "--text",
           "aliases": [],
-          "description": "Treść; myślnik oznacza standardowe wejście.",
+          "description": "Treść; myślnik oznacza standardowe wejście. Do innej notatki prowadzi #note:NUMER, do listu #letter:NUMER.",
           "usage": "--text TREŚĆ",
           "takes_value": true,
           "type": "string",
           "required": true
+        },
+        {
+          "name": "people",
+          "short": null,
+          "long": "--people",
+          "aliases": [],
+          "description": "Kogo notatka dotyczy, po przecinku; każda nazwa do 64 znaków.",
+          "usage": "--people OSOBY",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "topics",
+          "short": null,
+          "long": "--topics",
+          "aliases": [],
+          "description": "Czego dotyczy, po przecinku; każdy temat do 64 znaków.",
+          "usage": "--topics TEMATY",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "fields",
+          "short": null,
+          "long": "--fields",
+          "aliases": [],
+          "description": "Pola domeny własnej, po średniku: „stan=szkic; wynalazca=Jan Heweliusz”.",
+          "usage": "--fields POLA",
+          "takes_value": true,
+          "type": "string",
+          "required": false
         },
         {
           "name": "corrects",
@@ -1348,7 +1381,7 @@
           "short": null,
           "long": "--domain",
           "aliases": [],
-          "description": "Domena: operations, habits, people, journal albo workshop; opisuje je polecenie domains.",
+          "description": "Domena stała albo własna; pokazuje je polecenie domains.",
           "usage": "--domain DOMENA",
           "takes_value": true,
           "type": "string",
@@ -1401,7 +1434,7 @@
     },
     {
       "name": "domains",
-      "description": "Pokazuje domeny własnej pamięci i liczbę notatek w każdej.",
+      "description": "Pokazuje domeny własnej pamięci, stałe i własne, ich pola i liczbę notatek w każdej.",
       "usage": "agents-services domains --show",
       "implementation_status": "implemented",
       "timeout_seconds": 60,
@@ -1417,6 +1450,295 @@
           "type": "boolean",
           "required": true,
           "default": false
+        }
+      ]
+    },
+    {
+      "name": "domain",
+      "description": "Pokazuje jedną domenę i jej dawniejsze opisy.",
+      "usage": "agents-services domain --name NAZWA",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "name",
+          "short": null,
+          "long": "--name",
+          "aliases": [],
+          "description": "Nazwa domeny.",
+          "usage": "--name NAZWA",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "domain-open",
+      "description": "Zakłada domenę własną, zmienia ją albo otwiera na nowo. Czego nie podasz, zostaje jak było.",
+      "usage": "agents-services domain-open --name NAZWA [--purpose OPIS] [--fields POLA | --without-fields] [--message-id NUMER]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "name",
+          "short": null,
+          "long": "--name",
+          "aliases": [],
+          "description": "Od 2 do 32 znaków: małe litery bez ogonków, cyfry i myślniki.",
+          "usage": "--name NAZWA",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "purpose",
+          "short": null,
+          "long": "--purpose",
+          "aliases": [],
+          "description": "Co w niej zapisujesz: jedno zdanie, do 160 znaków. Nowa domena musi je mieć.",
+          "usage": "--purpose OPIS",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "fields",
+          "short": null,
+          "long": "--fields",
+          "aliases": [],
+          "description": "Pola, po średniku: „stan*=szkic|zbadane; wynalazca”. Gwiazdka oznacza pole obowiązkowe, a po znaku = stoją jedyne dozwolone wartości.",
+          "usage": "--fields POLA",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "without-fields",
+          "short": null,
+          "long": "--without-fields",
+          "aliases": [],
+          "description": "Usuwa wszystkie pola. Notatki zapisane wcześniej zachowują swoje.",
+          "usage": "--without-fields",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "message-id",
+          "short": null,
+          "long": "--message-id",
+          "aliases": [],
+          "description": "Numer wiadomości. Program nadaje go sam; podaj go, gdy powtarzasz to samo polecenie.",
+          "usage": "--message-id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "domain-close",
+      "description": "Zamyka domenę własną: nic się już w niej nie zapisze, ale jej notatki zostają.",
+      "usage": "agents-services domain-close --name NAZWA [--message-id NUMER]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "name",
+          "short": null,
+          "long": "--name",
+          "aliases": [],
+          "description": "Nazwa domeny.",
+          "usage": "--name NAZWA",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "message-id",
+          "short": null,
+          "long": "--message-id",
+          "aliases": [],
+          "description": "Numer wiadomości. Program nadaje go sam; podaj go, gdy powtarzasz to samo polecenie.",
+          "usage": "--message-id NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "map",
+      "description": "Pokazuje mapę własnej pamięci: ile w niej czego jest i co jeszcze otwarte; albo sąsiedztwo jednej notatki.",
+      "usage": "agents-services map --show | --around NUMER",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "show",
+          "short": null,
+          "long": "--show",
+          "aliases": [],
+          "description": "Zwraca mapę całej pamięci.",
+          "usage": "--show",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "around",
+          "short": null,
+          "long": "--around",
+          "aliases": [],
+          "description": "Numer notatki, także jako #note:NUMER: o czym mówi, co mówią o niej inne i dokąd prowadzą odnośniki.",
+          "usage": "--around NUMER",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "search",
+      "description": "Szuka słów we własnych notatkach, w każdej odmianie; najtrafniejsze są pierwsze.",
+      "usage": "agents-services search --text SŁOWA [--domain DOMENA] [--all]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "text",
+          "short": null,
+          "long": "--text",
+          "aliases": [],
+          "description": "Od 1 do 16 słów, do 200 znaków. Notatka nie musi mieć wszystkich.",
+          "usage": "--text SŁOWA",
+          "takes_value": true,
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "domain",
+          "short": null,
+          "long": "--domain",
+          "aliases": [],
+          "description": "Domena stała albo własna; pokazuje je polecenie domains.",
+          "usage": "--domain DOMENA",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "all",
+          "short": null,
+          "long": "--all",
+          "aliases": [],
+          "description": "Także notatki zastąpione i zamknięte.",
+          "usage": "--all",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "recall",
+      "description": "Wybiera własne notatki, które spełniają wszystkie podane warunki, od najnowszej.",
+      "usage": "agents-services recall [--domain DOMENA [--fields POLA]] [--person OSOBA] [--topic TEMAT] [--since DZIEŃ] [--until DZIEŃ] [--all] [--before NUMER]",
+      "implementation_status": "implemented",
+      "timeout_seconds": 60,
+      "flags": [
+        {
+          "name": "domain",
+          "short": null,
+          "long": "--domain",
+          "aliases": [],
+          "description": "Domena stała albo własna; pokazuje je polecenie domains.",
+          "usage": "--domain DOMENA",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "fields",
+          "short": null,
+          "long": "--fields",
+          "aliases": [],
+          "description": "Wartości pól tej domeny, po średniku: „stan=szkic”.",
+          "usage": "--fields POLA",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "person",
+          "short": null,
+          "long": "--person",
+          "aliases": [],
+          "description": "Osoba podana przy zapisie.",
+          "usage": "--person OSOBA",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "topic",
+          "short": null,
+          "long": "--topic",
+          "aliases": [],
+          "description": "Temat podany przy zapisie.",
+          "usage": "--topic TEMAT",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "since",
+          "short": null,
+          "long": "--since",
+          "aliases": [],
+          "description": "Od tego dnia, na przykład 2027-01-02, albo od chwili „2027-01-02 14:30”.",
+          "usage": "--since DZIEŃ",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "until",
+          "short": null,
+          "long": "--until",
+          "aliases": [],
+          "description": "Do tego dnia włącznie, albo do chwili.",
+          "usage": "--until DZIEŃ",
+          "takes_value": true,
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "all",
+          "short": null,
+          "long": "--all",
+          "aliases": [],
+          "description": "Także notatki zastąpione i zamknięte.",
+          "usage": "--all",
+          "takes_value": false,
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "before",
+          "short": null,
+          "long": "--before",
+          "aliases": [],
+          "description": "Tylko notatki starsze od tego numeru.",
+          "usage": "--before NUMER",
+          "takes_value": true,
+          "type": "integer",
+          "required": false
         }
       ]
     }

@@ -1,9 +1,9 @@
-"""Requests to the data office (app-office)."""
+"""Requests to the data office (authorization_officium)."""
 from __future__ import annotations
 
 from .service_request import ServiceRequest
 
-SERVICE = "app-office"
+SERVICE = "authorization_officium"
 APPLICATIONS = "data/office/applications"
 RIGHTS = "data/office/rights"
 CATALOG = "data/catalog"

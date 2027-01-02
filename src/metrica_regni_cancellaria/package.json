@@ -1,0 +1,18 @@
+{
+  "name": "metrica_regni_cancellaria",
+  "version": "1.0.0",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "node --conditions=development --test \"tests/*.test.ts\""
+  },
+  "dependencies": {
+    "shared-auth": "1.0.0",
+    "shared-memory": "1.0.0",
+    "shared-redis": "1.0.0",
+    "shared-service": "1.0.0"
+  },
+  "private": true
+}

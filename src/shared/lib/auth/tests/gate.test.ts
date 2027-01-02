@@ -14,7 +14,7 @@ let office: OfficeFixture;
 beforeEach(() => void (office = new OfficeFixture()));
 afterEach(() => office.remove());
 
-const gate = () => new Gate("app-comm", office.files, office.clock);
+const gate = () => new Gate("forum_ministerium", office.files, office.clock);
 const refusal = (code: string) => (error: unknown) => {
   assert.ok(error instanceof Refused, String(error));
   assert.equal(error.code, code);
@@ -23,7 +23,7 @@ const refusal = (code: string) => (error: unknown) => {
 
 /** Open the seal and do exactly what it names. */
 async function pass(target: Gate, account = "mimir", action = "read", resource = THREAD, changes: object = {}, key?: TestKey): Promise<string | null> {
-  return target.open(office.request(account, "app-comm", action, resource, BODY, changes, key), Buffer.from(BODY)).authorize(action, resource);
+  return target.open(office.request(account, "forum_ministerium", action, resource, BODY, changes, key), Buffer.from(BODY)).authorize(action, resource);
 }
 
 test("without a right nothing passes, with one exactly what it names", async () => {
@@ -83,9 +83,9 @@ test("a grant with a limit of uses is refused, because nobody counts them here",
 test("one seal, one body, one service, one deed", async () => {
   office.writeGrant("mimir", { actions: ["read", "append"] });
   const target = gate();
-  const seal = office.request("mimir", "app-comm", "read", THREAD, BODY);
+  const seal = office.request("mimir", "forum_ministerium", "read", THREAD, BODY);
   assert.throws(() => target.open(seal, Buffer.from(`${BODY} `)), refusal("BODY_MISMATCH"));
-  assert.throws(() => target.open(office.request("mimir", "app-data", "read", THREAD, BODY), Buffer.from(BODY)), refusal("WRONG_AUDIENCE"));
+  assert.throws(() => target.open(office.request("mimir", "mail_ministerium", "read", THREAD, BODY), Buffer.from(BODY)), refusal("WRONG_AUDIENCE"));
   const caller = target.open(seal, Buffer.from(BODY));
   await assert.rejects(caller.authorize("append", THREAD), refusal("BODY_MISMATCH"));
   await assert.rejects(caller.authorize("read", "data/room/sejm/thread/43"), refusal("BODY_MISMATCH"));
@@ -97,7 +97,7 @@ test("one seal, one body, one service, one deed", async () => {
 test("the same request sent twice at the same moment passes once", async () => {
   office.writeGrant("mimir");
   const target = gate();
-  const seal = office.request("mimir", "app-comm", "read", THREAD, BODY);
+  const seal = office.request("mimir", "forum_ministerium", "read", THREAD, BODY);
   const results = await Promise.allSettled(Array.from({ length: 20 }, async () => target.open(seal, Buffer.from(BODY)).authorize("read", THREAD)));
   assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
 });
@@ -105,7 +105,7 @@ test("the same request sent twice at the same moment passes once", async () => {
 test("a request opened in its last second and used in the next one does not pass, not even for the first time", async () => {
   office.writeGrant("mimir");
   const target = gate();
-  const [used, fresh] = [0, 1].map(() => office.request("mimir", "app-comm", "read", THREAD, BODY));
+  const [used, fresh] = [0, 1].map(() => office.request("mimir", "forum_ministerium", "read", THREAD, BODY));
   await target.open(used, Buffer.from(BODY)).authorize("read", THREAD);
   office.now += 59;
   const callers = [used, fresh].map((seal) => target.open(seal, Buffer.from(BODY)));
@@ -115,7 +115,7 @@ test("a request opened in its last second and used in the next one does not pass
 
 test("a request from before the start of the service does not pass", async () => {
   office.writeGrant("mimir");
-  const seal = office.request("mimir", "app-comm", "read", THREAD, BODY);
+  const seal = office.request("mimir", "forum_ministerium", "read", THREAD, BODY);
   office.now += 5;
   await assert.rejects(async () => gate().open(seal, Buffer.from(BODY)).authorize("read", THREAD), refusal("REPLAYED"));
 });
@@ -176,7 +176,7 @@ test("bans that cannot be read close the service, they do not open it", async ()
 test("a caller may ask about other deeds, and asking uses nothing up", async () => {
   office.writeGrant("mimir", { actions: ["read", "manage"] });
   office.writeBans([{ banId: "b-1", subject: "mimir", actions: ["*"], resource: "data/room/sejm/thread/43", reason: "zamknięte" }]);
-  const caller = gate().open(office.request("mimir", "app-comm", "read", THREAD, BODY), Buffer.from(BODY));
+  const caller = gate().open(office.request("mimir", "forum_ministerium", "read", THREAD, BODY), Buffer.from(BODY));
   const asked = () => [["read", THREAD], ["manage", THREAD], ["append", THREAD], ["read", "data/room/sejm/thread/43"], ["read", "data/room"], ["read", "../x"]]
     .map(([action, resource]) => caller.may(action!, resource!));
   assert.deepEqual(asked(), [true, true, false, false, false, false]);
@@ -184,13 +184,13 @@ test("a caller may ask about other deeds, and asking uses nothing up", async () 
   // One request is judged by one state; the next one sees the change.
   office.writeBans([]);
   assert.equal(caller.may("read", "data/room/sejm/thread/43"), false);
-  assert.equal(gate().open(office.request("mimir", "app-comm", "read", THREAD, BODY), Buffer.from(BODY)).may("read", "data/room/sejm/thread/43"), true);
+  assert.equal(gate().open(office.request("mimir", "forum_ministerium", "read", THREAD, BODY), Buffer.from(BODY)).may("read", "data/room/sejm/thread/43"), true);
 });
 
 test("a right with a limit or to one exact text is not a right to look around", () => {
   for (const change of [{ maxUses: 1 }, { bodySha256: "a".repeat(64) }]) {
     office.writeGrant("mimir", change);
-    assert.equal(gate().open(office.request("mimir", "app-comm", "read", THREAD, BODY), Buffer.from(BODY)).may("read", THREAD), false);
+    assert.equal(gate().open(office.request("mimir", "forum_ministerium", "read", THREAD, BODY), Buffer.from(BODY)).may("read", THREAD), false);
   }
 });
 

@@ -122,7 +122,7 @@ sudo asystem office rotate-keys --run
 sudo asystem data-office rotate-keys --run --account mimir
 ```
 
-Przy zwykłej wymianie nadane prawa zostają. Prawa agenta przenosi na nowy klucz usługa `app-office`, w ciągu pół minuty, więc kontenery muszą wtedy działać. Gdy klucz wyciekł, dodaj `--stolen`: stary klucz i wszystko, co od niego zależało, przestaje działać natychmiast.
+Przy zwykłej wymianie nadane prawa zostają. Prawa agenta przenosi na nowy klucz usługa `authorization_officium`, w ciągu pół minuty, więc kontenery muszą wtedy działać. Gdy klucz wyciekł, dodaj `--stolen`: stary klucz i wszystko, co od niego zależało, przestaje działać natychmiast.
 
 ## Kody odmowy
 

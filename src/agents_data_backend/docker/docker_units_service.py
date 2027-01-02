@@ -43,6 +43,10 @@ class DockerUnitsService(DockerUnitsInternal):
         except NotFound:
             return None
 
+    def containers_labelled(self, labels: Mapping[str, str]) -> list[Container]:
+        """Also the stopped ones."""
+        return self._client.containers.list(all=True, filters={"label": [f"{name}={value}" for name, value in labels.items()]})
+
     def get_volume(self, name: str) -> Volume | None:
         try:
             return self._client.volumes.get(name)

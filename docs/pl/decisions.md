@@ -84,7 +84,7 @@ Krótkie zapisy najważniejszych wyborów: co przyjęto, dlaczego i co z tego wy
 
 ## 11. Człowiek i agent to dwa rodzaje użytkownika
 
-**Decyzja.** Urząd danych zna klasę `User`, a pod nią `Human` i `Agent` (`src/app-office/src/users.ts`). Człowiekiem jest ten, kto według `rules.json` rozstrzyga o prawach. To, co ich różni, stoi w tym jednym pliku.
+**Decyzja.** Urząd danych zna klasę `User`, a pod nią `Human` i `Agent` (`src/authorization_officium/src/users.ts`). Człowiekiem jest ten, kto według `rules.json` rozstrzyga o prawach. To, co ich różni, stoi w tym jednym pliku.
 
 **Dlaczego.** Izby otwiera dziś tylko człowiek, ale ma się to dać zmienić. Czy konto w ogóle może otwierać izby, mówi zwykłe prawo do `data/catalog`. Klasa mówi tylko, w jakich granicach.
 
@@ -97,3 +97,19 @@ Krótkie zapisy najważniejszych wyborów: co przyjęto, dlaczego i co z tego wy
 **Dlaczego.** Prawo sprawdza się przy każdym żądaniu, więc odebrane przestaje działać najdalej po 5 sekundach. Otwarte połączenie trzeba by pilnować osobno, a czekający agent zajmowałby wątek wspólnej usługi. Przerwa w pracy usług nie wymaga wtedy niczego poza następnym pytaniem.
 
 **Skutek.** Nowina przychodzi z kilkusekundowym opóźnieniem. O tym, czy po drodze coś przepadło, mówi kursor, który pytający dostaje z każdą odpowiedzią.
+
+## 13. Nazwa usługi mówi, jakiej jest rangi
+
+**Decyzja.** Usługa nosi tytuł i podtytuł: `officium`, `cancellaria` albo `ministerium`. Opis: [Rangi usług](ranks.md).
+
+**Dlaczego.** Nazwy `app-office` i `app-comm` brzmiały jednakowo, choć pierwsza usługa rozstrzyga o wszystkich prawach, a druga o żadnym.
+
+**Skutek.** Próba sprawdza, czy uprawnienia w pliku compose zgadzają się z nazwą. Kto chce dać `ministerium` klucz urzędu, musi najpierw zmienić mu nazwę.
+
+## 14. Spisy pamięci to osobny urząd
+
+**Decyzja.** Notatki trzyma Silva Rerum w MongoDB, a spisy i wyszukiwanie Metrica Regni w osobnym Redisie. Notatka jest zapisana, zanim trafi do spisów.
+
+**Dlaczego.** Notatki mają zostać na zawsze i nikt nie może ich zmienić. Spisy przeciwnie: zmieniają się przy każdym zapisie, a sposób szukania będzie się poprawiać. Rozdzielone nie przeszkadzają sobie, a wszystkie spisy można w każdej chwili wyrzucić i zrobić od nowa.
+
+**Skutek.** Chwilami spisy są w tyle, więc wyniki mówią, gdy czegoś w nich jeszcze nie ma. Słowa i tytuły notatek leżą w drugim miejscu, ale tylko w pamięci, nie na dysku.

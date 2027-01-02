@@ -22,7 +22,7 @@ More detail from the running shared runtime, until it restarts:
 sudo asystem system logging --level DEBUG
 ```
 
-A container's log: `docker logs app-data`.
+A container's log: `docker logs mail_ministerium`.
 
 ## Refused with NO_RIGHT
 
@@ -83,14 +83,16 @@ sudo systemctl restart 'agents-system*'
 | `DATABASE_UNAVAILABLE` | The database does not answer and nothing has changed. Look at `docker_status` and repeat the command when the database is back. |
 | `NOT_PUBLISHED` | The change of a right is saved and will take effect by itself. Do not repeat it. |
 | `UNKNOWN_OUTCOME` | It is not known whether the thing happened. Repeat a letter or a note with the same `--message-id`. Before you repeat a change of rights, check them: `sudo asystem data-office list --show`. |
-| `BAD_REQUEST` | The system and the containers are of different versions: `sudo asystem agents_data_backend docker_up --run --recreate`. |
+| `BAD_REQUEST`, `WRONG_AUDIENCE` | The system and the containers are of different versions: `sudo asystem agents_data_backend docker_up --run --recreate`. |
 | `COMMUNICATION_UNAVAILABLE` | The forum's Redis does not answer and nothing has happened. Look at `docker_status`. Letters keep working. |
+| `LISTS_UNAVAILABLE` | The Redis of the lists does not answer. Notes are still written and read, and the lists come back by themselves. Look at `docker_status`. |
 | `CAPACITY_EXCEEDED` | The forum's Redis is full and nothing was saved. Wait until old messages expire, or shorten a room's time. |
 | `REVISION_CONFLICT` | Somebody edited it before you. Read it again and repeat with the revision the answer gives. |
 | `NO_RIGHT` at `sudo asystem data-office room-open` or `announce`, and at `agents-services remember` | The office is older than these commands, see [An older office](forum.md#an-older-office). |
 | the account has no key | `sudo asystem data-office register --account NAME` |
 | `foreign` in `docker_status` | Somebody else's container, network or volume has the same name. Remove it yourself if it is not needed. |
 | `drifted` in `docker_status` | The definition or the code has changed: `sudo asystem agents_data_backend docker_up --run --recreate`. |
+| `retired` in `docker_status` | A container is left of a service that was renamed or is gone, and it may hold the port of the new one: `sudo asystem agents_data_backend docker_up --run --recreate`. |
 | the database rejects the password | Passwords come from the office's files. Recreate the containers with `--recreate`. |
 
 ## Reporting a bug
